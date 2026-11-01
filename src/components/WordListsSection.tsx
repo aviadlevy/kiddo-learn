@@ -65,8 +65,8 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
   );
 }
 
-function ListRow({ label, name, detail, tricky = [], active, busy, onActivate, onEdit, onDelete }: {
-  label: string; name: string; detail: string; tricky?: string[]; active: boolean; busy: boolean;
+function ListRow({ label, name, detail, mockTest, tricky = [], active, busy, onActivate, onEdit, onDelete }: {
+  label: string; name: string; detail: string; mockTest?: string; tricky?: string[]; active: boolean; busy: boolean;
   onActivate(): void; onEdit?(): void; onDelete?(): void;
 }) {
   return (
@@ -74,6 +74,7 @@ function ListRow({ label, name, detail, tricky = [], active, busy, onActivate, o
       <div className="min-w-0 flex-1">
         <p className="font-display font-bold text-foreground">{name}</p>
         <p className="text-sm text-muted-foreground">{detail}</p>
+        {mockTest && <p className="text-sm font-semibold text-foreground" dir="ltr">{mockTest}</p>}
         {tricky.length > 0 && <p className="text-sm font-semibold text-foreground" dir="ltr">{`🔁 ${tricky.join(", ")}`}</p>}
       </div>
       {active
@@ -87,7 +88,7 @@ function ListRow({ label, name, detail, tricky = [], active, busy, onActivate, o
 
 /** Settings → Word Lists: a Parent Device prepares lists and picks the Active List. */
 export default function WordListsSection() {
-  const { family, words, wordLists, activeList, setActiveList, deleteWordList, isTricky } = useFamily();
+  const { family, words, wordLists, activeList, setActiveList, deleteWordList, isTricky, mockTests } = useFamily();
   const [editing, setEditing] = useState<WordList | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +103,13 @@ export default function WordListsSection() {
 
   const englishOf = new Map(words.map((w) => [wordKey(w.english), w.english]));
   const trickyIn = (list: WordList) => list.words.filter(isTricky).map((key) => englishOf.get(key) ?? key);
+  /** The list's latest Mock Test Result, e.g. "📊 8/10 · 2026-11-01 · ❌ dog, cat". */
+  const mockTestOf = (list: WordList) => {
+    const result = mockTests[list.id];
+    if (!result) return undefined;
+    const wrong = result.wrong.map((key) => englishOf.get(key) ?? key);
+    return [`📊 ${result.score}/${result.total}`, result.date.slice(0, 10), wrong.length > 0 && `❌ ${wrong.join(", ")}`].filter(Boolean).join(" · ");
+  };
 
   const remove = (list: WordList) => {
     if (window.confirm(`למחוק את הרשימה "${list.name}"?`)) run(() => deleteWordList(list.id));
@@ -123,7 +131,7 @@ export default function WordListsSection() {
           <ListRow label="All Words" name="🌍 כל המילים" detail={`${words.length} מילים`} active={!activeList} busy={busy}
             onActivate={() => run(() => setActiveList(null))} />
           {wordLists.map((list) => (
-            <ListRow key={list.id} label={list.name} name={list.name} busy={busy} active={activeList?.id === list.id} tricky={trickyIn(list)}
+            <ListRow key={list.id} label={list.name} name={list.name} busy={busy} active={activeList?.id === list.id} tricky={trickyIn(list)} mockTest={mockTestOf(list)}
               detail={[`${list.words.length} מילים`, list.testDate && `📅 ${list.testDate}`].filter(Boolean).join(" · ")}
               onActivate={() => run(() => setActiveList(list.id))} onEdit={() => setEditing(list)} onDelete={() => remove(list)} />
           ))}
