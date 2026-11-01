@@ -105,17 +105,18 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   };
 
   /**
-   * Applies a Word Bank change: on a Guest Device to its own storage; on a Parent Device to the server, one Word at a time,
-   * then to every Word List whose Words `relist` changes.
+   * Applies a Word Bank change: on a Guest Device to its own storage; on a Parent Device to the server.
+   * Every Word List whose Words `relist` changes is saved first, so a refused list (an Active List left with too few Words)
+   * stops the change before any Word is.
    */
   const changeWordBank = async (next: WordBankDelta, relist: (keys: string[]) => string[] = (keys) => keys) => {
     if (!membership) return commit(next);
-    for (const write of wordWrites(delta, next)) await parentWrite((code) => transport.writeWord(code, write));
     for (const list of wordLists) {
       const keys = [...new Set(relist(list.words))];
       if (keys.length === list.words.length && keys.every((k, i) => k === list.words[i])) continue;
       await parentWrite((code) => transport.saveWordList(code, { name: list.name, testDate: list.testDate, words: keys }, list.id));
     }
+    for (const write of wordWrites(delta, next)) await parentWrite((code) => transport.writeWord(code, write));
   };
 
   const family: DeviceFamily = membership

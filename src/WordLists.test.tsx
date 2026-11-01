@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, cleanup, screen, fireEvent, within } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import App from "./App";
 import { createDeviceTransport } from "./family/transport";
 import { fakeFetch, memoryKV } from "../server/testServer";
@@ -48,6 +48,25 @@ async function createList(name: string, words: string[], { search = true } = {})
   }
   fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
   await within(listsSection()).findByRole("group", { name });
+}
+
+/** Creates a Word List on the Parent Device by typing its Words, giving each new Word its Hebrew. */
+async function typeList(name: string, words: string[], hebrew: Record<string, string>) {
+  fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+  fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: words.join("\n") } });
+  fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+  for (const [english, value] of Object.entries(hebrew)) fireEvent.change(screen.getByLabelText(`עברית ל-${english}`), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+  await within(listsSection()).findByRole("group", { name });
+}
+
+/** Renames a Word in the Settings Word Bank editor. */
+async function editBankWord(english: string, newEnglish: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
+  fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: newEnglish } });
+  fireEvent.click(screen.getByRole("button", { name: /שמירה/ }));
+  await waitFor(() => expect(screen.queryByPlaceholderText("English")).toBeNull());
 }
 
 async function makeActive(name: string) {
@@ -111,6 +130,78 @@ describe("Word Lists", () => {
     await childDevice(kv, childCode, "/vocabulary");
     for (const word of ["Dog", "Rocket", "Pencil case"]) expect(await screen.findByText(word)).toBeTruthy();
     expect(screen.queryByText("Fish")).toBeNull();
+  });
+
+  it("renaming a Word that's in two lists updates both, and the Child Device plays the new name", async () => {
+    const kv = memoryKV();
+    const childCode = await parentDevice(kv);
+    await createList("Monday", ["Dog", "Cat"]);
+    await createList("Tuesday", ["Dog", "Sun"]);
+    await makeActive("Monday");
+    await within(listRow("Monday")).findByText("פעילה");
+    await editBankWord("Dog", "Puppy");
+
+    for (const name of ["Monday", "Tuesday"]) {
+      fireEvent.click(within(listRow(name)).getByRole("button", { name: "עריכה" }));
+      expect((screen.getByRole("checkbox", { name: "Puppy" }) as HTMLInputElement).checked).toBe(true);
+      expect(screen.queryByText("חדשה · לבדוק")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "ביטול" }));
+    }
+    await childDevice(kv, childCode, "/vocabulary");
+    expect(await screen.findByText("Puppy")).toBeTruthy();
+    expect(screen.queryByText("Dog")).toBeNull();
+  });
+
+  it("renaming a Word onto one already in the same list merges them into one entry", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    await typeList("Mixed", ["Dog", "Cat", "Doggy"], { Doggy: "כלבלב" });
+    expect(within(listRow("Mixed")).getByText("3 מילים")).toBeTruthy();
+    await editBankWord("Doggy", "dog");
+
+    await waitFor(() => expect(within(listRow("Mixed")).getByText("2 מילים")).toBeTruthy());
+    expect(screen.queryByRole("group", { name: "Doggy" })).toBeNull();
+  });
+
+  it("deleting a Parent-added Word warns which lists contain it, then removes it from them", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    await typeList("Monday", ["Rocket", "Dog", "Cat"], { Rocket: "חללית" });
+    await createList("Tuesday", ["Rocket", "Sun"]);
+    await createList("Wednesday", ["Moon", "Sun"]);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm.mock.calls[0][0]).toContain('"Monday", "Tuesday"');
+    expect(confirm.mock.calls[0][0]).not.toContain("Wednesday");
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Rocket" })).toBeNull());
+    expect(within(listRow("Tuesday")).getByText("1 מילים")).toBeTruthy();
+    expect(within(listRow("Monday")).getByText("2 מילים")).toBeTruthy();
+  });
+
+  it("refuses to delete a Word that would leave the Active List with 1 Word, and keeps the Word", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    await typeList("Monday", ["Rocket", "Dog"], { Rocket: "חללית" });
+    await makeActive("Monday");
+    await within(listRow("Monday")).findByText("פעילה");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("לפחות 2");
+    expect(screen.getByRole("group", { name: "Rocket" })).toBeTruthy();
+    expect(within(listRow("Monday")).getByText("2 מילים")).toBeTruthy();
+  });
+
+  it("keeps a Parent-added Word when the delete warning is declined", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    await typeList("Monday", ["Rocket", "Dog"], { Rocket: "חללית" });
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+    expect(screen.getByRole("group", { name: "Rocket" })).toBeTruthy();
+    expect(within(listRow("Monday")).getByText("2 מילים")).toBeTruthy();
   });
 
   it("filters the review screen by category", async () => {
