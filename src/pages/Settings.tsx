@@ -1,7 +1,8 @@
 import { useState, useRef } from "react";
 import { motion } from "framer-motion";
-import { useVocab } from "@/context/VocabContext";
-import { vocabularyWords as defaultWords, getCategoryLabel } from "@/data/learningData";
+import { useFamily } from "@/family/FamilyStore";
+import { WordBankError } from "@/family/wordBank";
+import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
 import { speak } from "@/lib/speech";
 
@@ -10,7 +11,20 @@ const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "
 const NEW_CATEGORY_VALUE = "__new__";
 
 export default function Settings() {
-  const { allWords, enabledSet, toggleWord, enableAll, disableAll, addCustomWord, removeCustomWord, editWord, customWords } = useVocab();
+  const { words, addWord, editWord, deleteWord } = useFamily();
+  const [error, setError] = useState<string | null>(null);
+
+  /** Runs a Word Bank command, showing the rule it broke (or a failed save) instead of losing the Parent's change silently. */
+  const run = (command: () => void) => {
+    try {
+      command();
+      setError(null);
+      return true;
+    } catch (e) {
+      setError(e instanceof WordBankError ? e.message : "השמירה נכשלה, נסו שוב");
+      return false;
+    }
+  };
 
   const addFormRef = useRef<HTMLDivElement>(null);
   const [showAdd, setShowAdd] = useState(false);
@@ -28,8 +42,7 @@ export default function Settings() {
   const [editHebrew, setEditHebrew] = useState("");
   const [editEmoji, setEditEmoji] = useState("");
 
-  const categories = [...new Set(allWords.map((w) => w.category))];
-  const customWordSet = new Set(customWords.map((w) => w.english));
+  const categories = [...new Set(words.map((w) => w.category))];
 
   const openAddForm = (category?: string) => {
     setShowAdd(true);
@@ -65,12 +78,13 @@ export default function Settings() {
 
   const handleAdd = () => {
     if (!newEnglish.trim() || !newHebrew.trim() || !effectiveCategory) return;
-    addCustomWord({
+    const added = run(() => addWord({
       english: newEnglish.trim(),
       hebrew: newHebrew.trim(),
       emoji: newEmoji,
       category: effectiveCategory,
-    });
+    }));
+    if (!added) return;
     setNewEnglish("");
     setNewHebrew("");
     setNewEmoji("📦");
@@ -87,18 +101,17 @@ export default function Settings() {
     setEditEmoji(word.emoji);
   };
 
-  const saveEdit = (oldEnglish: string, category: string) => {
+  const saveEdit = (word: VocabWord) => {
     if (!editEnglish.trim() || !editHebrew.trim()) return;
-    editWord(oldEnglish, {
+    const saved = run(() => editWord(word.english, {
       english: editEnglish.trim(),
       hebrew: editHebrew.trim(),
       emoji: editEmoji,
-      category,
-    });
-    setEditingWord(null);
+      category: word.category,
+      difficulty: word.difficulty,
+    }));
+    if (saved) setEditingWord(null);
   };
-
-  const enabledCount = allWords.filter((w) => enabledSet.has(w.english)).length;
 
   const renderAddForm = () => (
     <motion.div
@@ -223,24 +236,18 @@ export default function Settings() {
         ⚙️ Settings
       </h1>
       <p className="mb-6 text-center font-body text-lg text-muted-foreground" dir="rtl">
-        בחרו אילו מילים ללמוד והוסיפו מילים חדשות
+        הוסיפו מילים חדשות ותקנו מילים קיימות
       </p>
 
-      {/* Stats & bulk actions */}
-      <div className="mx-auto mb-6 flex max-w-2xl items-center justify-between rounded-2xl bg-card p-4 shadow-md">
-        <p className="font-body text-sm text-muted-foreground" dir="rtl">
-          <span className="font-bold text-primary">{enabledCount}</span> מילים פעילות מתוך{" "}
-          <span className="font-bold">{allWords.length}</span>
+      <p className="mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-4 font-body text-sm text-muted-foreground shadow-md" dir="rtl">
+        <span className="font-bold text-primary">{words.length}</span> מילים במאגר
+      </p>
+
+      {error && (
+        <p role="alert" className="mx-auto mb-6 max-w-2xl rounded-2xl bg-destructive/10 p-4 font-body text-sm font-bold text-destructive">
+          {error}
         </p>
-        <div className="flex gap-2">
-          <button onClick={enableAll} className="rounded-lg bg-fun-green px-3 py-1.5 text-sm font-bold text-card transition-transform hover:scale-105">
-            Select All
-          </button>
-          <button onClick={disableAll} className="rounded-lg bg-muted px-3 py-1.5 text-sm font-bold text-muted-foreground transition-transform hover:scale-105">
-            Clear All
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Add custom word (global) */}
       <div className="mx-auto mb-8 max-w-2xl">
@@ -262,8 +269,7 @@ export default function Settings() {
       {/* Word list by category */}
       <div className="mx-auto max-w-2xl space-y-6">
         {categories.map((cat) => {
-          const catWords = allWords.filter((w) => w.category === cat);
-          const catEnabled = catWords.filter((w) => enabledSet.has(w.english)).length;
+          const catWords = words.filter((w) => w.category === cat);
 
           return (
             <div key={cat} className="rounded-2xl bg-card p-5 shadow-md">
@@ -281,13 +287,11 @@ export default function Settings() {
                   </button>
                 </div>
                 <span className="rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground">
-                  {catEnabled}/{catWords.length}
+                  {catWords.length}
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {catWords.map((word) => {
-                  const isEnabled = enabledSet.has(word.english);
-                  const isCustom = customWordSet.has(word.english);
                   const isEditing = editingWord === word.english;
 
                   if (isEditing) {
@@ -298,6 +302,7 @@ export default function Settings() {
                           <input
                             value={editEmoji}
                             onChange={(e) => setEditEmoji(e.target.value)}
+                            aria-label="Emoji"
                             className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-center text-lg outline-none focus:ring-2 focus:ring-ring"
                           />
                         </div>
@@ -327,7 +332,7 @@ export default function Settings() {
                         />
                         <div className="flex gap-2">
                           <button
-                            onClick={() => saveEdit(word.english, cat)}
+                            onClick={() => saveEdit(word)}
                             className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
                           >
                             <Check className="h-3 w-3" /> שמירה
@@ -346,20 +351,10 @@ export default function Settings() {
                   return (
                     <div
                       key={word.english}
-                      className={`flex items-center gap-3 rounded-xl px-4 py-3 transition-colors ${
-                        isEnabled ? "bg-accent/50" : "bg-muted/50 opacity-60"
-                      }`}
+                      role="group"
+                      aria-label={word.english}
+                      className="flex items-center gap-3 rounded-xl bg-accent/50 px-4 py-3"
                     >
-                      <button
-                        onClick={() => toggleWord(word.english)}
-                        className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md border-2 transition-colors ${
-                          isEnabled
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background"
-                        }`}
-                      >
-                        {isEnabled && <Check className="h-4 w-4" />}
-                      </button>
                       <span className="text-2xl">{word.emoji}</span>
                       <div className="min-w-0 flex-1">
                         <p className="font-display font-bold text-foreground">{word.english}</p>
@@ -376,12 +371,15 @@ export default function Settings() {
                         onClick={() => startEdit(word)}
                         className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         title="ערוך מילה"
+                        aria-label={`Edit ${word.english}`}
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
-                      {isCustom && (
+                      {!word.builtIn && (
                         <button
-                          onClick={() => removeCustomWord(word.english)}
+                          onClick={() => run(() => deleteWord(word.english))}
+                          title="מחק מילה"
+                          aria-label={`Delete ${word.english}`}
                           className="rounded-lg p-1.5 text-destructive transition-colors hover:bg-destructive/10"
                         >
                           <Trash2 className="h-4 w-4" />

@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useVocab } from "@/context/VocabContext";
+import { useFamily } from "@/family/FamilyStore";
 import { getCategoryLabel } from "@/data/learningData";
 import { speak } from "@/lib/speech";
 import { RotateCcw, Trophy, Volume2, Check, X } from "lucide-react";
@@ -17,7 +17,7 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 export default function MatchGame() {
-  const { activeWords } = useVocab();
+  const { activeWords } = useFamily();
   const categories = ["All", ...new Set(activeWords.map((w) => w.category))];
   const [category, setCategory] = useState("All");
 

@@ -1,0 +1,205 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { render, cleanup, screen, fireEvent, within } from "@testing-library/react";
+import App from "./App";
+import { vocabularyWords } from "./data/learningData";
+import type { FamilyTransport } from "./family/transport";
+import type { WordBankDelta } from "./family/wordBank";
+
+function memoryTransport(initial: WordBankDelta = { added: [], edits: {} }) {
+  let saved = initial;
+  const transport: FamilyTransport = {
+    loadWordBank: () => saved,
+    saveWordBank: (delta) => { saved = delta; },
+  };
+  return { transport, saved: () => saved };
+}
+
+function renderApp(route: string, transport: FamilyTransport) {
+  window.history.pushState({}, "", route);
+  return render(<App transport={transport} />);
+}
+
+const dog = vocabularyWords.find((w) => w.english === "Dog")!;
+const expertWord = vocabularyWords.find((w) => w.difficulty === "expert")!;
+
+function editWord(english: string, changes: { english?: string; hebrew?: string; emoji?: string }) {
+  fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
+  if (changes.english !== undefined) fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: changes.english } });
+  if (changes.hebrew !== undefined) fireEvent.change(screen.getByPlaceholderText("עברית"), { target: { value: changes.hebrew } });
+  if (changes.emoji !== undefined) fireEvent.change(screen.getByLabelText("Emoji"), { target: { value: changes.emoji } });
+  fireEvent.click(screen.getByRole("button", { name: /שמירה/ }));
+}
+
+/** The Settings row showing a Word, found by its English. */
+const row = (english: string) => screen.getByRole("group", { name: english });
+const hasRow = (english: string) => screen.queryByRole("group", { name: english }) !== null;
+
+const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
+
+describe("Word Games play All Words", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("plays Words from the injected Family store", () => {
+    const { transport } = memoryTransport({ added: [rocket], edits: {} });
+    renderApp("/vocabulary", transport);
+    expect(screen.getByText("Rocket")).toBeTruthy();
+  });
+
+  it.each(["easy", "medium", "hard"])("plays expert-tagged Words at %s Difficulty", (difficulty) => {
+    localStorage.setItem("difficulty-level", difficulty);
+    renderApp("/vocabulary", memoryTransport().transport);
+    expect(screen.getByText(expertWord.english)).toBeTruthy();
+  });
+
+  it("plays every Word at expert Difficulty", () => {
+    localStorage.setItem("difficulty-level", "expert");
+    renderApp("/vocabulary", memoryTransport().transport);
+    expect(screen.getAllByText("?")).toHaveLength(vocabularyWords.length);
+  });
+});
+
+describe("Word Bank editing in Settings", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("adds a Word that the Word Games then play", () => {
+    const server = memoryTransport();
+    renderApp("/settings", server.transport);
+    fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
+    fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "Rocket" } });
+    fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "חללית" } });
+    fireEvent.click(screen.getByRole("button", { name: /הוסף$/ }));
+
+    expect(screen.getByText("Rocket")).toBeTruthy();
+    expect(server.saved().added.map((w) => w.english)).toEqual(["Rocket"]);
+  });
+
+  it("has no on/off switch per Word", () => {
+    renderApp("/settings", memoryTransport().transport);
+    expect(screen.queryByText("Select All")).toBeNull();
+    expect(screen.queryByText("Clear All")).toBeNull();
+    expect(within(row("Dog")).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.title))
+      .toEqual(["השמע מילה", "Edit Dog"]);
+  });
+
+  it("edits the Hebrew and emoji of a built-in Word", () => {
+    const server = memoryTransport();
+    renderApp("/settings", server.transport);
+    editWord("Dog", { hebrew: "כלבלב", emoji: "🐶" });
+
+    expect(within(row("Dog")).getByText("כלבלב")).toBeTruthy();
+    expect(within(row("Dog")).getByText("🐶")).toBeTruthy();
+    expect(server.saved().edits.Dog).toMatchObject({ english: "Dog", hebrew: "כלבלב", emoji: "🐶" });
+  });
+
+  it("renaming a Word keeps its state, across reloads", () => {
+    const server = memoryTransport();
+    renderApp("/settings", server.transport);
+    editWord("Dog", { english: "Puppy" });
+    editWord("Puppy", { english: "Doggy" });
+    cleanup();
+
+    renderApp("/settings", server.transport);
+    expect(hasRow("Dog")).toBe(false);
+    expect(hasRow("Puppy")).toBe(false);
+    expect(within(row("Doggy")).getByText(dog.hebrew)).toBeTruthy();
+    // Still built-in: no delete option.
+    expect(within(row("Doggy")).queryByRole("button", { name: "Delete Doggy" })).toBeNull();
+    expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
+  });
+
+  it("renaming a Parent-added Word onto a built-in Word, ignoring case, merges into the built-in Word", () => {
+    const server = memoryTransport({ added: [rocket], edits: {} });
+    renderApp("/settings", server.transport);
+    editWord("Rocket", { english: "dog" });
+
+    expect(hasRow("Rocket")).toBe(false);
+    expect(within(row("Dog")).getByText(dog.hebrew)).toBeTruthy();
+    expect(within(row("Dog")).getByText(dog.emoji)).toBeTruthy();
+    expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
+    expect(server.saved().added).toEqual([]);
+  });
+
+  it("renaming a built-in Word onto a Parent-added Word keeps the built-in Word", () => {
+    const server = memoryTransport({ added: [rocket], edits: {} });
+    renderApp("/settings", server.transport);
+    editWord("Dog", { english: "rocket" });
+
+    expect(hasRow("Dog")).toBe(false);
+    expect(within(row("rocket")).getByText(dog.hebrew)).toBeTruthy();
+    expect(within(row("rocket")).queryByRole("button", { name: "Delete rocket" })).toBeNull();
+    expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
+  });
+
+  it("renaming a Parent-added Word onto another merges them into the existing one", () => {
+    const comet = { english: "Comet", hebrew: "שביט", emoji: "☄️", category: "Custom" };
+    renderApp("/settings", memoryTransport({ added: [rocket, comet], edits: {} }).transport);
+    editWord("Rocket", { english: "COMET" });
+
+    expect(hasRow("Rocket")).toBe(false);
+    expect(within(row("Comet")).getByText("שביט")).toBeTruthy();
+    expect(screen.getByText(String(vocabularyWords.length + 1))).toBeTruthy();
+  });
+
+  it("refuses to add a Word that is already in the Word Bank", () => {
+    const server = memoryTransport();
+    renderApp("/settings", server.transport);
+    fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
+    fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "dog" } });
+    fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "כלבלב" } });
+    fireEvent.click(screen.getByRole("button", { name: /הוסף$/ }));
+
+    expect(screen.getByRole("alert").textContent).toContain("dog");
+    expect(within(row("Dog")).getByText(dog.hebrew)).toBeTruthy();
+    expect(server.saved()).toEqual({ added: [], edits: {} });
+  });
+
+  it("refuses to merge two built-in Words", () => {
+    renderApp("/settings", memoryTransport().transport);
+    editWord("Dog", { english: "cat" });
+
+    expect(screen.getByRole("alert").textContent).toContain("Cat");
+    expect(row("Cat")).toBeTruthy();
+  });
+
+  it("deletes a Parent-added Word", () => {
+    const server = memoryTransport({ added: [rocket], edits: {} });
+    renderApp("/settings", server.transport);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+
+    expect(screen.queryByText("Rocket")).toBeNull();
+    expect(server.saved().added).toEqual([]);
+  });
+
+  it("offers no delete option for a built-in Word", () => {
+    renderApp("/settings", memoryTransport().transport);
+    expect(screen.queryByRole("button", { name: "Delete Dog" })).toBeNull();
+  });
+});
+
+describe("a Guest Device", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("still loads Parent-added Words and edits saved before the Family store", () => {
+    localStorage.setItem("vocab-custom", JSON.stringify([rocket]));
+    localStorage.setItem("vocab-edits", JSON.stringify({ Dog: { ...dog, english: "Puppy" } }));
+    window.history.pushState({}, "", "/settings");
+    render(<App />);
+
+    expect(row("Rocket")).toBeTruthy();
+    expect(within(row("Puppy")).getByText(dog.hebrew)).toBeTruthy();
+  });
+
+  it("keeps the valid saved Words when one is malformed", () => {
+    localStorage.setItem("vocab-custom", JSON.stringify([null, { english: 7 }, rocket]));
+    window.history.pushState({}, "", "/settings");
+    render(<App />);
+    expect(row("Rocket")).toBeTruthy();
+  });
+
+  it("survives corrupted storage", () => {
+    localStorage.setItem("vocab-custom", "{not json");
+    window.history.pushState({}, "", "/vocabulary");
+    render(<App />);
+    expect(screen.getByText("Dog")).toBeTruthy();
+  });
+});

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
-import { VocabProvider } from "./context/VocabContext";
+import { FamilyProvider } from "./family/FamilyStore";
+import { FamilyTransport, deviceTransport } from "./family/transport";
 import { DifficultyProvider } from "./context/DifficultyContext";
 import NavBar from "./components/NavBar";
 import Home from "./pages/Home";
@@ -17,9 +18,9 @@ const NotFound = () => (
   </div>
 );
 
-const App = () => (
+const App = ({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
   <DifficultyProvider>
-    <VocabProvider>
+    <FamilyProvider transport={transport}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div className="min-h-screen bg-background font-body">
           <NavBar />
@@ -36,7 +37,7 @@ const App = () => (
           </Routes>
         </div>
       </BrowserRouter>
-    </VocabProvider>
+    </FamilyProvider>
   </DifficultyProvider>
 );
 
