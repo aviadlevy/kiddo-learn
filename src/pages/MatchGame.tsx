@@ -18,13 +18,20 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 export default function MatchGame() {
-  const { activeWords } = useFamily();
-  const categories = ["All", ...new Set(activeWords.map((w) => w.category))];
+  const { trickyPractice } = useFamily();
+  // A fresh game when Tricky Practice starts or ends, so rounds draw from the right Words.
+  return <MatchBoard key={String(trickyPractice)} />;
+}
+
+function MatchBoard() {
+  const { activeWords, trickyWords, trickyPractice, recordAnswer } = useFamily();
+  const words = trickyPractice ? trickyWords : activeWords;
+  const categories = ["All", ...new Set(words.map((w) => w.category))];
   const [category, setCategory] = useState("All");
 
   const filteredWords = useMemo(
-    () => category === "All" ? activeWords : activeWords.filter((w) => w.category === category),
-    [category, activeWords]
+    () => category === "All" ? words : words.filter((w) => w.category === category),
+    [category, words]
   );
 
   const ROUND_SIZE = 5;
@@ -81,12 +88,13 @@ export default function MatchGame() {
     setMoves((m) => m + 1);
 
     if (selectedEnglish === correctEnglish) {
-      // Correct match
+      recordAnswer(correctEnglish, true);
       setMatched((prev) => new Set([...prev, correctEnglish]));
       setScore((s) => s + 1);
       setSelectedEnglish(null);
     } else {
-      // Wrong match
+      // A wrong pairing is a Mistake on the English Word.
+      recordAnswer(selectedEnglish, false);
       setWrongPair({ english: selectedEnglish, hebrew });
       setTimeout(() => {
         setWrongPair(null);

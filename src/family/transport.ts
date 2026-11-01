@@ -1,8 +1,8 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta } from "./wordBank";
-import type { FamilyState, WordList } from "../../server/family";
+import type { FamilyState, Progress, WordList } from "../../server/family";
 
-export type { FamilyState, WordList };
+export type { FamilyState, Progress, WordList };
 
 /** What a Parent saves for a Word List; the server sets the id of a new list and the updated-at time. */
 export interface WordListDraft {
@@ -54,12 +54,18 @@ export interface FamilyTransport {
   deleteWordList(code: string, id: string): Promise<FamilyState>;
   /** null makes All Words the Active List. */
   setActiveList(code: string, id: string | null): Promise<FamilyState>;
+  /** Records a Word's correct answers in a row since its last Mistake. Child Device only. */
+  saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
+  /** A Guest Device's progress, kept on the device. */
+  loadGuestProgress(): Progress;
+  saveGuestProgress(progress: Progress): void;
 }
 
 // Same keys the app used before the Family store, so Words saved on a device keep loading.
 const ADDED_KEY = "vocab-custom";
 const EDITS_KEY = "vocab-edits";
 const MEMBERSHIP_KEY = "family-device";
+const GUEST_PROGRESS_KEY = "guest-progress";
 
 function readJson(key: string): unknown {
   try {
@@ -81,6 +87,12 @@ const isWordList = (v: unknown): v is WordList => {
     && Array.isArray(l.words) && l.words.every((w) => typeof w === "string") && typeof l.updatedAt === "string";
 };
 
+/** Progress read from the server or device storage, keeping only Words with a whole-number count. */
+function parseProgress(v: unknown): Progress {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([, n]) => Number.isInteger(n) && n >= 0));
+}
+
 /** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
 function parseFamilyState(v: unknown): FamilyState | null {
   const s = v as Partial<FamilyState> | null;
@@ -92,6 +104,7 @@ function parseFamilyState(v: unknown): FamilyState | null {
     role: s.role,
     child: { id: s.child.id, nickname: s.child.nickname, activeListId },
     lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
+    progress: parseProgress(s.progress),
   };
 }
 
@@ -123,7 +136,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   413: "הפרטים ארוכים מדי",
 };
 
-type ApiPath = "/api/family" | "/api/family/active" | "/api/family/lists" | `/api/family/lists/${string}`;
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/progress" | "/api/family/lists" | `/api/family/lists/${string}`;
 
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
 async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
@@ -141,6 +154,7 @@ async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT"
     throw new FamilyError("אין חיבור לשרת. בדקו את האינטרנט ונסו שוב");
   }
   if (!res.ok) throw new FamilyError(HTTP_ERROR_MESSAGES[res.status] ?? SOMETHING_WENT_WRONG);
+  if (res.status === 204) return null;
   try {
     return (await res.json()) as unknown;
   } catch {
@@ -183,6 +197,11 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     },
     deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
     setActiveList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id } })),
+    saveProgress: async (code, word, correctStreak) => {
+      await requestApi(fetchApi, "PUT", "/api/family/progress", { code, body: { word, correctStreak } });
+    },
+    loadGuestProgress: () => parseProgress(readJson(GUEST_PROGRESS_KEY)),
+    saveGuestProgress: (progress) => localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress)),
   };
 }
 
