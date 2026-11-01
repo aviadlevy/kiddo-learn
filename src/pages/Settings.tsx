@@ -6,6 +6,7 @@ import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
 import { speak } from "@/lib/speech";
 import FamilySection from "@/components/FamilySection";
+import WordListsSection from "@/components/WordListsSection";
 
 const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "🚗", "📱", "🎨", "💡", "🧸", "🐕", "🐱", "🐦", "🌳", "⭐", "❤️", "🎵", "🏠", "🍎", "🌈", "👨", "👩", "🧒", "✋", "👁️", "🦁", "🐘", "🎯", "🔥", "💎"];
 
@@ -243,6 +244,8 @@ export default function Settings() {
       </p>
 
       <FamilySection />
+
+      <WordListsSection />
 
       <p className="mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-4 font-body text-sm text-muted-foreground shadow-md" dir="rtl">
         <span className="font-bold text-primary">{words.length}</span> מילים במאגר

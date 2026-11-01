@@ -14,7 +14,7 @@ export interface BankWord extends VocabWord {
 export class WordBankError extends Error {}
 
 /** Word identity: the English, ignoring case. */
-const wordKey = (english: string) => english.trim().toLowerCase();
+export const wordKey = (english: string) => english.trim().toLowerCase();
 const sameWord = (a: string, b: string) => wordKey(a) === wordKey(b);
 
 interface BankEntry {

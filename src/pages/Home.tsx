@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
+import ActiveListBanner from "@/components/ActiveListBanner";
 
 const learningItems = [
   {
@@ -114,6 +115,8 @@ export default function Home() {
           {family.role !== "guest" && <>👋 שלום {family.childNickname}! </>}בואו ללמוד אנגלית בכיף! 🎉
         </p>
       </motion.div>
+
+      <ActiveListBanner />
 
       {/* Learning section */}
       <div className="mb-10">

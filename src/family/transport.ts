@@ -1,8 +1,16 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta } from "./wordBank";
-import type { FamilyState } from "../../server/family";
+import type { FamilyState, WordList } from "../../server/family";
 
-export type { FamilyState };
+export type { FamilyState, WordList };
+
+/** What a Parent saves for a Word List; the server sets the id of a new list and the updated-at time. */
+export interface WordListDraft {
+  name: string;
+  testDate: string | null;
+  /** Lowercased English of each Word. */
+  words: string[];
+}
 
 /** How this device belongs to a Family: the code it joined with, the last Family state it saw, and the codes it may show. */
 export interface Membership {
@@ -41,6 +49,11 @@ export interface FamilyTransport {
   saveMembership(membership: Membership): void;
   createFamily(nickname: string): Promise<CreatedFamily>;
   readFamily(code: string): Promise<FamilyState>;
+  /** Creates a Word List (no `id`) or saves an existing one. */
+  saveWordList(code: string, draft: WordListDraft, id?: string): Promise<FamilyState>;
+  deleteWordList(code: string, id: string): Promise<FamilyState>;
+  /** null makes All Words the Active List. */
+  setActiveList(code: string, id: string | null): Promise<FamilyState>;
 }
 
 // Same keys the app used before the Family store, so Words saved on a device keep loading.
@@ -62,16 +75,32 @@ const isWord = (v: unknown): v is VocabWord => {
     && typeof w.hebrew === "string" && typeof w.emoji === "string" && typeof w.category === "string";
 };
 
-const isFamilyState = (v: unknown): v is FamilyState => {
-  const s = v as Partial<FamilyState> | null;
-  return (s?.role === "parent" || s?.role === "child")
-    && typeof s.child?.id === "string" && typeof s.child.nickname === "string";
+const isWordList = (v: unknown): v is WordList => {
+  const l = v as Partial<WordList> | null;
+  return typeof l?.id === "string" && typeof l.name === "string" && (l.testDate === null || typeof l.testDate === "string")
+    && Array.isArray(l.words) && l.words.every((w) => typeof w === "string") && typeof l.updatedAt === "string";
 };
 
-const isMembership = (v: unknown): v is Membership => {
+/** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
+function parseFamilyState(v: unknown): FamilyState | null {
+  const s = v as Partial<FamilyState> | null;
+  if (!(s?.role === "parent" || s?.role === "child") || typeof s.child?.id !== "string" || typeof s.child.nickname !== "string") return null;
+  // States saved before Word Lists have no lists and play All Words.
+  const lists = Array.isArray(s.lists) ? s.lists.filter(isWordList) : [];
+  const activeListId = typeof s.child.activeListId === "string" ? s.child.activeListId : null;
+  return {
+    role: s.role,
+    child: { id: s.child.id, nickname: s.child.nickname, activeListId },
+    lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
+  };
+}
+
+function parseMembership(v: unknown): Membership | null {
   const m = v as Partial<Membership> | null;
-  return typeof m?.code === "string" && isFamilyState(m.state) && typeof m.shareCodes === "object" && m.shareCodes !== null;
-};
+  const state = parseFamilyState(m?.state);
+  if (typeof m?.code !== "string" || !state || typeof m.shareCodes !== "object" || m.shareCodes === null) return null;
+  return { code: m.code, state, shareCodes: m.shareCodes };
+}
 
 // Drop malformed entries one by one, so a single bad entry can't wipe the rest on the next save.
 const readAdded = (): VocabWord[] => {
@@ -88,11 +117,16 @@ const readEdits = (): Record<string, VocabWord> => {
 const HTTP_ERROR_MESSAGES: Record<number, string> = {
   400: "הפרטים לא תקינים",
   401: "הקוד לא נמצא. בדקו אותו ונסו שוב",
+  403: "רק מכשיר הורה יכול לשנות את זה",
+  404: "לא נמצא, אולי זה נמחק בינתיים",
+  409: "רשימה פעילה צריכה לפחות 2 מילים",
   413: "הפרטים ארוכים מדי",
 };
 
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/lists" | `/api/family/lists/${string}`;
+
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
-async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST", path: "/api/family", options: { code?: string; body?: unknown } = {}) {
+async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
   let res: Response;
   try {
     res = await fetchApi(path, {
@@ -115,9 +149,13 @@ async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST", path: 
 }
 
 function familyStateFrom(body: unknown): FamilyState {
-  if (!isFamilyState(body)) throw new FamilyError(SOMETHING_WENT_WRONG);
-  return { role: body.role, child: { id: body.child.id, nickname: body.child.nickname } };
+  const state = parseFamilyState(body);
+  if (!state) throw new FamilyError(SOMETHING_WENT_WRONG);
+  return state;
 }
+
+// OX Agent: Ssrf-Prevention prevented: the id is encoded into one path segment of this app's own /api
+const listPath = (id: string): ApiPath => `/api/family/lists/${encodeURIComponent(id)}`;
 
 /** This browser: Words and membership kept on the device, Family requests sent to the sync API through `fetchApi`. */
 export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
@@ -130,10 +168,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       localStorage.setItem(ADDED_KEY, JSON.stringify(added));
       localStorage.setItem(EDITS_KEY, JSON.stringify(edits));
     },
-    loadMembership: () => {
-      const raw = readJson(MEMBERSHIP_KEY);
-      return isMembership(raw) ? raw : null;
-    },
+    loadMembership: () => parseMembership(readJson(MEMBERSHIP_KEY)),
     saveMembership: (membership) => localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(membership)),
     createFamily: async (nickname) => {
       const body = (await requestApi(fetchApi, "POST", "/api/family", { body: { nickname } })) as Partial<CreatedFamily> & { family?: unknown };
@@ -141,6 +176,13 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       return { parentCode: body.parentCode, childCode: body.childCode, state: familyStateFrom(body.family) };
     },
     readFamily: async (code) => familyStateFrom(await requestApi(fetchApi, "GET", "/api/family", { code })),
+    saveWordList: async (code, draft, id) => {
+      if (id) return familyStateFrom(await requestApi(fetchApi, "PUT", listPath(id), { code, body: draft }));
+      const body = (await requestApi(fetchApi, "POST", "/api/family/lists", { code, body: draft })) as { family?: unknown };
+      return familyStateFrom(body.family);
+    },
+    deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
+    setActiveList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id } })),
   };
 }
 

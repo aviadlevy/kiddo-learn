@@ -1,0 +1,132 @@
+import { useState } from "react";
+import { useFamily } from "@/family/FamilyStore";
+import { familyErrorOf, WordList } from "@/family/transport";
+import { wordKey } from "@/family/wordBank";
+import ReviewScreen, { ReviewRow } from "./ReviewScreen";
+
+const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
+const primaryButton = "rounded-xl bg-primary px-5 py-3 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
+const smallButton = "rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foreground disabled:opacity-50";
+
+/** Creates a Word List, or edits `list`, by ticking Words on the review screen. */
+function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
+  const { words, saveWordList } = useFamily();
+  const [name, setName] = useState(list?.name ?? "");
+  const [testDate, setTestDate] = useState(list?.testDate ?? "");
+  const [ticked, setTicked] = useState(() => new Set(list?.words ?? []));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const bankRows: ReviewRow[] = words.map((w) => ({ ...w, ticked: ticked.has(wordKey(w.english)), inBank: true }));
+  const bankKeys = new Set(words.map((w) => wordKey(w.english)));
+  // Keep list Words this device's Word Bank doesn't know, so saving doesn't drop them.
+  const unknownRows: ReviewRow[] = (list?.words ?? [])
+    .filter((key) => !bankKeys.has(key))
+    .map((key) => ({ english: key, hebrew: "", emoji: "❔", category: "Custom", ticked: ticked.has(key), inBank: false }));
+
+  const toggle = (english: string) => {
+    const key = wordKey(english);
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  };
+
+  const save = async () => {
+    setBusy(true);
+    const failed = await familyErrorOf(() => saveWordList({ name: name.trim(), testDate: testDate || null, words: [...ticked] }, list?.id));
+    setBusy(false);
+    if (failed) setError(failed);
+    else onDone();
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h3 className="font-display text-lg font-bold text-foreground">{list ? "✏️ עריכת רשימה" : "➕ רשימה חדשה"}</h3>
+      {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
+          שם הרשימה
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="לדוגמה: מבחן 5 בנובמבר" className={fieldClass} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
+          תאריך מבחן (לא חובה)
+          <input type="date" value={testDate} onChange={(e) => setTestDate(e.target.value)} className={fieldClass} />
+        </label>
+      </div>
+      <ReviewScreen rows={[...unknownRows, ...bankRows]} onToggle={toggle} />
+      {/* Stays in reach of the thumb while scrolling a long Word Bank. */}
+      <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-border bg-card px-5 py-3">
+        <button onClick={save} disabled={busy || !name.trim() || ticked.size === 0} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
+        <button onClick={onDone} disabled={busy} className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">ביטול</button>
+      </div>
+    </div>
+  );
+}
+
+function ListRow({ label, name, detail, active, busy, onActivate, onEdit, onDelete }: {
+  label: string; name: string; detail: string; active: boolean; busy: boolean;
+  onActivate(): void; onEdit?(): void; onDelete?(): void;
+}) {
+  return (
+    <div role="group" aria-label={label} className={`flex flex-wrap items-center gap-2 rounded-xl px-4 py-3 ${active ? "bg-primary/15 ring-2 ring-primary" : "bg-accent/50"}`}>
+      <div className="min-w-0 flex-1">
+        <p className="font-display font-bold text-foreground">{name}</p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
+      </div>
+      {active
+        ? <span className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">פעילה</span>
+        : <button onClick={onActivate} disabled={busy} className={smallButton}>הפעלה</button>}
+      {onEdit && <button onClick={onEdit} disabled={busy} className={smallButton}>עריכה</button>}
+      {onDelete && <button onClick={onDelete} disabled={busy} className={`${smallButton} text-destructive`}>מחיקה</button>}
+    </div>
+  );
+}
+
+/** Settings → Word Lists: a Parent Device prepares lists and picks the Active List. */
+export default function WordListsSection() {
+  const { family, words, wordLists, activeList, setActiveList, deleteWordList } = useFamily();
+  const [editing, setEditing] = useState<WordList | "new" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (family.role === "child") return null;
+
+  const run = async (command: () => Promise<void>) => {
+    setBusy(true);
+    setError(await familyErrorOf(command));
+    setBusy(false);
+  };
+
+  const remove = (list: WordList) => {
+    if (window.confirm(`למחוק את הרשימה "${list.name}"?`)) run(() => deleteWordList(list.id));
+  };
+
+  return (
+    <section aria-label="Word Lists" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground">📝 רשימות מילים</h2>
+
+      {family.role === "guest" && <p className="text-muted-foreground">צרו משפחה או הצטרפו עם קוד כדי להכין רשימות מילים למבחן.</p>}
+
+      {family.role === "parent" && editing && (
+        <WordListEditor key={editing === "new" ? "new" : editing.id} list={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />
+      )}
+
+      {family.role === "parent" && !editing && (
+        <div className="flex flex-col gap-2">
+          {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
+          <ListRow label="All Words" name="🌍 כל המילים" detail={`${words.length} מילים`} active={!activeList} busy={busy}
+            onActivate={() => run(() => setActiveList(null))} />
+          {wordLists.map((list) => (
+            <ListRow key={list.id} label={list.name} name={list.name} busy={busy} active={activeList?.id === list.id}
+              detail={[`${list.words.length} מילים`, list.testDate && `📅 ${list.testDate}`].filter(Boolean).join(" · ")}
+              onActivate={() => run(() => setActiveList(list.id))} onEdit={() => setEditing(list)} onDelete={() => remove(list)} />
+          ))}
+          <button onClick={() => { setError(null); setEditing("new"); }}
+            className="mt-2 rounded-2xl border-2 border-dashed border-primary/30 p-4 font-bold text-primary">➕ רשימה חדשה</button>
+        </div>
+      )}
+    </section>
+  );
+}

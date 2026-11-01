@@ -5,6 +5,7 @@ import { useDifficulty } from "@/context/DifficultyContext";
 import { getCategoryLabel } from "@/data/learningData";
 import { speak } from "@/lib/speech";
 import { RotateCcw, Trophy, Volume2 } from "lucide-react";
+import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
 
@@ -200,6 +201,8 @@ export default function SpellingGame() {
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         אייתו את המילה לפי התמונה
       </p>
+
+      <ActiveListBanner />
 
       <DifficultySelector />
 

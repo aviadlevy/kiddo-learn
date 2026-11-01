@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { FamilyError, FamilyTransport, Membership } from "./transport";
-import { BankWord, WordBankDelta, addWord, deleteWord, editWord, wordBank } from "./wordBank";
+import { FamilyError, FamilyState, FamilyTransport, Membership, WordList, WordListDraft } from "./transport";
+import { BankWord, WordBankDelta, addWord, deleteWord, editWord, wordBank, wordKey } from "./wordBank";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
 export type DeviceFamily =
@@ -16,8 +16,18 @@ interface FamilyStore {
   joinFamily(code: string): Promise<void>;
   /** The Word Bank: built-in Words with Parent edits, plus Parent-added Words. */
   words: BankWord[];
-  /** Words the Word Games play: the Active List, which is always All Words for now. */
+  /** The Family's Word Lists, as last synced. Empty on a Guest Device. */
+  wordLists: WordList[];
+  /** The Active List, or null for All Words. */
+  activeList: WordList | null;
+  /** Words the Word Games play: the Active List's Words found in the Word Bank, or All Words. */
   activeWords: BankWord[];
+  /** Creates a Word List, or saves the one with `id`. Parent Device only; throws FamilyError if refused. */
+  saveWordList(draft: WordListDraft, id?: string): Promise<void>;
+  /** Deletes a Word List; deleting the Active List falls back to All Words. Parent Device only. */
+  deleteWordList(id: string): Promise<void>;
+  /** Makes a Word List (or All Words, for null) the Active List. Needs at least 2 Words. Parent Device only. */
+  setActiveList(id: string | null): Promise<void>;
   /** Adds a new Word. Throws WordBankError if it's already in the Word Bank. */
   addWord(word: VocabWord): void;
   /** Saves the Word currently called `previousEnglish`; a rename onto an existing Word merges them. Throws WordBankError if a rule forbids it. */
@@ -27,6 +37,9 @@ interface FamilyStore {
 }
 
 const FamilyContext = createContext<FamilyStore | null>(null);
+
+/** Fewest Words a Word List needs to be the Active List. */
+const MIN_ACTIVE_WORDS = 2;
 
 export function FamilyProvider({ transport, children }: { transport: FamilyTransport; children: ReactNode }) {
   const [delta, setDelta] = useState(() => transport.loadWordBank());
@@ -64,6 +77,24 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [code, transport]);
 
+  const wordLists = membership?.state.lists ?? [];
+  const activeListId = membership?.state.child.activeListId;
+  const activeList = wordLists.find((l) => l.id === activeListId) ?? null;
+  const activeWords = useMemo(() => {
+    if (!activeList) return words;
+    const byKey = new Map(words.map((w) => [wordKey(w.english), w]));
+    // shortcut: a Word missing from this device's Word Bank is skipped; Word Bank sync (#8) fills the gap.
+    return activeList.words.flatMap((key) => byKey.get(key) ?? []);
+  }, [activeList, words]);
+
+  /** Sends a Parent write and keeps the Family state the server answers with. */
+  const parentWrite = async (send: (code: string) => Promise<FamilyState>) => {
+    if (membership?.state.role !== "parent") throw new FamilyError("רק מכשיר הורה יכול לשנות רשימות");
+    const state = await send(membership.code);
+    const current = transport.loadMembership();
+    if (current?.code === membership.code) join({ ...current, state });
+  };
+
   const family: DeviceFamily = membership
     ? { role: membership.state.role, childNickname: membership.state.child.nickname, shareCodes: membership.shareCodes }
     : { role: "guest" };
@@ -82,7 +113,16 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       join({ code, state, shareCodes: state.role === "parent" ? { parent: code } : {} });
     },
     words,
-    activeWords: words,
+    wordLists,
+    activeList,
+    activeWords,
+    saveWordList: (draft, id) => parentWrite((code) => transport.saveWordList(code, draft, id)),
+    deleteWordList: (id) => parentWrite((code) => transport.deleteWordList(code, id)),
+    setActiveList: (id) => {
+      const list = wordLists.find((l) => l.id === id);
+      if (list && list.words.length < MIN_ACTIVE_WORDS) return Promise.reject(new FamilyError("רשימה פעילה צריכה לפחות 2 מילים"));
+      return parentWrite((code) => transport.setActiveList(code, id));
+    },
     addWord: (word) => commit(addWord(builtInWords, delta, word)),
     editWord: (previousEnglish, word) => commit(editWord(builtInWords, delta, previousEnglish, word)),
     deleteWord: (english) => commit(deleteWord(builtInWords, delta, english)),

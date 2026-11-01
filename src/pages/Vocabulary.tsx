@@ -6,6 +6,7 @@ import { getCategoryLabel } from "@/data/learningData";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { speak } from "@/lib/speech";
 import { Volume2 } from "lucide-react";
+import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 
 export default function Vocabulary() {
@@ -48,6 +49,8 @@ export default function Vocabulary() {
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         לחצו על כרטיסייה כדי לשמוע ולראות את התרגום!
       </p>
+
+      <ActiveListBanner />
 
       <DifficultySelector />
 

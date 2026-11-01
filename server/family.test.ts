@@ -86,3 +86,107 @@ describe("Family sync API", () => {
     expect(await (await api("GET", "/api/family", { code: parentCode })).text()).not.toMatch(/hash|[0-9a-f]{64}/i);
   });
 });
+
+describe("Word Lists API", () => {
+  const list = (name: string, words: string[], testDate: string | null = null) => JSON.stringify({ name, testDate, words });
+
+  async function setup() {
+    const api = callApi(memoryKV());
+    const codes = await createFamily(api);
+    const read = async (code = codes.childCode) => (await (await api("GET", "/api/family", { code })).json()) as {
+      child: { activeListId: string | null };
+      lists: { id: string; name: string; testDate: string | null; words: string[]; updatedAt: string }[];
+    };
+    const create = async (body: string) => {
+      const res = await api("POST", "/api/family/lists", { code: codes.parentCode, body });
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { list: { id: string } }).list.id;
+    };
+    return { api, ...codes, read, create };
+  }
+
+  it("a new Family has no Word Lists and plays All Words", async () => {
+    const { read } = await setup();
+    expect(await read()).toMatchObject({ lists: [], child: { activeListId: null } });
+  });
+
+  it("the Parent Code creates a Word List that both codes read, keyed by lowercased English", async () => {
+    const { read, create } = await setup();
+    const id = await create(list(" Test Nov 5 ", ["Dog", " pencil case ", "dog"], "2026-11-05"));
+    const { lists } = await read();
+    expect(lists).toEqual([{ id, name: "Test Nov 5", testDate: "2026-11-05", words: ["dog", "pencil case"], updatedAt: expect.any(String) }]);
+  });
+
+  it("refuses Word List writes with the Child Code", async () => {
+    const { api, childCode, read, create } = await setup();
+    expect((await api("POST", "/api/family/lists", { code: childCode, body: list("x", ["a", "b"]) })).status).toBe(403);
+    const id = await create(list("Mine", ["cat", "dog"]));
+    expect((await api("PUT", `/api/family/lists/${id}`, { code: childCode, body: list("Hacked", ["a", "b"]) })).status).toBe(403);
+    expect((await api("DELETE", `/api/family/lists/${id}`, { code: childCode })).status).toBe(403);
+    expect((await api("PUT", "/api/family/active", { code: childCode, body: JSON.stringify({ listId: id }) })).status).toBe(403);
+    expect(await read()).toMatchObject({ lists: [{ name: "Mine" }], child: { activeListId: null } });
+  });
+
+  it("resolves two saves of the same Word List as last-save-wins, leaving other lists alone", async () => {
+    const { api, parentCode, read, create } = await setup();
+    const a = await create(list("A", ["cat", "dog"]));
+    const b = await create(list("B", ["sun", "moon"]));
+    await api("PUT", `/api/family/lists/${a}`, { code: parentCode, body: list("A from Mom", ["cat", "dog", "fish"]) });
+    await api("PUT", `/api/family/lists/${a}`, { code: parentCode, body: list("A from Dad", ["cat", "bird"]) });
+    const { lists } = await read();
+    expect(lists.map((l) => [l.id, l.name, l.words])).toEqual([[a, "A from Dad", ["cat", "bird"]], [b, "B", ["sun", "moon"]]]);
+  });
+
+  it("makes a Word List active, refusing one with fewer than 2 Words", async () => {
+    const { api, parentCode, read, create } = await setup();
+    const one = await create(list("One", ["cat"]));
+    const two = await create(list("Two", ["cat", "dog"]));
+    expect((await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: one }) })).status).toBe(409);
+    expect((await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: two }) })).status).toBe(200);
+    expect((await read()).child.activeListId).toBe(two);
+    // The Active List can't be cut below 2 Words either.
+    expect((await api("PUT", `/api/family/lists/${two}`, { code: parentCode, body: list("Two", ["cat"]) })).status).toBe(409);
+  });
+
+  it("deleting the Active List falls back to All Words", async () => {
+    const { api, parentCode, read, create } = await setup();
+    const id = await create(list("Two", ["cat", "dog"]));
+    await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: id }) });
+    expect((await api("DELETE", `/api/family/lists/${id}`, { code: parentCode })).status).toBe(200);
+    expect(await read()).toMatchObject({ lists: [], child: { activeListId: null } });
+    expect((await api("PUT", `/api/family/lists/${id}`, { code: parentCode, body: list("Back", ["a", "b"]) })).status).toBe(404);
+  });
+
+  it("renaming the Child keeps the Active List", async () => {
+    const { api, parentCode, read, create } = await setup();
+    const id = await create(list("Two", ["cat", "dog"]));
+    await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: id }) });
+    await api("PUT", "/api/family/child", { code: parentCode, body: JSON.stringify({ nickname: "Noush" }) });
+    expect((await read()).child).toMatchObject({ nickname: "Noush", activeListId: id });
+  });
+
+  it.each([
+    ["a blank name", list("  ", ["a", "b"])],
+    ["an over-long name", list("x".repeat(41), ["a", "b"])],
+    ["a bad Test Date", list("T", ["a", "b"], "Nov 5")],
+    ["words that are not a list", JSON.stringify({ name: "T", words: "cat" })],
+    ["a blank Word", list("T", ["cat", " "])],
+    ["a Word that is not text", JSON.stringify({ name: "T", words: ["cat", 7] })],
+    ["too many Words", list("T", Array.from({ length: 101 }, (_, i) => `w${i}`))],
+  ])("rejects a Word List with %s", async (_, body) => {
+    const { api, parentCode } = await setup();
+    expect((await api("POST", "/api/family/lists", { code: parentCode, body })).status).toBe(400);
+  });
+
+  it("answers 404 for an unknown list id", async () => {
+    const { api, parentCode } = await setup();
+    expect((await api("PUT", "/api/family/lists/zzzzzzzz", { code: parentCode, body: list("T", ["a", "b"]) })).status).toBe(404);
+    expect((await api("DELETE", "/api/family/lists/../../x", { code: parentCode })).status).toBe(404);
+    expect((await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: "zzzzzzzz" }) })).status).toBe(404);
+  });
+
+  it("rejects making a list active without saying which", async () => {
+    const { api, parentCode } = await setup();
+    expect((await api("PUT", "/api/family/active", { code: parentCode, body: "{}" })).status).toBe(400);
+  });
+});
