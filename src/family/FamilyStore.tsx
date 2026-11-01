@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
 import { FamilyError, FamilyState, FamilyTransport, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
-import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordKey, wordWrites } from "./wordBank";
+import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
+import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
+import { answered, isTricky as isTrickyIn, renamed } from "./progress";
+import { relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
 export type DeviceFamily =
@@ -60,11 +63,6 @@ interface FamilyStore {
 }
 
 const FamilyContext = createContext<FamilyStore | null>(null);
-
-/** Fewest Words a Word List needs to be the Active List. */
-const MIN_ACTIVE_WORDS = 2;
-/** Correct answers in a row that stop a Word being Tricky. */
-const TRICKY_CLEARED = 2;
 
 export function FamilyProvider({ transport, children }: { transport: FamilyTransport; children: ReactNode }) {
   const [deviceDelta, setDeviceDelta] = useState(() => transport.loadWordBank());
@@ -180,38 +178,36 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   const wordLists = membership?.state.lists ?? [];
   const activeListId = membership?.state.child.activeListId;
   const activeList = wordLists.find((l) => l.id === activeListId) ?? null;
-  const activeWords = useMemo(() => {
-    if (!activeList) return words;
-    const byKey = new Map(words.map((w) => [wordKey(w.english), w]));
-    // A Word missing from the Word Bank (deleted meanwhile by the other Parent) is skipped.
-    return activeList.words.flatMap((key) => byKey.get(key) ?? []);
-  }, [activeList, words]);
+  const activeWords = useMemo(() => wordsOf(activeList, words), [activeList, words]);
 
   const progress: Progress = membership?.state.progress ?? guestProgress;
-  const isTricky = (english: string) => (progress[wordKey(english)] ?? TRICKY_CLEARED) < TRICKY_CLEARED;
+  const isTricky = (english: string) => isTrickyIn(progress, english);
   const trickyWords = activeWords.filter((w) => isTricky(w.english));
   const trickyPractice = practising && trickyWords.length > 0;
   // Once none are left, a new Mistake doesn't restart Tricky Practice by itself.
   useEffect(() => { if (practising && trickyWords.length === 0) setPractising(false); }, [practising, trickyWords.length]);
 
+  const saveGuestProgress = (next: Progress) => {
+    transport.saveGuestProgress(next);
+    setGuestProgress(next);
+  };
+
+  /** Keeps the Child Device's own progress, queues the write that records it on the server, and starts sending. */
+  const enqueue = (next: Membership, write: ProgressWrite) => {
+    join(next);
+    transport.saveProgressQueue([...transport.loadProgressQueue(), write]);
+    void sendQueuedProgress();
+  };
+
   const recordAnswer = (english: string, correct: boolean) => {
     // Read the device's latest record, so two answers in quick succession both count.
     const current = transport.loadMembership();
     if (current?.state.role === "parent") return;
-    const known = current ? current.state.progress : transport.loadGuestProgress();
+    const next = answered(current ? current.state.progress : transport.loadGuestProgress(), english, correct);
+    if (!next) return;
+    if (!current) return saveGuestProgress(next);
     const key = wordKey(english);
-    const streak = known[key];
-    // A correct answer only counts toward clearing a Word that is still Tricky.
-    if (correct && (streak === undefined || streak >= TRICKY_CLEARED)) return;
-    const next = { ...known, [key]: correct ? (streak ?? 0) + 1 : 0 };
-    if (!current) {
-      transport.saveGuestProgress(next);
-      setGuestProgress(next);
-      return;
-    }
-    join({ ...current, state: { ...current.state, progress: next } });
-    transport.saveProgressQueue([...transport.loadProgressQueue(), { kind: "word", word: key, correctStreak: next[key] }]);
-    void sendQueuedProgress();
+    enqueue({ ...current, state: { ...current.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] });
   };
 
   const saveMockTestResult = (total: number, wrong: string[]) => {
@@ -219,9 +215,10 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     const listId = current?.state.child.activeListId;
     if (current?.state.role !== "child" || !listId) return;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
-    join({ ...current, state: { ...current.state, mockTests: { ...current.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } });
-    transport.saveProgressQueue([...transport.loadProgressQueue(), { kind: "mockTest", listId, ...result }]);
-    void sendQueuedProgress();
+    enqueue(
+      { ...current, state: { ...current.state, mockTests: { ...current.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } },
+      { kind: "mockTest", listId, ...result },
+    );
   };
 
   /** Sends a Parent write and keeps the Family state the server answers with. */
@@ -245,9 +242,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
    */
   const changeWordBank = async (next: WordBankDelta, relist: (keys: string[]) => string[] = (keys) => keys) => {
     if (!membership) return commit(next);
-    for (const list of wordLists) {
-      const keys = [...new Set(relist(list.words))];
-      if (keys.length === list.words.length && keys.every((k, i) => k === list.words[i])) continue;
+    for (const { list, words: keys } of relisted(wordLists, relist)) {
       await parentWrite((code) => transport.saveWordList(code, { name: list.name, testDate: list.testDate, words: keys }, list.id));
     }
     for (const write of wordWrites(delta, next)) await parentWrite((code) => transport.writeWord(code, write));
@@ -288,7 +283,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     deleteWordList: (id) => parentWrite((code) => transport.deleteWordList(code, id)),
     setActiveList: (id) => {
       const list = wordLists.find((l) => l.id === id);
-      if (list && list.words.length < MIN_ACTIVE_WORDS) return Promise.reject(new FamilyError("רשימה פעילה צריכה לפחות 2 מילים"));
+      if (list && tooFewToActivate(list)) return Promise.reject(new FamilyError(`רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`));
       return parentWrite((code) => transport.setActiveList(code, id));
     },
     addWords: async (newWords) => changeWordBank(addWords(builtInWords, delta, newWords)),
@@ -298,12 +293,8 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       if (from === to) return;
       // A rename keeps the Word's progress; on a merge the lower count wins, so a Word Tricky under either name stays Tricky.
       if (membership) return parentWrite((code) => transport.renameProgress(code, from, to));
-      const known = transport.loadGuestProgress();
-      if (known[from] === undefined) return;
-      const { [from]: moved, ...rest } = known;
-      const next = { ...rest, [to]: Math.min(moved, known[to] ?? moved) };
-      transport.saveGuestProgress(next);
-      setGuestProgress(next);
+      const next = renamed(transport.loadGuestProgress(), from, to);
+      if (next) saveGuestProgress(next);
     },
     deleteWord: async (english) => {
       const key = wordKey(english);
