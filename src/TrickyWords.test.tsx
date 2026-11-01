@@ -117,6 +117,26 @@ describe("Mistakes and Tricky Words", () => {
     expect(screen.getAllByText(/^(Dog|Cat|Sun)$/).map((b) => b.textContent).sort()).toEqual(["Cat", "Dog"]);
   });
 
+  it("Tricky Practice in Spelling plays only the Tricky Words, and ends once none are left", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(serverFetch(kv), childCode, "/match");
+    await pair("Dog", hebrewOf("Cat"));
+
+    reopenApp(serverFetch(kv), "/spelling");
+    fireEvent.click(trickyButton()!);
+    for (let round = 0; round < 2; round++) {
+      // Only Dog is Tricky, so every round asks for it.
+      expect(screen.getByRole("img", { name: "Clue" }).textContent).toBe(vocabularyWords.find((w) => w.english === "Dog")!.emoji);
+      for (const letter of "DOG") fireEvent.click(tile(letter));
+      if (round === 0) fireEvent.click(screen.getByRole("button", { name: /מילה הבאה/ }));
+    }
+
+    // 2 correct in a row clear Dog: Tricky Practice ends and Spelling plays the whole list again.
+    expect(trickyButton()).toBeNull();
+    expect(screen.getByRole("img", { name: "Clue" })).toBeTruthy();
+  });
+
   it("renaming a Tricky Word keeps it Tricky, on the Parent and Child Devices", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat"]);
