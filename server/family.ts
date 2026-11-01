@@ -278,6 +278,8 @@ export async function saveMockTestResult(request: Request, env: Env) {
   }
   const wrong = body.wrong.map((w) => readWordKey(w, "each wrong Word"));
   const list = await readListOf(caller, body.listId);
+  if (total !== list.words.length) throw new HttpError(400, "total must be the Word List's Word count");
+  if (!wrong.every((w) => list.words.includes(w))) throw new HttpError(400, "each wrong Word must be in the Word List");
   const result: MockTestResult = { score, total, date: new Date().toISOString(), wrong };
   const { id: childId } = await readChild(caller);
   await caller.repo.writeMockTest(childId, list.id, result);

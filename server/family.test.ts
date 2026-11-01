@@ -359,6 +359,8 @@ describe("Mock Test Result API", () => {
     ["wrong Words that don't add up to the total", [1, 3, ["cat"]]],
     ["a blank wrong Word", [2, 3, [" "]]],
     ["wrong Words that aren't a list", [2, 3, "cat"]],
+    ["a total that isn't the list's Word count", [1, 2, ["cat"]]],
+    ["a wrong Word that isn't in the list", [2, 3, ["fish"]]],
   ] as const)("rejects a result with %s", async (_, [score, total, wrong]) => {
     const { api, childCode, listId } = await setup();
     expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ listId, score, total, wrong }) })).status).toBe(400);
