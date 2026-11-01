@@ -10,12 +10,17 @@ function memoryTransport(initial: WordBankDelta = { added: [], edits: {} }) {
   const transport: FamilyTransport = {
     loadMembership: () => null,
     saveMembership: () => {},
+    clearMembership: () => {},
     createFamily: () => Promise.reject(new Error("no server in these tests")),
     readFamily: () => Promise.reject(new Error("no server in these tests")),
+    resetCodes: () => Promise.reject(new Error("no server in these tests")),
     saveWordList: () => Promise.reject(new Error("no server in these tests")),
     deleteWordList: () => Promise.reject(new Error("no server in these tests")),
     setActiveList: () => Promise.reject(new Error("no server in these tests")),
     writeWord: () => Promise.reject(new Error("no server in these tests")),
+    saveProgress: () => Promise.reject(new Error("no server in these tests")),
+    loadGuestProgress: () => ({}),
+    saveGuestProgress: () => {},
     loadWordBank: () => saved,
     saveWordBank: (delta) => { saved = delta; },
   };

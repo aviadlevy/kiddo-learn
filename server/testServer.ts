@@ -2,6 +2,8 @@ import type { Context, KV } from "./family";
 import * as family from "../functions/api/family/index";
 import * as child from "../functions/api/family/child";
 import * as active from "../functions/api/family/active";
+import * as progress from "../functions/api/family/progress";
+import * as codes from "../functions/api/family/codes";
 import * as lists from "../functions/api/family/lists/index";
 import * as list from "../functions/api/family/lists/[id]";
 import * as words from "../functions/api/family/words";
@@ -22,6 +24,8 @@ const routes: [RegExp, Record<string, Handler | undefined>][] = [
   [/^\/api\/family$/, { GET: family.onRequestGet, POST: family.onRequestPost }],
   [/^\/api\/family\/child$/, { PUT: child.onRequestPut }],
   [/^\/api\/family\/active$/, { PUT: active.onRequestPut }],
+  [/^\/api\/family\/progress$/, { PUT: progress.onRequestPut }],
+  [/^\/api\/family\/codes$/, { POST: codes.onRequestPost }],
   [/^\/api\/family\/lists$/, { POST: lists.onRequestPost }],
   [/^\/api\/family\/words$/, { PUT: words.onRequestPut }],
   [/^\/api\/family\/lists\/(?<id>[^/]+)$/, { PUT: list.onRequestPut, DELETE: list.onRequestDelete }],

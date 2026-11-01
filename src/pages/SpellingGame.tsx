@@ -19,15 +19,22 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 export default function SpellingGame() {
+  const { trickyPractice } = useFamily();
+  // A fresh game when Tricky Practice starts or ends, so Words come from the right pool.
+  return <SpellingBoard key={String(trickyPractice)} />;
+}
+
+function SpellingBoard() {
   const { difficulty } = useDifficulty();
   const isEasyMode = difficulty === "easy" || difficulty === "medium";
-  const { activeWords } = useFamily();
-  const categories = ["All", ...new Set(activeWords.map((w) => w.category))];
+  const { activeWords, trickyWords, trickyPractice, recordAnswer } = useFamily();
+  const words = trickyPractice ? trickyWords : activeWords;
+  const categories = ["All", ...new Set(words.map((w) => w.category))];
   const [category, setCategory] = useState("All");
 
   const filteredWords = useMemo(
-    () => category === "All" ? activeWords : activeWords.filter((w) => w.category === category),
-    [category, activeWords]
+    () => category === "All" ? words : words.filter((w) => w.category === category),
+    [category, words]
   );
 
   const pickWord = useCallback(() => {
@@ -54,6 +61,8 @@ export default function SpellingGame() {
   const [total, setTotal] = useState(0);
   const [showResult, setShowResult] = useState<"correct" | "wrong" | null>(null);
   const [streak, setStreak] = useState(0);
+  // Only the first wrong letter in a round is a Mistake.
+  const [madeMistake, setMadeMistake] = useState(false);
   // Per-slot feedback for easy/medium: "correct" | "wrong" | null
   const [slotFeedback, setSlotFeedback] = useState<(string | null)[]>(() =>
     current ? new Array(current.answer.length).fill(null) : []
@@ -67,6 +76,7 @@ export default function SpellingGame() {
     setSlotFeedback(next ? new Array(next.answer.length).fill(null) : []);
     setUsedIndices(new Set());
     setShowResult(null);
+    setMadeMistake(false);
   }, [pickWord]);
 
   const handleRestart = () => {
@@ -104,9 +114,14 @@ export default function SpellingGame() {
 
     setUsedIndices(new Set([...usedIndices, scrambledIndex]));
 
+    const isCorrectLetter = placedLetter === current.answer[nextEmptySlot];
+    if (!isCorrectLetter && !madeMistake) {
+      setMadeMistake(true);
+      recordAnswer(current.word.english, false);
+    }
+
     // Easy/medium: immediate per-letter feedback
     if (isEasyMode) {
-      const isCorrectLetter = placedLetter === current.answer[nextEmptySlot];
       const newFeedback = [...slotFeedback];
       newFeedback[nextEmptySlot] = isCorrectLetter ? "correct" : "wrong";
       setSlotFeedback(newFeedback);
@@ -145,6 +160,7 @@ export default function SpellingGame() {
       const correct = current.answer.join("");
       setTotal((t) => t + 1);
       if (attempt === correct) {
+        if (!madeMistake) recordAnswer(current.word.english, true);
         setScore((s) => s + 1);
         setStreak((s) => s + 1);
         setShowResult("correct");

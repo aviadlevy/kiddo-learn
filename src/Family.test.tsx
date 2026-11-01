@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup, screen, fireEvent, within, act } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import App from "./App";
 import { createDeviceTransport } from "./family/transport";
 import { callApi, fakeFetch, memoryKV } from "../server/testServer";
@@ -38,7 +38,7 @@ async function joinWithCode(kv: KV, code: string) {
 }
 
 describe("Family sync", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
   it("a Parent creates a Family and sees both codes as QR and as text", async () => {
     const kv = memoryKV();
@@ -123,6 +123,83 @@ describe("Family sync", () => {
     await callApi(kv)("PUT", "/api/family/child", { code: parentCode, body: JSON.stringify({ nickname: "Noush" }) });
     await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
     expect(await screen.findByText(/המכשיר של Noush/)).toBeTruthy();
+  });
+
+  it("a Parent resets the codes after confirming, and gets new codes", async () => {
+    const kv = memoryKV();
+    const old = await createFamily(kv);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
+    expect(shownCode("Child Code")).toBe(old.childCode);
+
+    confirm.mockReturnValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
+    await waitFor(() => expect(shownCode("Child Code")).not.toBe(old.childCode));
+    expect(shownCode("Parent Code")).not.toBe(old.parentCode);
+    expect((await callApi(kv)("GET", "/api/family", { code: shownCode("Child Code") })).status).toBe(200);
+  });
+
+  it("a Child Device can't reset the codes", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(kv);
+    await joinWithCode(kv, childCode);
+    await screen.findByText(/המכשיר של Noa/);
+    expect(screen.queryByRole("button", { name: "אפסו את הקודים" })).toBeNull();
+  });
+
+  it("a device joined with an old code is told it was removed and becomes a Guest Device", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await createFamily(kv);
+    await joinWithCode(kv, childCode);
+    await screen.findByText(/המכשיר של Noa/);
+
+    await callApi(kv)("POST", "/api/family/codes", { code: parentCode });
+    reopenApp(kv);
+    expect((await screen.findByRole("alert")).textContent).toContain("המכשיר הוסר מהמשפחה");
+    reopenApp(kv, "/settings");
+    expect(screen.getByRole("button", { name: "הצטרפו" })).toBeTruthy();
+  });
+
+  it("the creating Parent Device leaves after confirming a warning about the Child Code, then can join again", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(kv);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "צאו מהמשפחה" }));
+    expect(confirm.mock.calls[0][0]).toContain("קוד הילד/ה");
+    expect(screen.getByText(/מכשיר הורה/)).toBeTruthy();
+
+    confirm.mockReturnValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "צאו מהמשפחה" }));
+    expect(screen.getByRole("button", { name: "הצטרפו" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    reopenApp(kv, "/settings");
+    expect(screen.getByRole("button", { name: "הצטרפו" })).toBeTruthy();
+    // The server is unchanged: the Family and its codes still work.
+    expect((await callApi(kv)("GET", "/api/family", { code: childCode })).status).toBe(200);
+  });
+
+  it("a Parent Device that never held the Child Code leaves without the Child Code warning", async () => {
+    const kv = memoryKV();
+    const { parentCode } = await createFamily(kv);
+    await joinWithCode(kv, parentCode);
+    await screen.findByText(/מכשיר הורה/);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "צאו מהמשפחה" }));
+    expect(confirm.mock.calls[0][0]).not.toContain("קוד הילד/ה");
+    expect(screen.getByRole("button", { name: "הצטרפו" })).toBeTruthy();
+  });
+
+  it("a Child Device leaves after confirming, and can join again with another code", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await createFamily(kv);
+    await joinWithCode(kv, childCode);
+    await screen.findByText(/המכשיר של Noa/);
+
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "צאו מהמשפחה" }));
+    fireEvent.change(screen.getByLabelText("קוד הצטרפות"), { target: { value: parentCode } });
+    fireEvent.click(screen.getByRole("button", { name: "הצטרפו" }));
+    expect(await screen.findByText(/מכשיר הורה/)).toBeTruthy();
   });
 
   it("a Guest Device keeps working with no Family and no server", async () => {

@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { FamilyError, FamilyState, FamilyTransport, Membership, WordList, WordListDraft } from "./transport";
+import { FamilyError, FamilyState, FamilyTransport, Membership, Progress, WordList, WordListDraft } from "./transport";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordKey, wordWrites } from "./wordBank";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
 export type DeviceFamily =
-  | { role: "guest" }
+  /** `removed`: the Family rejected this device's code since the app opened (the codes were reset). */
+  | { role: "guest"; removed: boolean }
   | { role: "parent" | "child"; childNickname: string; shareCodes: Membership["shareCodes"] };
 
 interface FamilyStore {
@@ -14,6 +15,10 @@ interface FamilyStore {
   createFamily(childNickname: string): Promise<void>;
   /** Joins this Guest Device to a Family with a Parent Code or Child Code. Throws FamilyError for an unknown code, or if the device is already in a Family. */
   joinFamily(code: string): Promise<void>;
+  /** Replaces both codes, so every other device is removed; this device keeps the new ones to show. Parent Device only. */
+  resetCodes(): Promise<void>;
+  /** Forgets this device's membership, making it a Guest Device again. The server is unchanged. */
+  leaveFamily(): void;
   /** The Word Bank: built-in Words with Parent edits, plus Parent-added Words. */
   words: BankWord[];
   /** The Family's Word Lists, as last synced. Empty on a Guest Device. */
@@ -37,12 +42,23 @@ interface FamilyStore {
   editWord(previousEnglish: string, word: VocabWord): Promise<void>;
   /** Deletes a Parent-added Word and removes it from every Word List. Rejects with WordBankError for a built-in Word. */
   deleteWord(english: string): Promise<void>;
+  /** Whether a Word is Tricky: it has a Mistake and hasn't since been answered correctly twice in a row. */
+  isTricky(english: string): boolean;
+  /** The Active List's Tricky Words. */
+  trickyWords: BankWord[];
+  /** Whether Match and Spelling play only the Tricky Words; ends by itself when none are left. */
+  trickyPractice: boolean;
+  setTrickyPractice(on: boolean): void;
+  /** Reports a Word Game answer about one Word: a Mistake, or a correct answer. Recorded on a Child or Guest Device only. */
+  recordAnswer(english: string, correct: boolean): void;
 }
 
 const FamilyContext = createContext<FamilyStore | null>(null);
 
 /** Fewest Words a Word List needs to be the Active List. */
 const MIN_ACTIVE_WORDS = 2;
+/** Correct answers in a row that stop a Word being Tricky. */
+const TRICKY_CLEARED = 2;
 
 export function FamilyProvider({ transport, children }: { transport: FamilyTransport; children: ReactNode }) {
   const [deviceDelta, setDeviceDelta] = useState(() => transport.loadWordBank());
@@ -54,15 +70,33 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     [syncedWordBank, deviceDelta],
   );
   const words = useMemo(() => wordBank(builtInWords, delta), [delta]);
+  const [guestProgress, setGuestProgress] = useState(() => transport.loadGuestProgress());
+  const [practising, setPractising] = useState(false);
 
   const commit = (next: WordBankDelta) => {
     transport.saveWordBank(next);
     setDeviceDelta(next);
   };
 
+  const [removed, setRemoved] = useState(false);
+
   const join = (next: Membership) => {
     transport.saveMembership(next);
     setMembership(next);
+    setRemoved(false);
+  };
+
+  const leave = () => {
+    transport.clearMembership();
+    setMembership(null);
+  };
+
+  /** A 401 for this device's code means the codes were reset: the device is no longer in the Family. */
+  const leaveIfRemoved = (e: unknown, code: string) => {
+    if (!(e instanceof FamilyError && e.status === 401) || transport.loadMembership()?.code !== code) return false;
+    leave();
+    setRemoved(true);
+    return true;
   };
 
   // Fetch the Family state when the app opens and whenever it becomes visible again.
@@ -74,10 +108,13 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
         (state) => {
           const current = transport.loadMembership();
           // Ignore a late answer for a code this device has since replaced.
-          if (current?.code === code) join({ ...current, state });
+          if (current?.code !== code) return;
+          // The Child Device is the one progress writer, so its own record wins over a read that may predate its writes.
+          const progress = state.role === "child" ? { ...state.progress, ...current.state.progress } : state.progress;
+          join({ ...current, state: { ...state, progress } });
         },
-        // shortcut: a failed refresh keeps the last synced state; #6 tells removed devices instead.
-        () => {},
+        // Any other failure (e.g. offline) keeps the last synced state.
+        (e) => { leaveIfRemoved(e, code); },
       );
     };
     refresh();
@@ -96,10 +133,43 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     return activeList.words.flatMap((key) => byKey.get(key) ?? []);
   }, [activeList, words]);
 
+  const progress: Progress = membership?.state.progress ?? guestProgress;
+  const isTricky = (english: string) => (progress[wordKey(english)] ?? TRICKY_CLEARED) < TRICKY_CLEARED;
+  const trickyWords = activeWords.filter((w) => isTricky(w.english));
+  const trickyPractice = practising && trickyWords.length > 0;
+  // Once none are left, a new Mistake doesn't restart Tricky Practice by itself.
+  useEffect(() => { if (practising && trickyWords.length === 0) setPractising(false); }, [practising, trickyWords.length]);
+
+  const recordAnswer = (english: string, correct: boolean) => {
+    // Read the device's latest record, so two answers in quick succession both count.
+    const current = transport.loadMembership();
+    if (current?.state.role === "parent") return;
+    const known = current ? current.state.progress : transport.loadGuestProgress();
+    const key = wordKey(english);
+    const streak = known[key];
+    // A correct answer only counts toward clearing a Word that is still Tricky.
+    if (correct && (streak === undefined || streak >= TRICKY_CLEARED)) return;
+    const next = { ...known, [key]: correct ? (streak ?? 0) + 1 : 0 };
+    if (!current) {
+      transport.saveGuestProgress(next);
+      setGuestProgress(next);
+      return;
+    }
+    join({ ...current, state: { ...current.state, progress: next } });
+    // shortcut: a failed write is dropped (kept on the device only); #12 queues it for later.
+    transport.saveProgress(current.code, key, next[key]).catch(() => {});
+  };
+
   /** Sends a Parent write and keeps the Family state the server answers with. */
   const parentWrite = async (send: (code: string) => Promise<FamilyState>) => {
     if (membership?.state.role !== "parent") throw new FamilyError("רק מכשיר הורה יכול לשנות רשימות");
-    const state = await send(membership.code);
+    let state: FamilyState;
+    try {
+      state = await send(membership.code);
+    } catch (e) {
+      if (leaveIfRemoved(e, membership.code)) return;
+      throw e;
+    }
     const current = transport.loadMembership();
     if (current?.code === membership.code) join({ ...current, state });
   };
@@ -121,7 +191,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
 
   const family: DeviceFamily = membership
     ? { role: membership.state.role, childNickname: membership.state.child.nickname, shareCodes: membership.shareCodes }
-    : { role: "guest" };
+    : { role: "guest", removed };
 
   const store: FamilyStore = {
     family,
@@ -135,6 +205,16 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       const code = typedCode.trim();
       const state = await transport.readFamily(code);
       join({ code, state, shareCodes: state.role === "parent" ? { parent: code } : {} });
+    },
+    resetCodes: () => parentWrite(async (code) => {
+      const reset = await transport.resetCodes(code);
+      // The old code is dead now, so switch to the new one before the answer is kept.
+      join({ code: reset.parentCode, state: reset.state, shareCodes: { parent: reset.parentCode, child: reset.childCode } });
+      return reset.state;
+    }),
+    leaveFamily: () => {
+      leave();
+      setRemoved(false);
     },
     words,
     wordLists,
@@ -156,6 +236,11 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       const key = wordKey(english);
       await changeWordBank(deleteWord(builtInWords, delta, english), (keys) => keys.filter((k) => k !== key));
     },
+    isTricky,
+    trickyWords,
+    trickyPractice,
+    setTrickyPractice: setPractising,
+    recordAnswer,
   };
 
   return <FamilyContext.Provider value={store}>{children}</FamilyContext.Provider>;

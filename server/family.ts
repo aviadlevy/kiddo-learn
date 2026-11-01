@@ -55,12 +55,17 @@ export interface FamilyWordBank {
   edits: Record<string, Word>;
 }
 
+/** For each Word with a Mistake, keyed by lowercased English: correct answers in a row since its last Mistake. */
+export type Progress = Record<string, number>;
+
 /** What a device sees when it reads its Family. */
 export interface FamilyState {
   role: Role;
   child: Child;
   lists: WordList[];
   wordBank: FamilyWordBank;
+  /** The Child's progress on the Words in the Family's Word Lists. */
+  progress: Progress;
 }
 
 interface FamilyRecord {
@@ -83,6 +88,8 @@ const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
 const DIFFICULTIES: readonly string[] = ["easy", "medium", "hard", "expert"];
 /** Fewest Words a Word List needs to be the Active List. */
 const MIN_ACTIVE_WORDS = 2;
+/** Correct answers in a row that stop a Word being Tricky; counting further changes nothing. */
+const TRICKY_CLEARED = 2;
 const FAMILY_ID_LENGTH = 8;
 const SECRET_LENGTH = 20; // 20 Crockford base32 characters = 100 random bits
 // Crockford base32: no i, l, o, u, so typed codes are hard to misread.
@@ -146,6 +153,8 @@ const listKey = (familyId: string, listId: string) => `family:${familyId}:list:$
 /** The `kind:key` ids of the Family's Word Bank entries. */
 const wordIndexKey = (familyId: string) => `family:${familyId}:words`;
 const wordItemKey = (familyId: string, id: string) => `family:${familyId}:word:${id}`;
+// One item per Word, so each answer is its own last-save-wins write.
+const progressKey = (familyId: string, childId: string, word: string) => `family:${familyId}:child:${childId}:progress:${word}`;
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
 async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -285,11 +294,18 @@ async function readWordBank(kv: KV, familyId: string): Promise<FamilyWordBank> {
   return wordBank;
 }
 
+// KV can't list keys cheaply, so progress is read for the Words in Word Lists: the only ones a Parent or Tricky Practice sees.
+async function readProgress(kv: KV, familyId: string, childId: string, lists: WordList[]): Promise<Progress> {
+  const words = [...new Set(lists.flatMap((l) => l.words))];
+  const streaks = await Promise.all(words.map((w) => readRecord<number>(kv, progressKey(familyId, childId, w))));
+  return Object.fromEntries(words.flatMap((w, i) => (typeof streaks[i] === "number" ? [[w, streaks[i]]] : [])));
+}
+
 async function familyState(kv: KV, caller: Caller): Promise<FamilyState> {
   const [child, lists, wordBank] = await Promise.all([
     readChild(kv, caller.family), readLists(kv, caller.family.id), readWordBank(kv, caller.family.id),
   ]);
-  return { role: caller.role, child, lists, wordBank };
+  return { role: caller.role, child, lists, wordBank, progress: await readProgress(kv, caller.family.id, child.id, lists) };
 }
 
 /** The Parent caller, or 401/403. */
@@ -325,7 +341,28 @@ export async function createFamily(request: Request, env: Env) {
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child: childRecord, lists: [], wordBank: { added: {}, edits: {} } } satisfies FamilyState,
+    family: { role: "parent", child: childRecord, lists: [], wordBank: { added: {}, edits: {} }, progress: {} } satisfies FamilyState,
+  });
+}
+
+/** POST /api/family/codes: Parent Code only → 200 {parentCode, childCode, family}. New codes replace both old ones, so every device joined with them is rejected. */
+export async function resetCodes(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticateParent(request, kv);
+  const { id } = caller.family;
+  const parentSecret = randomString(SECRET_LENGTH);
+  const childSecret = randomString(SECRET_LENGTH);
+  const family: FamilyRecord = {
+    ...caller.family,
+    parentCodeHash: await hashCode(id + parentSecret),
+    childCodeHash: await hashCode(id + childSecret),
+    codeVersion: caller.family.codeVersion + 1,
+  };
+  await kv.put(familyKey(id), JSON.stringify(family));
+  return json(200, {
+    parentCode: formatCode(id, parentSecret),
+    childCode: formatCode(id, childSecret),
+    family: await familyState(kv, { family, role: "parent" }),
   });
 }
 
@@ -411,4 +448,21 @@ export async function writeWordBank(request: Request, env: Env) {
     await kv.delete(wordItemKey(caller.family.id, id));
   }
   return json(200, await familyState(kv, caller));
+}
+
+/** PUT /api/family/progress {word, correctStreak}: Child Code only (ADR 0001: the Child Device is the one progress writer). */
+export async function saveProgress(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticate(request, kv);
+  // OX Agent: Authentication-Jwt-Security prevented: progress writes need the Child Code
+  if (caller.role !== "child") throw new HttpError(403, "Only the Child Device records progress");
+  const body = await readBody(request);
+  const word = typeof body.word === "string" ? body.word.trim().toLowerCase() : "";
+  if (!word || word.length > MAX_WORD) throw new HttpError(400, `word must be 1-${MAX_WORD} characters`);
+  const { correctStreak } = body;
+  if (!Number.isInteger(correctStreak) || (correctStreak as number) < 0 || (correctStreak as number) > TRICKY_CLEARED) {
+    throw new HttpError(400, `correctStreak must be a whole number 0-${TRICKY_CLEARED}`);
+  }
+  await kv.put(progressKey(caller.family.id, caller.family.childIds[0], word), JSON.stringify(correctStreak));
+  return new Response(null, { status: 204 });
 }
