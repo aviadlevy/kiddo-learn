@@ -190,3 +190,27 @@ describe("Word Lists API", () => {
     expect((await api("PUT", "/api/family/active", { code: parentCode, body: "{}" })).status).toBe(400);
   });
 });
+
+describe("Code reset API", () => {
+  it("rejects the old codes after a reset, and the new codes work in their roles", async () => {
+    const api = callApi(memoryKV());
+    const old = await createFamily(api);
+    const res = await api("POST", "/api/family/codes", { code: old.parentCode });
+    expect(res.status).toBe(200);
+    const fresh = (await res.json()) as { parentCode: string; childCode: string; family: unknown };
+    expect(fresh.family).toMatchObject({ role: "parent", child: { nickname: "Noa" } });
+
+    expect((await api("GET", "/api/family", { code: old.parentCode })).status).toBe(401);
+    expect((await api("GET", "/api/family", { code: old.childCode })).status).toBe(401);
+    expect(await (await api("GET", "/api/family", { code: fresh.parentCode })).json()).toMatchObject({ role: "parent" });
+    expect(await (await api("GET", "/api/family", { code: fresh.childCode })).json()).toMatchObject({ role: "child" });
+  });
+
+  it("refuses a reset with the Child Code and keeps the codes", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    expect((await api("POST", "/api/family/codes", { code: childCode })).status).toBe(403);
+    expect((await api("GET", "/api/family", { code: parentCode })).status).toBe(200);
+    expect((await api("GET", "/api/family", { code: childCode })).status).toBe(200);
+  });
+});

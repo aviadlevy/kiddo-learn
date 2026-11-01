@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
-import { FamilyProvider } from "./family/FamilyStore";
+import { FamilyProvider, useFamily } from "./family/FamilyStore";
 import { FamilyTransport, deviceTransport } from "./family/transport";
 import { DifficultyProvider } from "./context/DifficultyContext";
 import NavBar from "./components/NavBar";
@@ -19,12 +19,24 @@ const NotFound = () => (
   </div>
 );
 
-const App = ({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
+/** Tells a device whose code was reset that it's a Guest Device now, on whatever page it's on. */
+const RemovedNotice = () => {
+  const { family } = useFamily();
+  if (family.role !== "guest" || !family.removed) return null;
+  return (
+    <p role="alert" dir="rtl" className="mx-auto mt-4 max-w-2xl rounded-xl bg-destructive/10 p-3 text-center font-bold text-destructive">
+      המכשיר הוסר מהמשפחה. אפשר להצטרף שוב עם קוד חדש בהגדרות.
+    </p>
+  );
+};
+
+const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
   <DifficultyProvider>
     <FamilyProvider transport={transport}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div className="min-h-screen bg-background font-body">
           <NavBar />
+          <RemovedNotice />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/letters" element={<Letters />} />
