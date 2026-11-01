@@ -20,6 +20,9 @@ export interface Membership {
   shareCodes: { parent?: string; child?: string };
 }
 
+/** Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant. */
+export type ProgressWrite = { kind: "word"; word: string; correctStreak: number };
+
 export interface CreatedFamily {
   parentCode: string;
   childCode: string;
@@ -67,6 +70,9 @@ export interface FamilyTransport {
   renameProgress(code: string, from: string, to: string): Promise<FamilyState>;
   /** Records a Word's correct answers in a row since its last Mistake. Child Device only. */
   saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
+  /** Child Device progress waiting to reach the server, oldest first, kept on the device. */
+  loadProgressQueue(): ProgressWrite[];
+  saveProgressQueue(queue: ProgressWrite[]): void;
   /** A Guest Device's progress, kept on the device. */
   loadGuestProgress(): Progress;
   saveGuestProgress(progress: Progress): void;
@@ -77,6 +83,7 @@ const ADDED_KEY = "vocab-custom";
 const EDITS_KEY = "vocab-edits";
 const MEMBERSHIP_KEY = "family-device";
 const GUEST_PROGRESS_KEY = "guest-progress";
+const PROGRESS_QUEUE_KEY = "progress-queue";
 
 function readJson(key: string): unknown {
   try {
@@ -125,6 +132,11 @@ function parseFamilyState(v: unknown): FamilyState | null {
     progress: parseProgress(s.progress),
   };
 }
+
+const isProgressWrite = (v: unknown): v is ProgressWrite => {
+  const w = v as Partial<ProgressWrite> | null;
+  return w?.kind === "word" && typeof w.word === "string" && Number.isInteger(w.correctStreak) && (w.correctStreak ?? -1) >= 0;
+};
 
 function parseMembership(v: unknown): Membership | null {
   const m = v as Partial<Membership> | null;
@@ -227,6 +239,11 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     },
     loadGuestProgress: () => parseProgress(readJson(GUEST_PROGRESS_KEY)),
     saveGuestProgress: (progress) => localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress)),
+    loadProgressQueue: () => {
+      const raw = readJson(PROGRESS_QUEUE_KEY);
+      return Array.isArray(raw) ? raw.filter(isProgressWrite) : [];
+    },
+    saveProgressQueue: (queue) => localStorage.setItem(PROGRESS_QUEUE_KEY, JSON.stringify(queue)),
   };
 }
 
