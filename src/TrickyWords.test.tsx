@@ -73,7 +73,15 @@ async function pair(english: string, hebrew: string) {
   if (hebrew !== hebrewOf(english)) await afterWrongPairing();
 }
 
-const nextMatchRound = () => fireEvent.click(screen.getByRole("button", { name: /סיבוב הבא/ }));
+/** Renames a Word in the Settings Word Bank editor and waits for the change to settle. */
+async function renameWord(english: string, newEnglish: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
+  fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: newEnglish } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /שמירה/ })); });
+  await screen.findByRole("group", { name: newEnglish });
+}
+
+const nextMatchRound =() => fireEvent.click(screen.getByRole("button", { name: /סיבוב הבא/ }));
 
 /** A letter tile still waiting to be placed (the answer slots come first and can show the same letter). */
 const tile = (letter: string) => screen.getAllByRole("button", { name: letter }).filter((b) => !(b as HTMLButtonElement).disabled).pop()!;
@@ -147,6 +155,32 @@ describe("Mistakes and Tricky Words", () => {
 
     fireEvent.click(trickyButton()!);
     expect(screen.getAllByText(/^(Dog|Cat|Sun)$/).map((b) => b.textContent).sort()).toEqual(["Cat", "Dog"]);
+  });
+
+  it("renaming a Tricky Word keeps it Tricky, on the Parent and Child Devices", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(kv, ["Dog", "Cat"]);
+    await joinedDevice(kv, childCode, "/match");
+    await pair("Dog", "חתול");
+
+    await joinedDevice(kv, parentCode, "/settings");
+    await renameWord("Dog", "Puppy");
+    expect(await within(listRow("Test")).findByText("🔁 Puppy")).toBeTruthy();
+
+    await joinedDevice(kv, childCode, "/match");
+    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
+  });
+
+  it("renaming a Tricky Word on a Guest Device keeps it Tricky", async () => {
+    const fetchApi = vi.fn(fakeFetch());
+    openDevice(fetchApi, "/match");
+    const [english, other] = vocabularyWords.filter((w) => screen.queryByRole("button", { name: w.english }));
+    await pair(english.english, other.hebrew);
+
+    reopenApp(fetchApi, "/settings");
+    await renameWord(english.english, "Renamed");
+    reopenApp(fetchApi, "/match");
+    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
   });
 
   it("a Guest Device keeps its progress on the device", async () => {

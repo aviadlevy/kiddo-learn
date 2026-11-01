@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup, screen, fireEvent, within } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import App from "./App";
-import { vocabularyWords } from "./data/learningData";
+import { VocabWord, getCategoryLabel, vocabularyWords } from "./data/learningData";
 import type { FamilyTransport } from "./family/transport";
 import type { WordBankDelta } from "./family/wordBank";
 
@@ -17,6 +17,8 @@ function memoryTransport(initial: WordBankDelta = { added: [], edits: {} }) {
     saveWordList: () => Promise.reject(new Error("no server in these tests")),
     deleteWordList: () => Promise.reject(new Error("no server in these tests")),
     setActiveList: () => Promise.reject(new Error("no server in these tests")),
+    writeWord: () => Promise.reject(new Error("no server in these tests")),
+    renameProgress: () => Promise.reject(new Error("no server in these tests")),
     saveProgress: () => Promise.reject(new Error("no server in these tests")),
     loadGuestProgress: () => ({}),
     saveGuestProgress: () => {},
@@ -36,12 +38,15 @@ function renderApp(route: string, transport: FamilyTransport) {
 const dog = vocabularyWords.find((w) => w.english === "Dog")!;
 const expertWord = vocabularyWords.find((w) => w.difficulty === "expert")!;
 
-function editWord(english: string, changes: { english?: string; hebrew?: string; emoji?: string }) {
+/** Word Bank commands are async; the click waits for them to settle. */
+const clickAndSettle = (button: HTMLElement) => act(async () => { fireEvent.click(button); });
+
+async function editWord(english: string, changes: { english?: string; hebrew?: string; emoji?: string }) {
   fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
   if (changes.english !== undefined) fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: changes.english } });
   if (changes.hebrew !== undefined) fireEvent.change(screen.getByPlaceholderText("עברית"), { target: { value: changes.hebrew } });
   if (changes.emoji !== undefined) fireEvent.change(screen.getByLabelText("Emoji"), { target: { value: changes.emoji } });
-  fireEvent.click(screen.getByRole("button", { name: /שמירה/ }));
+  await clickAndSettle(screen.getByRole("button", { name: /שמירה/ }));
 }
 
 /** The Settings row showing a Word, found by its English. */
@@ -72,16 +77,49 @@ describe("Word Games play All Words", () => {
   });
 });
 
+describe("Spelling a Parent-added Word", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  /** Opens Spelling on the Custom category, where `word` is the only Word. */
+  async function spell(word: VocabWord) {
+    localStorage.setItem("ui-category-open", "true");
+    renderApp("/spelling", memoryTransport({ added: [word], edits: {} }).transport);
+    fireEvent.click(screen.getByRole("button", { name: getCategoryLabel("Custom") }));
+    // Restart picks from the chosen category; the category button alone still deals from the previous one.
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    fireEvent.click(screen.getByRole("button", { name: /התחל מחדש/ }));
+    await waitFor(() => expect(screen.getByRole("img", { name: "Clue" }).textContent).toBe(word.emoji || word.hebrew));
+  }
+
+  const letterTiles = () => within(screen.getByRole("group", { name: "Letters" })).getAllByRole("button");
+
+  it("shows a phrase's space as a fixed gap, and only letters are placed", async () => {
+    await spell({ english: "pencil case", hebrew: "קלמר", emoji: "✏️", category: "Custom" });
+    expect(letterTiles()).toHaveLength(10);
+    expect(within(screen.getByRole("group", { name: "Answer" })).getAllByRole("button")).toHaveLength(10);
+
+    for (const letter of "PENCILCASE") {
+      fireEvent.click(letterTiles().find((b) => b.textContent === letter && !(b as HTMLButtonElement).disabled)!);
+    }
+    expect(await screen.findByText("מצוין!")).toBeTruthy();
+  });
+
+  it("uses the Hebrew as the Clue for a Word with no emoji", async () => {
+    await spell({ english: "Rocket", hebrew: "חללית", emoji: "", category: "Custom" });
+    expect(screen.getAllByText("חללית")).toHaveLength(1);
+  });
+});
+
 describe("Word Bank editing in Settings", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
 
-  it("adds a Word that the Word Games then play", () => {
+  it("adds a Word that the Word Games then play", async () => {
     const server = memoryTransport();
     renderApp("/settings", server.transport);
     fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
     fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "Rocket" } });
     fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "חללית" } });
-    fireEvent.click(screen.getByRole("button", { name: /הוסף$/ }));
+    await clickAndSettle(screen.getByRole("button", { name: /הוסף$/ }));
 
     expect(screen.getByText("Rocket")).toBeTruthy();
     expect(server.saved().added.map((w) => w.english)).toEqual(["Rocket"]);
@@ -95,21 +133,21 @@ describe("Word Bank editing in Settings", () => {
       .toEqual(["השמע מילה", "Edit Dog"]);
   });
 
-  it("edits the Hebrew and emoji of a built-in Word", () => {
+  it("edits the Hebrew and emoji of a built-in Word", async () => {
     const server = memoryTransport();
     renderApp("/settings", server.transport);
-    editWord("Dog", { hebrew: "כלבלב", emoji: "🐶" });
+    await editWord("Dog", { hebrew: "כלבלב", emoji: "🐶" });
 
     expect(within(row("Dog")).getByText("כלבלב")).toBeTruthy();
     expect(within(row("Dog")).getByText("🐶")).toBeTruthy();
     expect(server.saved().edits.Dog).toMatchObject({ english: "Dog", hebrew: "כלבלב", emoji: "🐶" });
   });
 
-  it("renaming a Word keeps its state, across reloads", () => {
+  it("renaming a Word keeps its state, across reloads", async () => {
     const server = memoryTransport();
     renderApp("/settings", server.transport);
-    editWord("Dog", { english: "Puppy" });
-    editWord("Puppy", { english: "Doggy" });
+    await editWord("Dog", { english: "Puppy" });
+    await editWord("Puppy", { english: "Doggy" });
     cleanup();
 
     renderApp("/settings", server.transport);
@@ -121,10 +159,10 @@ describe("Word Bank editing in Settings", () => {
     expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
   });
 
-  it("renaming a Parent-added Word onto a built-in Word, ignoring case, merges into the built-in Word", () => {
+  it("renaming a Parent-added Word onto a built-in Word, ignoring case, merges into the built-in Word", async () => {
     const server = memoryTransport({ added: [rocket], edits: {} });
     renderApp("/settings", server.transport);
-    editWord("Rocket", { english: "dog" });
+    await editWord("Rocket", { english: "dog" });
 
     expect(hasRow("Rocket")).toBe(false);
     expect(within(row("Dog")).getByText(dog.hebrew)).toBeTruthy();
@@ -133,10 +171,10 @@ describe("Word Bank editing in Settings", () => {
     expect(server.saved().added).toEqual([]);
   });
 
-  it("renaming a built-in Word onto a Parent-added Word keeps the built-in Word", () => {
+  it("renaming a built-in Word onto a Parent-added Word keeps the built-in Word", async () => {
     const server = memoryTransport({ added: [rocket], edits: {} });
     renderApp("/settings", server.transport);
-    editWord("Dog", { english: "rocket" });
+    await editWord("Dog", { english: "rocket" });
 
     expect(hasRow("Dog")).toBe(false);
     expect(within(row("rocket")).getByText(dog.hebrew)).toBeTruthy();
@@ -144,41 +182,41 @@ describe("Word Bank editing in Settings", () => {
     expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
   });
 
-  it("renaming a Parent-added Word onto another merges them into the existing one", () => {
+  it("renaming a Parent-added Word onto another merges them into the existing one", async () => {
     const comet = { english: "Comet", hebrew: "שביט", emoji: "☄️", category: "Custom" };
     renderApp("/settings", memoryTransport({ added: [rocket, comet], edits: {} }).transport);
-    editWord("Rocket", { english: "COMET" });
+    await editWord("Rocket", { english: "COMET" });
 
     expect(hasRow("Rocket")).toBe(false);
     expect(within(row("Comet")).getByText("שביט")).toBeTruthy();
     expect(screen.getByText(String(vocabularyWords.length + 1))).toBeTruthy();
   });
 
-  it("refuses to add a Word that is already in the Word Bank", () => {
+  it("refuses to add a Word that is already in the Word Bank", async () => {
     const server = memoryTransport();
     renderApp("/settings", server.transport);
     fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
     fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "dog" } });
     fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "כלבלב" } });
-    fireEvent.click(screen.getByRole("button", { name: /הוסף$/ }));
+    await clickAndSettle(screen.getByRole("button", { name: /הוסף$/ }));
 
     expect(screen.getByRole("alert").textContent).toContain("dog");
     expect(within(row("Dog")).getByText(dog.hebrew)).toBeTruthy();
     expect(server.saved()).toEqual({ added: [], edits: {} });
   });
 
-  it("refuses to merge two built-in Words", () => {
+  it("refuses to merge two built-in Words", async () => {
     renderApp("/settings", memoryTransport().transport);
-    editWord("Dog", { english: "cat" });
+    await editWord("Dog", { english: "cat" });
 
     expect(screen.getByRole("alert").textContent).toContain("Cat");
     expect(row("Cat")).toBeTruthy();
   });
 
-  it("deletes a Parent-added Word", () => {
+  it("deletes a Parent-added Word", async () => {
     const server = memoryTransport({ added: [rocket], edits: {} });
     renderApp("/settings", server.transport);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+    await clickAndSettle(screen.getByRole("button", { name: "Delete Rocket" }));
 
     expect(screen.queryByText("Rocket")).toBeNull();
     expect(server.saved().added).toEqual([]);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { VocabWord } from "@/data/learningData";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf, WordList } from "@/family/transport";
 import { wordKey } from "@/family/wordBank";
@@ -8,21 +9,38 @@ const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-
 const primaryButton = "rounded-xl bg-primary px-5 py-3 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
 const smallButton = "rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foreground disabled:opacity-50";
 
-/** Creates a Word List, or edits `list`, by ticking Words on the review screen. */
+const newWord = (english: string): VocabWord => ({ english, hebrew: "", emoji: "", category: "Custom" });
+
+/** Creates a Word List, or edits `list`, by ticking Words on the review screen or typing them one per line. */
 function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
-  const { words, saveWordList } = useFamily();
+  const { words, saveWordList, addWords } = useFamily();
   const [name, setName] = useState(list?.name ?? "");
   const [testDate, setTestDate] = useState(list?.testDate ?? "");
   const [ticked, setTicked] = useState(() => new Set(list?.words ?? []));
+  const [typed, setTyped] = useState("");
+  const bankKeys = new Set(words.map((w) => wordKey(w.english)));
+  // Words not in the Word Bank: typed ones, and list Words the Word Bank lost; saving adds them to it.
+  const [newWords, setNewWords] = useState(() => (list?.words ?? []).filter((key) => !bankKeys.has(key)).map(newWord));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const bankRows: ReviewRow[] = words.map((w) => ({ ...w, ticked: ticked.has(wordKey(w.english)), inBank: true }));
-  const bankKeys = new Set(words.map((w) => wordKey(w.english)));
-  // Keep list Words this device's Word Bank doesn't know, so saving doesn't drop them.
-  const unknownRows: ReviewRow[] = (list?.words ?? [])
-    .filter((key) => !bankKeys.has(key))
-    .map((key) => ({ english: key, hebrew: "", emoji: "❔", category: "Custom", ticked: ticked.has(key), inBank: false }));
+  const newRows: ReviewRow[] = newWords.map((w) => ({ ...w, ticked: ticked.has(wordKey(w.english)), inBank: false }));
+  const newToSave = newWords.filter((w) => ticked.has(wordKey(w.english)));
+  const missingHebrew = newToSave.some((w) => !w.hebrew.trim());
+
+  /** Ticks each typed line's Word, adding a new row for each Word the Word Bank doesn't have. */
+  const addTyped = () => {
+    const lines = typed.split("\n").map((l) => l.trim().replace(/\s+/g, " ")).filter(Boolean);
+    const seen = new Set([...bankKeys, ...newWords.map((w) => wordKey(w.english))]);
+    const fresh = lines.filter((english) => !seen.has(wordKey(english)) && seen.add(wordKey(english))).map(newWord);
+    setNewWords([...newWords, ...fresh]);
+    setTicked((prev) => new Set([...prev, ...lines.map(wordKey)]));
+    setTyped("");
+  };
+
+  const editNew = (english: string, changes: Partial<VocabWord>) =>
+    setNewWords((prev) => prev.map((w) => (w.english === english ? { ...w, ...changes } : w)));
 
   const toggle = (english: string) => {
     const key = wordKey(english);
@@ -35,7 +53,10 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
 
   const save = async () => {
     setBusy(true);
-    const failed = await familyErrorOf(() => saveWordList({ name: name.trim(), testDate: testDate || null, words: [...ticked] }, list?.id));
+    const failed = await familyErrorOf(async () => {
+      if (newToSave.length) await addWords(newToSave.map((w) => ({ ...w, hebrew: w.hebrew.trim(), emoji: w.emoji.trim() })));
+      await saveWordList({ name: name.trim(), testDate: testDate || null, words: [...ticked] }, list?.id);
+    });
     setBusy(false);
     if (failed) setError(failed);
     else onDone();
@@ -55,10 +76,16 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
           <input type="date" value={testDate} onChange={(e) => setTestDate(e.target.value)} className={fieldClass} />
         </label>
       </div>
-      <ReviewScreen rows={[...unknownRows, ...bankRows]} onToggle={toggle} />
+      <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
+        הקלידו מילים, אחת בכל שורה
+        <textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={3} dir="ltr" placeholder={"dog\npencil case"} className={fieldClass} />
+      </label>
+      <button onClick={addTyped} disabled={!typed.trim()} className={`self-start ${smallButton}`}>הוספה לרשימה</button>
+      <ReviewScreen rows={[...newRows, ...bankRows]} onToggle={toggle} onEdit={editNew} />
       {/* Stays in reach of the thumb while scrolling a long Word Bank. */}
-      <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-border bg-card px-5 py-3">
-        <button onClick={save} disabled={busy || !name.trim() || ticked.size === 0} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
+      <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-border bg-card px-5 py-3">
+        {missingHebrew && <p className="w-full text-sm font-bold text-destructive">מלאו עברית לכל מילה חדשה</p>}
+        <button onClick={save} disabled={busy || !name.trim() || ticked.size === 0 || missingHebrew} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
         <button onClick={onDone} disabled={busy} className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">ביטול</button>
       </div>
     </div>

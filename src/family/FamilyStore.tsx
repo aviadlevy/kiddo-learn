@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
 import { FamilyError, FamilyState, FamilyTransport, Membership, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
-import { BankWord, WordBankDelta, addWord, deleteWord, editWord, wordBank, wordKey } from "./wordBank";
+import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordKey, wordWrites } from "./wordBank";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
 export type DeviceFamily =
@@ -33,12 +33,15 @@ interface FamilyStore {
   deleteWordList(id: string): Promise<void>;
   /** Makes a Word List (or All Words, for null) the Active List. Needs at least 2 Words. Parent Device only. */
   setActiveList(id: string | null): Promise<void>;
-  /** Adds a new Word. Throws WordBankError if it's already in the Word Bank. */
-  addWord(word: VocabWord): void;
-  /** Saves the Word currently called `previousEnglish`; a rename onto an existing Word merges them. Throws WordBankError if a rule forbids it. */
-  editWord(previousEnglish: string, word: VocabWord): void;
-  /** Deletes a Parent-added Word. Throws WordBankError for a built-in Word. */
-  deleteWord(english: string): void;
+  /** Adds new Words. Rejects with WordBankError if one is already in the Word Bank. */
+  addWords(words: VocabWord[]): Promise<void>;
+  /**
+   * Saves the Word currently called `previousEnglish`; a rename onto an existing Word merges them.
+   * Every Word List follows the rename. Rejects with WordBankError if a rule forbids it.
+   */
+  editWord(previousEnglish: string, word: VocabWord): Promise<void>;
+  /** Deletes a Parent-added Word and removes it from every Word List. Rejects with WordBankError for a built-in Word. */
+  deleteWord(english: string): Promise<void>;
   /** Whether a Word is Tricky: it has a Mistake and hasn't since been answered correctly twice in a row. */
   isTricky(english: string): boolean;
   /** The Active List's Tricky Words. */
@@ -60,15 +63,21 @@ const MIN_ACTIVE_WORDS = 2;
 const TRICKY_CLEARED = 2;
 
 export function FamilyProvider({ transport, children }: { transport: FamilyTransport; children: ReactNode }) {
-  const [delta, setDelta] = useState(() => transport.loadWordBank());
-  const words = useMemo(() => wordBank(builtInWords, delta), [delta]);
+  const [deviceDelta, setDeviceDelta] = useState(() => transport.loadWordBank());
   const [membership, setMembership] = useState(() => transport.loadMembership());
+  // A Family device uses the Family's synced Word Bank; a Guest Device keeps its own.
+  const syncedWordBank = membership?.state.wordBank;
+  const delta = useMemo(
+    () => (syncedWordBank ? fromFamilyWordBank(builtInWords, syncedWordBank) : deviceDelta),
+    [syncedWordBank, deviceDelta],
+  );
+  const words = useMemo(() => wordBank(builtInWords, delta), [delta]);
   const [guestProgress, setGuestProgress] = useState(() => transport.loadGuestProgress());
   const [practising, setPractising] = useState(false);
 
   const commit = (next: WordBankDelta) => {
     transport.saveWordBank(next);
-    setDelta(next);
+    setDeviceDelta(next);
   };
 
   const [removed, setRemoved] = useState(false);
@@ -166,7 +175,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   const activeWords = useMemo(() => {
     if (!activeList) return words;
     const byKey = new Map(words.map((w) => [wordKey(w.english), w]));
-    // shortcut: a Word missing from this device's Word Bank is skipped; Word Bank sync (#8) fills the gap.
+    // A Word missing from the Word Bank (deleted meanwhile by the other Parent) is skipped.
     return activeList.words.flatMap((key) => byKey.get(key) ?? []);
   }, [activeList, words]);
 
@@ -211,6 +220,21 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     if (current?.code === membership.code) join({ ...current, state });
   };
 
+  /**
+   * Applies a Word Bank change: on a Guest Device to its own storage; on a Parent Device to the server.
+   * Every Word List whose Words `relist` changes is saved first, so a refused list (an Active List left with too few Words)
+   * stops the change before any Word is.
+   */
+  const changeWordBank = async (next: WordBankDelta, relist: (keys: string[]) => string[] = (keys) => keys) => {
+    if (!membership) return commit(next);
+    for (const list of wordLists) {
+      const keys = [...new Set(relist(list.words))];
+      if (keys.length === list.words.length && keys.every((k, i) => k === list.words[i])) continue;
+      await parentWrite((code) => transport.saveWordList(code, { name: list.name, testDate: list.testDate, words: keys }, list.id));
+    }
+    for (const write of wordWrites(delta, next)) await parentWrite((code) => transport.writeWord(code, write));
+  };
+
   const family: DeviceFamily = membership
     ? { role: membership.state.role, childNickname: membership.state.child.nickname, shareCodes: membership.shareCodes }
     : { role: "guest", removed };
@@ -249,9 +273,24 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       if (list && list.words.length < MIN_ACTIVE_WORDS) return Promise.reject(new FamilyError("רשימה פעילה צריכה לפחות 2 מילים"));
       return parentWrite((code) => transport.setActiveList(code, id));
     },
-    addWord: (word) => commit(addWord(builtInWords, delta, word)),
-    editWord: (previousEnglish, word) => commit(editWord(builtInWords, delta, previousEnglish, word)),
-    deleteWord: (english) => commit(deleteWord(builtInWords, delta, english)),
+    addWords: async (newWords) => changeWordBank(addWords(builtInWords, delta, newWords)),
+    editWord: async (previousEnglish, word) => {
+      const [from, to] = [wordKey(previousEnglish), wordKey(word.english)];
+      await changeWordBank(editWord(builtInWords, delta, previousEnglish, word), (keys) => keys.map((k) => (k === from ? to : k)));
+      if (from === to) return;
+      // A rename keeps the Word's progress; on a merge the lower count wins, so a Word Tricky under either name stays Tricky.
+      if (membership) return parentWrite((code) => transport.renameProgress(code, from, to));
+      const known = transport.loadGuestProgress();
+      if (known[from] === undefined) return;
+      const { [from]: moved, ...rest } = known;
+      const next = { ...rest, [to]: Math.min(moved, known[to] ?? moved) };
+      transport.saveGuestProgress(next);
+      setGuestProgress(next);
+    },
+    deleteWord: async (english) => {
+      const key = wordKey(english);
+      await changeWordBank(deleteWord(builtInWords, delta, english), (keys) => keys.filter((k) => k !== key));
+    },
     isTricky,
     trickyWords,
     trickyPractice,

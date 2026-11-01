@@ -33,6 +33,28 @@ export interface WordList {
   updatedAt: string;
 }
 
+/** A Word as the Parent saved it. */
+export interface Word {
+  english: string;
+  hebrew: string;
+  /** Empty when the Word has no emoji; its Hebrew is then the Clue. */
+  emoji: string;
+  category: string;
+  difficulty?: "easy" | "medium" | "hard" | "expert";
+}
+
+/** Which part of the Word Bank delta a Word belongs to: a Parent-added Word, or a Parent edit to a built-in Word. */
+export type WordKind = "added" | "edits";
+
+/**
+ * The Parent's changes on top of the built-in Words, keyed by lowercased English:
+ * a Parent-added Word by its own English, an edit by the built-in Word's original English.
+ */
+export interface FamilyWordBank {
+  added: Record<string, Word>;
+  edits: Record<string, Word>;
+}
+
 /** For each Word with a Mistake, keyed by lowercased English: correct answers in a row since its last Mistake. */
 export type Progress = Record<string, number>;
 
@@ -41,6 +63,7 @@ export interface FamilyState {
   role: Role;
   child: Child;
   lists: WordList[];
+  wordBank: FamilyWordBank;
   /** The Child's progress on the Words in the Family's Word Lists. */
   progress: Progress;
 }
@@ -58,6 +81,11 @@ const MAX_NICKNAME = 30;
 const MAX_LIST_NAME = 40;
 const MAX_WORD = 60;
 const MAX_LIST_WORDS = 100;
+const MAX_HEBREW = 60;
+const MAX_EMOJI = 16;
+const MAX_CATEGORY = 30;
+const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
+const DIFFICULTIES: readonly string[] = ["easy", "medium", "hard", "expert"];
 /** Fewest Words a Word List needs to be the Active List. */
 const MIN_ACTIVE_WORDS = 2;
 /** Correct answers in a row that stop a Word being Tricky; counting further changes nothing. */
@@ -122,6 +150,9 @@ const childKey = (familyId: string, childId: string) => `family:${familyId}:chil
 /** The ids of the Family's Word Lists, in creation order. */
 const listIndexKey = (familyId: string) => `family:${familyId}:lists`;
 const listKey = (familyId: string, listId: string) => `family:${familyId}:list:${listId}`;
+/** The `kind:key` ids of the Family's Word Bank entries. */
+const wordIndexKey = (familyId: string) => `family:${familyId}:words`;
+const wordItemKey = (familyId: string, id: string) => `family:${familyId}:word:${id}`;
 // One item per Word, so each answer is its own last-save-wins write.
 const progressKey = (familyId: string, childId: string, word: string) => `family:${familyId}:child:${childId}:progress:${word}`;
 
@@ -162,6 +193,33 @@ function readWordListBody(body: Record<string, unknown>) {
   });
   // Word identity is the lowercased English, so "Dog" and "dog" are one entry.
   return { name, testDate, words: [...new Set(words)] };
+}
+
+const trimmed = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+function readWord(v: unknown): Word {
+  const w = (typeof v === "object" && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  const english = trimmed(w.english);
+  const hebrew = trimmed(w.hebrew);
+  const category = trimmed(w.category);
+  if (!english || english.length > MAX_WORD) throw new HttpError(400, `english must be 1-${MAX_WORD} characters`);
+  if (!hebrew || hebrew.length > MAX_HEBREW) throw new HttpError(400, `hebrew must be 1-${MAX_HEBREW} characters`);
+  if (typeof w.emoji !== "string" || w.emoji.length > MAX_EMOJI) throw new HttpError(400, `emoji must be text of up to ${MAX_EMOJI} characters`);
+  if (!category || category.length > MAX_CATEGORY) throw new HttpError(400, `category must be 1-${MAX_CATEGORY} characters`);
+  if (w.difficulty !== undefined && !DIFFICULTIES.includes(w.difficulty as string)) throw new HttpError(400, "unknown difficulty");
+  const word: Word = { english, hebrew, emoji: w.emoji.trim(), category };
+  if (w.difficulty !== undefined) word.difficulty = w.difficulty as Word["difficulty"];
+  return word;
+}
+
+/** Reads `{kind, key, word}`; a null `word` deletes the entry. A Parent-added Word is keyed by its own lowercased English. */
+function readWordBankWrite(body: Record<string, unknown>) {
+  if (typeof body.kind !== "string" || !WORD_KINDS.includes(body.kind)) throw new HttpError(400, `kind must be one of ${WORD_KINDS.join(", ")}`);
+  const key = typeof body.key === "string" ? body.key : "";
+  if (!key || key.length > MAX_WORD || key !== key.trim().toLowerCase()) throw new HttpError(400, `key must be lowercased English of 1-${MAX_WORD} characters`);
+  const word = body.word === null ? null : readWord(body.word);
+  if (word && body.kind === "added" && word.english.toLowerCase() !== key) throw new HttpError(400, "an added Word is keyed by its English");
+  return { id: `${body.kind}:${key}`, word };
 }
 
 /** A list id from the URL; anything that isn't one of ours can't name a list. */
@@ -221,6 +279,21 @@ async function readLists(kv: KV, familyId: string): Promise<WordList[]> {
     .map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt }));
 }
 
+// Families created before Word Bank sync have no index yet: that means no Parent changes.
+const readWordIndex = async (kv: KV, familyId: string) => (await readRecord<string[]>(kv, wordIndexKey(familyId))) ?? [];
+
+async function readWordBank(kv: KV, familyId: string): Promise<FamilyWordBank> {
+  const ids = await readWordIndex(kv, familyId);
+  const words = await Promise.all(ids.map((id) => readRecord<Word>(kv, wordItemKey(familyId, id))));
+  const wordBank: FamilyWordBank = { added: {}, edits: {} };
+  ids.forEach((id, i) => {
+    const word = words[i];
+    const split = id.indexOf(":");
+    if (word) wordBank[id.slice(0, split) as WordKind][id.slice(split + 1)] = word;
+  });
+  return wordBank;
+}
+
 // KV can't list keys cheaply, so progress is read for the Words in Word Lists: the only ones a Parent or Tricky Practice sees.
 async function readProgress(kv: KV, familyId: string, childId: string, lists: WordList[]): Promise<Progress> {
   const words = [...new Set(lists.flatMap((l) => l.words))];
@@ -229,8 +302,10 @@ async function readProgress(kv: KV, familyId: string, childId: string, lists: Wo
 }
 
 async function familyState(kv: KV, caller: Caller): Promise<FamilyState> {
-  const [child, lists] = await Promise.all([readChild(kv, caller.family), readLists(kv, caller.family.id)]);
-  return { role: caller.role, child, lists, progress: await readProgress(kv, caller.family.id, child.id, lists) };
+  const [child, lists, wordBank] = await Promise.all([
+    readChild(kv, caller.family), readLists(kv, caller.family.id), readWordBank(kv, caller.family.id),
+  ]);
+  return { role: caller.role, child, lists, wordBank, progress: await readProgress(kv, caller.family.id, child.id, lists) };
 }
 
 /** The Parent caller, or 401/403. */
@@ -266,7 +341,7 @@ export async function createFamily(request: Request, env: Env) {
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child: childRecord, lists: [], progress: {} } satisfies FamilyState,
+    family: { role: "parent", child: childRecord, lists: [], wordBank: { added: {}, edits: {} }, progress: {} } satisfies FamilyState,
   });
 }
 
@@ -355,6 +430,47 @@ export async function setActiveList(request: Request, env: Env) {
     activeListId = list.id;
   }
   await writeChild(kv, caller.family.id, { ...(await readChild(kv, caller.family)), activeListId });
+  return json(200, await familyState(kv, caller));
+}
+
+/** PUT /api/family/words {kind, key, word}: Parent Code only; a null word deletes it. Each Word is its own item, so saves are last-save-wins per Word. */
+export async function writeWordBank(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticateParent(request, kv);
+  const { id, word } = readWordBankWrite(await readBody(request));
+  const index = await readWordIndex(kv, caller.family.id);
+  // shortcut: like the list index, two Parents adding Words in the same instant can drop one index update.
+  if (word) {
+    await kv.put(wordItemKey(caller.family.id, id), JSON.stringify(word));
+    if (!index.includes(id)) await kv.put(wordIndexKey(caller.family.id), JSON.stringify([...index, id]));
+  } else {
+    await kv.put(wordIndexKey(caller.family.id), JSON.stringify(index.filter((i) => i !== id)));
+    await kv.delete(wordItemKey(caller.family.id, id));
+  }
+  return json(200, await familyState(kv, caller));
+}
+
+/**
+ * PUT /api/family/words/rename {from, to}: Parent Code only. A rename keeps the Word's identity, so the Child's progress follows it;
+ * merging onto a Word with its own progress keeps the lower count, so a Word Tricky under either name stays Tricky.
+ */
+export async function renameWordProgress(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticateParent(request, kv);
+  const body = await readBody(request);
+  const [from, to] = [body.from, body.to].map((v) => {
+    const key = trimmed(v).toLowerCase();
+    if (!key || key.length > MAX_WORD) throw new HttpError(400, `from and to must be 1-${MAX_WORD} characters`);
+    return key;
+  });
+  const childId = caller.family.childIds[0];
+  if (from !== to) {
+    const [moved, kept] = await Promise.all([from, to].map((w) => readRecord<number>(kv, progressKey(caller.family.id, childId, w))));
+    if (typeof moved === "number") {
+      await kv.put(progressKey(caller.family.id, childId, to), JSON.stringify(typeof kept === "number" ? Math.min(moved, kept) : moved));
+      await kv.delete(progressKey(caller.family.id, childId, from));
+    }
+  }
   return json(200, await familyState(kv, caller));
 }
 

@@ -9,6 +9,10 @@ import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
 
+/** A phrase's space is a fixed gap; every other slot starts empty. */
+const GAP = " ";
+const emptySlots = (answer: string[]) => answer.map((l) => (l === GAP ? GAP : null));
+
 function shuffleArray<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -44,15 +48,13 @@ function SpellingBoard() {
     const letters = word.english.toUpperCase().split("");
     return {
       word,
-      scrambled: shuffleArray(letters),
+      scrambled: shuffleArray(letters.filter((l) => l !== GAP)),
       answer: letters,
     };
   }, [filteredWords]);
 
   const [current, setCurrent] = useState(() => pickWord());
-  const [placed, setPlaced] = useState<(string | null)[]>(() =>
-    current ? new Array(current.answer.length).fill(null) : []
-  );
+  const [placed, setPlaced] = useState<(string | null)[]>(() => (current ? emptySlots(current.answer) : []));
   const [placedSrc, setPlacedSrc] = useState<(number | null)[]>(() =>
     current ? new Array(current.answer.length).fill(null) : []
   );
@@ -71,7 +73,7 @@ function SpellingBoard() {
   const nextWord = useCallback(() => {
     const next = pickWord();
     setCurrent(next);
-    setPlaced(next ? new Array(next.answer.length).fill(null) : []);
+    setPlaced(next ? emptySlots(next.answer) : []);
     setPlacedSrc(next ? new Array(next.answer.length).fill(null) : []);
     setSlotFeedback(next ? new Array(next.answer.length).fill(null) : []);
     setUsedIndices(new Set());
@@ -268,13 +270,17 @@ function SpellingBoard() {
           animate={{ opacity: 1, scale: 1 }}
           className="mb-8 flex flex-col items-center gap-3"
         >
-          {/* Emoji */}
-          <span className="text-8xl">{current.word.emoji}</span>
+          {/* The Clue: the emoji, or the Hebrew for a Word with no emoji */}
+          <span role="img" aria-label="Clue" dir="rtl" className={current.word.emoji ? "text-8xl" : "font-body text-5xl font-bold text-foreground"}>
+            {current.word.emoji || current.word.hebrew}
+          </span>
 
           {/* Hebrew hint */}
-          <p className="font-body text-xl font-semibold text-muted-foreground" dir="rtl">
-            {current.word.hebrew}
-          </p>
+          {current.word.emoji && (
+            <p className="font-body text-xl font-semibold text-muted-foreground" dir="rtl">
+              {current.word.hebrew}
+            </p>
+          )}
 
           {/* Audio button */}
           <button
@@ -287,8 +293,9 @@ function SpellingBoard() {
         </motion.div>
 
         {/* Answer slots */}
-        <div className="mb-8 flex justify-center gap-2 flex-wrap">
+        <div role="group" aria-label="Answer" className="mb-8 flex justify-center gap-2 flex-wrap">
           {placed.map((letter, idx) => {
+            if (current.answer[idx] === GAP) return <span key={idx} aria-hidden className="w-6" />;
             const feedback = slotFeedback[idx];
             const slotClass = letter
               ? showResult === "correct"
@@ -316,7 +323,7 @@ function SpellingBoard() {
         </div>
 
         {/* Scrambled letters */}
-        <div className="mb-8 flex justify-center gap-2 flex-wrap">
+        <div role="group" aria-label="Letters" className="mb-8 flex justify-center gap-2 flex-wrap">
           {current.scrambled.map((letter, idx) => {
             const isUsed = usedIndices.has(idx);
             return (

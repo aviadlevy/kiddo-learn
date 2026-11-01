@@ -6,6 +6,8 @@ import * as progress from "../functions/api/family/progress";
 import * as codes from "../functions/api/family/codes";
 import * as lists from "../functions/api/family/lists/index";
 import * as list from "../functions/api/family/lists/[id]";
+import * as words from "../functions/api/family/words";
+import * as rename from "../functions/api/family/words/rename";
 
 /** Workers KV held in memory, for tests. */
 export function memoryKV(): KV {
@@ -26,6 +28,8 @@ const routes: [RegExp, Record<string, Handler | undefined>][] = [
   [/^\/api\/family\/progress$/, { PUT: progress.onRequestPut }],
   [/^\/api\/family\/codes$/, { POST: codes.onRequestPost }],
   [/^\/api\/family\/lists$/, { POST: lists.onRequestPost }],
+  [/^\/api\/family\/words$/, { PUT: words.onRequestPut }],
+  [/^\/api\/family\/words\/rename$/, { PUT: rename.onRequestPut }],
   [/^\/api\/family\/lists\/(?<id>[^/]+)$/, { PUT: list.onRequestPut, DELETE: list.onRequestDelete }],
 ];
 
