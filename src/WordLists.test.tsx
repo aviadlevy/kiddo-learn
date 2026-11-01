@@ -4,6 +4,12 @@ import App from "./App";
 import { createDeviceTransport } from "./family/transport";
 import { fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
+import { readPhotos } from "./lib/ocr";
+import type { OcrWord } from "./lib/photoRows";
+import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
+
+// The real OCR engine is a phone check; here a photo reads as the recorded worksheet output.
+vi.mock("./lib/ocr", () => ({ readPhotos: vi.fn() }));
 
 /** One phone: its own device storage, talking to the shared fake server. */
 function openDevice(kv: KV, route = "/settings") {
@@ -178,6 +184,31 @@ describe("Word Lists", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "Rocket" })).toBeNull());
     expect(within(listRow("Tuesday")).getByText("1 מילים")).toBeTruthy();
     expect(within(listRow("Monday")).getByText("2 מילים")).toBeTruthy();
+  });
+
+  it("photos of the worksheet fill one review: Words paired with their Hebrew, junk unticked, shared Words once", async () => {
+    const box = { text: "box", confidence: 95, bbox: { x0: 0, y0: 0, x1: 100, y1: 50 } };
+    const sad = { text: "sad", confidence: 95, bbox: { x0: 0, y0: 100, x1: 100, y1: 150 } };
+    const sadHebrew = { text: "עצוב", confidence: 95, bbox: { x0: 400, y0: 100, x1: 500, y1: 150 } };
+    vi.mocked(readPhotos).mockResolvedValueOnce([worksheet as OcrWord[]]).mockResolvedValueOnce([[box, sad, sadHebrew]]);
+    const photo = new File(["jpeg"], "page.jpg", { type: "image/jpeg" });
+    const kv = memoryKV();
+    await parentDevice(kv);
+    fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+    fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Classroom" } });
+
+    fireEvent.change(screen.getByLabelText("📷 צילום"), { target: { files: [photo] } });
+    expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-pencil case")).value).toBe("קלמר");
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Ball" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Good luck" }).checked).toBe(false);
+
+    fireEvent.change(screen.getByLabelText("🖼️ מהגלריה"), { target: { files: [photo] } });
+    expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-sad")).value).toBe("עצוב");
+    expect(screen.getAllByRole("checkbox", { name: "box" })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    const saved = await within(listsSection()).findByRole("group", { name: "Classroom" }, { timeout: 3000 });
+    expect(within(saved).getByText("10 מילים")).toBeTruthy();
   });
 
   it("refuses to delete a Word that would leave the Active List with 1 Word, and keeps the Word", async () => {
