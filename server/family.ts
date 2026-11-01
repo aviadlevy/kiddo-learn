@@ -33,11 +33,16 @@ export interface WordList {
   updatedAt: string;
 }
 
+/** For each Word with a Mistake, keyed by lowercased English: correct answers in a row since its last Mistake. */
+export type Progress = Record<string, number>;
+
 /** What a device sees when it reads its Family. */
 export interface FamilyState {
   role: Role;
   child: Child;
   lists: WordList[];
+  /** The Child's progress on the Words in the Family's Word Lists. */
+  progress: Progress;
 }
 
 interface FamilyRecord {
@@ -55,6 +60,8 @@ const MAX_WORD = 60;
 const MAX_LIST_WORDS = 100;
 /** Fewest Words a Word List needs to be the Active List. */
 const MIN_ACTIVE_WORDS = 2;
+/** Correct answers in a row that stop a Word being Tricky; counting further changes nothing. */
+const TRICKY_CLEARED = 2;
 const FAMILY_ID_LENGTH = 8;
 const SECRET_LENGTH = 20; // 20 Crockford base32 characters = 100 random bits
 // Crockford base32: no i, l, o, u, so typed codes are hard to misread.
@@ -115,6 +122,8 @@ const childKey = (familyId: string, childId: string) => `family:${familyId}:chil
 /** The ids of the Family's Word Lists, in creation order. */
 const listIndexKey = (familyId: string) => `family:${familyId}:lists`;
 const listKey = (familyId: string, listId: string) => `family:${familyId}:list:${listId}`;
+// One item per Word, so each answer is its own last-save-wins write.
+const progressKey = (familyId: string, childId: string, word: string) => `family:${familyId}:child:${childId}:progress:${word}`;
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
 async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -212,9 +221,16 @@ async function readLists(kv: KV, familyId: string): Promise<WordList[]> {
     .map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt }));
 }
 
+// KV can't list keys cheaply, so progress is read for the Words in Word Lists: the only ones a Parent or Tricky Practice sees.
+async function readProgress(kv: KV, familyId: string, childId: string, lists: WordList[]): Promise<Progress> {
+  const words = [...new Set(lists.flatMap((l) => l.words))];
+  const streaks = await Promise.all(words.map((w) => readRecord<number>(kv, progressKey(familyId, childId, w))));
+  return Object.fromEntries(words.flatMap((w, i) => (typeof streaks[i] === "number" ? [[w, streaks[i]]] : [])));
+}
+
 async function familyState(kv: KV, caller: Caller): Promise<FamilyState> {
   const [child, lists] = await Promise.all([readChild(kv, caller.family), readLists(kv, caller.family.id)]);
-  return { role: caller.role, child, lists };
+  return { role: caller.role, child, lists, progress: await readProgress(kv, caller.family.id, child.id, lists) };
 }
 
 /** The Parent caller, or 401/403. */
@@ -250,7 +266,7 @@ export async function createFamily(request: Request, env: Env) {
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child: childRecord, lists: [] } satisfies FamilyState,
+    family: { role: "parent", child: childRecord, lists: [], progress: {} } satisfies FamilyState,
   });
 }
 
@@ -319,4 +335,21 @@ export async function setActiveList(request: Request, env: Env) {
   }
   await writeChild(kv, caller.family.id, { ...(await readChild(kv, caller.family)), activeListId });
   return json(200, await familyState(kv, caller));
+}
+
+/** PUT /api/family/progress {word, correctStreak}: Child Code only (ADR 0001: the Child Device is the one progress writer). */
+export async function saveProgress(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticate(request, kv);
+  // OX Agent: Authentication-Jwt-Security prevented: progress writes need the Child Code
+  if (caller.role !== "child") throw new HttpError(403, "Only the Child Device records progress");
+  const body = await readBody(request);
+  const word = typeof body.word === "string" ? body.word.trim().toLowerCase() : "";
+  if (!word || word.length > MAX_WORD) throw new HttpError(400, `word must be 1-${MAX_WORD} characters`);
+  const { correctStreak } = body;
+  if (!Number.isInteger(correctStreak) || (correctStreak as number) < 0 || (correctStreak as number) > TRICKY_CLEARED) {
+    throw new HttpError(400, `correctStreak must be a whole number 0-${TRICKY_CLEARED}`);
+  }
+  await kv.put(progressKey(caller.family.id, caller.family.childIds[0], word), JSON.stringify(correctStreak));
+  return new Response(null, { status: 204 });
 }
