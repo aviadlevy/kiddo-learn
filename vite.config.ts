@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { fileURLToPath } from "node:url";
+import { configDefaults } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
@@ -12,5 +13,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Agent worktrees live under .claude/worktrees; don't run their copies of the tests.
+    exclude: [...configDefaults.exclude, ".claude/**"],
   },
 });
