@@ -58,6 +58,16 @@ export interface FamilyWordBank {
 /** For each Word with a Mistake, keyed by lowercased English: correct answers in a row since its last Mistake. */
 export type Progress = Record<string, number>;
 
+/** The latest Mock Test on a Word List. */
+export interface MockTestResult {
+  score: number;
+  total: number;
+  /** When the server saved it, as an ISO time. */
+  date: string;
+  /** Lowercased English of the Words answered wrong. */
+  wrong: string[];
+}
+
 /** What a device sees when it reads its Family. */
 export interface FamilyState {
   role: Role;
@@ -66,6 +76,8 @@ export interface FamilyState {
   wordBank: FamilyWordBank;
   /** The Child's progress on the Words in the Family's Word Lists. */
   progress: Progress;
+  /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
+  mockTests: Record<string, MockTestResult>;
 }
 
 interface FamilyRecord {
@@ -155,6 +167,8 @@ const wordIndexKey = (familyId: string) => `family:${familyId}:words`;
 const wordItemKey = (familyId: string, id: string) => `family:${familyId}:word:${id}`;
 // One item per Word, so each answer is its own last-save-wins write.
 const progressKey = (familyId: string, childId: string, word: string) => `family:${familyId}:child:${childId}:progress:${word}`;
+// Latest only: each Mock Test replaces the list's previous result.
+const mockTestKey = (familyId: string, childId: string, listId: string) => `family:${familyId}:child:${childId}:mocktest:${listId}`;
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
 async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -301,11 +315,20 @@ async function readProgress(kv: KV, familyId: string, childId: string, lists: Wo
   return Object.fromEntries(words.flatMap((w, i) => (typeof streaks[i] === "number" ? [[w, streaks[i]]] : [])));
 }
 
+async function readMockTests(kv: KV, familyId: string, childId: string, lists: WordList[]): Promise<Record<string, MockTestResult>> {
+  const results = await Promise.all(lists.map((l) => readRecord<MockTestResult>(kv, mockTestKey(familyId, childId, l.id))));
+  return Object.fromEntries(lists.flatMap((l, i) => (results[i] ? [[l.id, results[i]]] : [])));
+}
+
 async function familyState(kv: KV, caller: Caller): Promise<FamilyState> {
   const [child, lists, wordBank] = await Promise.all([
     readChild(kv, caller.family), readLists(kv, caller.family.id), readWordBank(kv, caller.family.id),
   ]);
-  return { role: caller.role, child, lists, wordBank, progress: await readProgress(kv, caller.family.id, child.id, lists) };
+  const [progress, mockTests] = await Promise.all([
+    readProgress(kv, caller.family.id, child.id, lists),
+    readMockTests(kv, caller.family.id, child.id, lists),
+  ]);
+  return { role: caller.role, child, lists, wordBank, progress, mockTests };
 }
 
 /** The Parent caller, or 401/403. */
@@ -341,7 +364,7 @@ export async function createFamily(request: Request, env: Env) {
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child: childRecord, lists: [], wordBank: { added: {}, edits: {} }, progress: {} } satisfies FamilyState,
+    family: { role: "parent", child: childRecord, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {} } satisfies FamilyState,
   });
 }
 
@@ -414,6 +437,7 @@ export async function deleteWordList(request: Request, env: Env, rawId: unknown)
   const child = await readChild(kv, caller.family);
   if (child.activeListId === id) await writeChild(kv, caller.family.id, { ...child, activeListId: null });
   await kv.delete(listKey(caller.family.id, id));
+  await kv.delete(mockTestKey(caller.family.id, child.id, id));
   return json(200, await familyState(kv, caller));
 }
 
@@ -474,19 +498,53 @@ export async function renameWordProgress(request: Request, env: Env) {
   return json(200, await familyState(kv, caller));
 }
 
-/** PUT /api/family/progress {word, correctStreak}: Child Code only (ADR 0001: the Child Device is the one progress writer). */
-export async function saveProgress(request: Request, env: Env) {
-  const kv = env.FAMILY_KV;
+/** The Child caller, or 401/403 (ADR 0001: the Child Device is the one progress writer). */
+async function authenticateChild(request: Request, kv: KV) {
   const caller = await authenticate(request, kv);
   // OX Agent: Authentication-Jwt-Security prevented: progress writes need the Child Code
   if (caller.role !== "child") throw new HttpError(403, "Only the Child Device records progress");
+  return caller;
+}
+
+/** A Word's lowercased English from a request body, or 400. */
+function readWordKey(raw: unknown, field: string) {
+  const word = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (!word || word.length > MAX_WORD) throw new HttpError(400, `${field} must be 1-${MAX_WORD} characters`);
+  return word;
+}
+
+/** PUT /api/family/progress {word, correctStreak}: Child Code only. */
+export async function saveProgress(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticateChild(request, kv);
   const body = await readBody(request);
-  const word = typeof body.word === "string" ? body.word.trim().toLowerCase() : "";
-  if (!word || word.length > MAX_WORD) throw new HttpError(400, `word must be 1-${MAX_WORD} characters`);
+  const word = readWordKey(body.word, "word");
   const { correctStreak } = body;
   if (!Number.isInteger(correctStreak) || (correctStreak as number) < 0 || (correctStreak as number) > TRICKY_CLEARED) {
     throw new HttpError(400, `correctStreak must be a whole number 0-${TRICKY_CLEARED}`);
   }
   await kv.put(progressKey(caller.family.id, caller.family.childIds[0], word), JSON.stringify(correctStreak));
+  return new Response(null, { status: 204 });
+}
+
+/** PUT /api/family/mock-test {listId, score, total, wrong}: Child Code only. Replaces the list's previous Mock Test Result. */
+export async function saveMockTestResult(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticateChild(request, kv);
+  const body = await readBody(request);
+  const { score, total } = body;
+  if (!Number.isInteger(total) || (total as number) < 1 || (total as number) > MAX_LIST_WORDS) {
+    throw new HttpError(400, `total must be a whole number 1-${MAX_LIST_WORDS}`);
+  }
+  if (!Number.isInteger(score) || (score as number) < 0 || (score as number) > (total as number)) {
+    throw new HttpError(400, "score must be a whole number 0-total");
+  }
+  if (!Array.isArray(body.wrong) || body.wrong.length !== (total as number) - (score as number)) {
+    throw new HttpError(400, "wrong must list one Word per wrong answer");
+  }
+  const wrong = body.wrong.map((w) => readWordKey(w, "each wrong Word"));
+  const list = await readListOf(kv, caller.family.id, body.listId);
+  const result: MockTestResult = { score: score as number, total: total as number, date: new Date().toISOString(), wrong };
+  await kv.put(mockTestKey(caller.family.id, caller.family.childIds[0], list.id), JSON.stringify(result));
   return new Response(null, { status: 204 });
 }

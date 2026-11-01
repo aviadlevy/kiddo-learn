@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { FamilyError, FamilyState, FamilyTransport, Membership, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
+import { FamilyError, FamilyState, FamilyTransport, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordKey, wordWrites } from "./wordBank";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
@@ -51,6 +51,10 @@ interface FamilyStore {
   setTrickyPractice(on: boolean): void;
   /** Reports a Word Game answer about one Word: a Mistake, or a correct answer. Recorded on a Child or Guest Device only. */
   recordAnswer(english: string, correct: boolean): void;
+  /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
+  mockTests: Record<string, MockTestResult>;
+  /** Saves the Active List's Mock Test Result, replacing the last one. Kept on a Child Device only. */
+  saveMockTestResult(total: number, wrong: string[]): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
 }
@@ -103,6 +107,10 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   const sendProgressWrite = (code: string, write: ProgressWrite) => {
     switch (write.kind) {
       case "word": return transport.saveProgress(code, write.word, write.correctStreak);
+      case "mockTest": {
+        const { listId, ...result } = write;
+        return transport.saveMockTestResult(code, listId, result);
+      }
     }
   };
 
@@ -150,8 +158,8 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
           // Ignore a late answer for a code this device has since replaced.
           if (current?.code !== code) return;
           // The Child Device is the one progress writer, so its own record wins over a read that may predate its writes.
-          const progress = state.role === "child" ? { ...state.progress, ...current.state.progress } : state.progress;
-          join({ ...current, state: { ...state, progress } });
+          const own = state.role === "child" ? current.state : { progress: {}, mockTests: {} };
+          join({ ...current, state: { ...state, progress: { ...state.progress, ...own.progress }, mockTests: { ...state.mockTests, ...own.mockTests } } });
           setOffline(false);
           void sendQueuedProgress();
         },
@@ -203,6 +211,16 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     }
     join({ ...current, state: { ...current.state, progress: next } });
     transport.saveProgressQueue([...transport.loadProgressQueue(), { kind: "word", word: key, correctStreak: next[key] }]);
+    void sendQueuedProgress();
+  };
+
+  const saveMockTestResult = (total: number, wrong: string[]) => {
+    const current = transport.loadMembership();
+    const listId = current?.state.child.activeListId;
+    if (current?.state.role !== "child" || !listId) return;
+    const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
+    join({ ...current, state: { ...current.state, mockTests: { ...current.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } });
+    transport.saveProgressQueue([...transport.loadProgressQueue(), { kind: "mockTest", listId, ...result }]);
     void sendQueuedProgress();
   };
 
@@ -296,6 +314,8 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     trickyPractice,
     setTrickyPractice: setPractising,
     recordAnswer,
+    mockTests: membership?.state.mockTests ?? {},
+    saveMockTestResult,
     offline,
   };
 
