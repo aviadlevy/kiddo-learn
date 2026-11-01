@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { memoryKV, callApi } from "./testServer";
+import { vocabularyWords } from "../src/data/learningData";
 
 async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
   const res = await api("POST", "/api/family", { body: JSON.stringify({ nickname }) });
@@ -384,6 +385,43 @@ describe("Mock Test Result API", () => {
   ] as const)("rejects a result with %s", async (_, [score, total, wrong]) => {
     const { api, childCode, listId } = await setup();
     expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ listId, score, total, wrong }) })).status).toBe(400);
+  });
+});
+
+describe("Family size limits", () => {
+  // Every Family read touches each list, Word and progress item, so KV's per-request operation limit caps them.
+  const word = (english: string) => ({ english, hebrew: "מילה", emoji: "", category: "Custom" });
+
+  it("refuses a Word List past 100", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    const create = (name: string) => api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name, testDate: null, words: ["cat", "dog"] }) });
+    for (let i = 0; i < 100; i++) expect((await create(`L${i}`)).status).toBe(201);
+    expect((await create("One too many")).status).toBe(413);
+  });
+
+  it("refuses a Word Bank entry past 300, but still saves and deletes existing ones", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    const put = (key: string, w: object | null) => api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key, word: w }) });
+    for (let i = 0; i < 300; i++) expect((await put(`w${i}`, word(`w${i}`))).status).toBe(200);
+    expect((await put("one more", word("one more"))).status).toBe(413);
+    expect((await put("w0", { ...word("w0"), hebrew: "אחרת" })).status).toBe(200);
+    expect((await put("w0", null)).status).toBe(200);
+  });
+
+  it("refuses progress on a new Word past 400, but still updates Words that have some", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    for (let i = 0; i < 300; i++) {
+      await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key: `w${i}`, word: word(`w${i}`) }) });
+    }
+    const answer = (w: string) => api("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ word: w, correctStreak: 0 }) });
+    for (let i = 0; i < 300; i++) await answer(`w${i}`);
+    const builtIn = vocabularyWords.map((w) => w.english);
+    for (const english of builtIn.slice(0, 100)) expect((await answer(english)).status).toBe(204);
+    expect((await answer(builtIn[100])).status).toBe(413);
+    expect((await answer("w0")).status).toBe(204);
   });
 });
 

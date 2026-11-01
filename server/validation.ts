@@ -18,6 +18,18 @@ export const MAX_LIST_WORDS = 100;
 const MAX_HEBREW = 60;
 const MAX_EMOJI = 16;
 const MAX_CATEGORY = 30;
+// A Family read touches every list, Word Bank entry and progress item (plus one Mock Test Result per list), so these keep it
+// well under Workers KV's 1000 operations per request: 2 × 100 + 300 + 400 + a handful. 400 progress Words also covers
+// every Word a full Word Bank can hold (the built-in Words plus up to 300 Parent entries).
+export const MAX_LISTS = 100;
+export const MAX_WORD_BANK_ENTRIES = 300;
+export const MAX_PROGRESS_WORDS = 400;
+
+/** Refuses adding one more item to `count` existing ones past `max`. */
+export function requireRoom(count: number, max: number, what: string) {
+  if (count >= max) throw new HttpError(413, `A Family can have at most ${max} ${what}`);
+}
+
 const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
 const DIFFICULTIES: readonly string[] = ["easy", "medium", "hard", "expert"];
 

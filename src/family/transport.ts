@@ -181,7 +181,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   403: "רק מכשיר הורה יכול לשנות את זה",
   404: "לא נמצא, אולי זה נמחק בינתיים",
   409: `רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`,
-  413: "הפרטים ארוכים מדי",
+  413: "יותר מדי פריטים, או פרטים ארוכים מדי",
 };
 
 type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/words" | "/api/family/progress/move" | "/api/family/lists" | `/api/family/lists/${string}`;

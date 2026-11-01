@@ -3,7 +3,7 @@ import { vocabularyWords as builtInWords } from "../src/data/learningData";
 import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
 import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
 import type { Child, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
-import { HttpError, MAX_LIST_WORDS, readBody, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
+import { HttpError, MAX_LISTS, MAX_LIST_WORDS, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
 
@@ -184,9 +184,11 @@ export async function createWordList(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const { repo } = caller;
   const list: WordList = { id: randomString(FAMILY_ID_LENGTH), ...readWordListBody(await readBody(request)), updatedAt: new Date().toISOString() };
+  const index = await repo.readListIndex();
+  requireRoom(index.length, MAX_LISTS, "Word Lists");
   await repo.writeList(list);
   // shortcut: two Parents creating or deleting lists in the same instant can drop one index update; move the index to a Durable Object if that ever bites.
-  await repo.writeListIndex([...(await repo.readListIndex()), list.id]);
+  await repo.writeListIndex([...index, list.id]);
   return json(201, { list, family: await familyState(caller) });
 }
 
@@ -238,6 +240,7 @@ export async function writeWordBank(request: Request, env: Env) {
   const index = await repo.readWordIndex();
   // shortcut: like the list index, two Parents adding Words in the same instant can drop one index update.
   if (word) {
+    if (!index.includes(id)) requireRoom(index.length, MAX_WORD_BANK_ENTRIES, "Word Bank entries");
     await repo.writeWord(id, word);
     if (!index.includes(id)) await repo.writeWordIndex([...index, id]);
   } else {
@@ -276,6 +279,8 @@ export async function saveProgress(request: Request, env: Env) {
   const correctStreak = readInt(body.correctStreak, 0, TRICKY_CLEARED, "correctStreak");
   if (!(await isInWordBank(caller, word))) throw new HttpError(400, "word must be in the Word Bank");
   const { id: childId } = await readChild(caller);
+  const index = await caller.repo.readProgressIndex(childId);
+  if (!index.includes(word)) requireRoom(index.length, MAX_PROGRESS_WORDS, "Words with progress");
   await caller.repo.writeStreak(childId, word, correctStreak);
   return new Response(null, { status: 204 });
 }
