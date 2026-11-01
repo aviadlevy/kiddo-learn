@@ -4,6 +4,7 @@ import * as child from "../functions/api/family/child";
 import * as active from "../functions/api/family/active";
 import * as lists from "../functions/api/family/lists/index";
 import * as list from "../functions/api/family/lists/[id]";
+import * as words from "../functions/api/family/words";
 
 /** Workers KV held in memory, for tests. */
 export function memoryKV(): KV {
@@ -22,6 +23,7 @@ const routes: [RegExp, Record<string, Handler | undefined>][] = [
   [/^\/api\/family\/child$/, { PUT: child.onRequestPut }],
   [/^\/api\/family\/active$/, { PUT: active.onRequestPut }],
   [/^\/api\/family\/lists$/, { POST: lists.onRequestPost }],
+  [/^\/api\/family\/words$/, { PUT: words.onRequestPut }],
   [/^\/api\/family\/lists\/(?<id>[^/]+)$/, { PUT: list.onRequestPut, DELETE: list.onRequestDelete }],
 ];
 

@@ -190,3 +190,54 @@ describe("Word Lists API", () => {
     expect((await api("PUT", "/api/family/active", { code: parentCode, body: "{}" })).status).toBe(400);
   });
 });
+
+describe("Word Bank API", () => {
+  const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
+  const write = (kind: string, key: string, word: object | null) => JSON.stringify({ kind, key, word });
+
+  async function setup() {
+    const api = callApi(memoryKV());
+    const codes = await createFamily(api);
+    const read = async () => ((await (await api("GET", "/api/family", { code: codes.childCode })).json()) as {
+      wordBank: { added: Record<string, unknown>; edits: Record<string, unknown> };
+    }).wordBank;
+    return { api, ...codes, read };
+  }
+
+  it("a new Family has an empty Word Bank delta", async () => {
+    const { read } = await setup();
+    expect(await read()).toEqual({ added: {}, edits: {} });
+  });
+
+  it("the Parent Code adds, edits and deletes Words, each keyed by lowercased English, and the Child Code reads them", async () => {
+    const { api, parentCode, read } = await setup();
+    const puppy = { english: "Puppy", hebrew: "כלבלב", emoji: "🐶", category: "Animals" };
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "rocket", rocket) })).status).toBe(200);
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("edits", "dog", puppy) })).status).toBe(200);
+    expect(await read()).toEqual({ added: { rocket }, edits: { dog: puppy } });
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "rocket", null) })).status).toBe(200);
+    expect(await read()).toEqual({ added: {}, edits: { dog: puppy } });
+  });
+
+  it("a Word Bank write needs the Parent Code", async () => {
+    const { api, childCode, read } = await setup();
+    expect((await api("PUT", "/api/family/words", { code: childCode, body: write("added", "rocket", rocket) })).status).toBe(403);
+    expect((await api("PUT", "/api/family/words", { code: childCode, body: write("added", "rocket", null) })).status).toBe(403);
+    expect((await api("PUT", "/api/family/words", { body: write("added", "rocket", rocket) })).status).toBe(401);
+    expect(await read()).toEqual({ added: {}, edits: {} });
+  });
+
+  it.each([
+    ["a blank English", "added", "x", { ...rocket, english: " " }],
+    ["no Hebrew", "added", "rocket", { ...rocket, hebrew: "" }],
+    ["an emoji that is not text", "added", "rocket", { ...rocket, emoji: 7 }],
+    ["an added key that isn't its English", "added", "comet", rocket],
+    ["an unknown kind", "other", "rocket", rocket],
+    ["a key that is not lowercased", "edits", "Dog", rocket],
+    ["an over-long English", "added", "x".repeat(61), { ...rocket, english: "x".repeat(61) }],
+  ])("rejects a Word with %s", async (_, kind, key, word) => {
+    const { api, parentCode, read } = await setup();
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write(kind, key, word) })).status).toBe(400);
+    expect(await read()).toEqual({ added: {}, edits: {} });
+  });
+});
