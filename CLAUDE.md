@@ -1,6 +1,6 @@
 # English Fun (kiddo-english-trainer)
 
-Hebrew-speaking kids' English trainer: React + Vite + Tailwind, no backend, state in localStorage.
+Hebrew-speaking kids' English trainer: React + Vite + Tailwind; Family sync through Cloudflare Pages Functions + KV (`functions/`, `server/`), device state in localStorage.
 Run `npm run dev`, `npm test`, `npm run build`.
 
 ## Agent skills

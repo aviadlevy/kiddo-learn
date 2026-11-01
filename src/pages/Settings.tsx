@@ -5,13 +5,16 @@ import { WordBankError } from "@/family/wordBank";
 import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
 import { speak } from "@/lib/speech";
+import FamilySection from "@/components/FamilySection";
 
 const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "🚗", "📱", "🎨", "💡", "🧸", "🐕", "🐱", "🐦", "🌳", "⭐", "❤️", "🎵", "🏠", "🍎", "🌈", "👨", "👩", "🧒", "✋", "👁️", "🦁", "🐘", "🎯", "🔥", "💎"];
 
 const NEW_CATEGORY_VALUE = "__new__";
 
 export default function Settings() {
-  const { words, addWord, editWord, deleteWord } = useFamily();
+  const { family, words, addWord, editWord, deleteWord } = useFamily();
+  // A Child Device only plays: it sees the Word Bank but can't change it.
+  const readOnly = family.role === "child";
   const [error, setError] = useState<string | null>(null);
 
   /** Runs a Word Bank command, showing the rule it broke (or a failed save) instead of losing the Parent's change silently. */
@@ -236,8 +239,10 @@ export default function Settings() {
         ⚙️ Settings
       </h1>
       <p className="mb-6 text-center font-body text-lg text-muted-foreground" dir="rtl">
-        הוסיפו מילים חדשות ותקנו מילים קיימות
+        {readOnly ? "המילים שההורים הכינו" : "הוסיפו מילים חדשות ותקנו מילים קיימות"}
       </p>
+
+      <FamilySection />
 
       <p className="mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-4 font-body text-sm text-muted-foreground shadow-md" dir="rtl">
         <span className="font-bold text-primary">{words.length}</span> מילים במאגר
@@ -250,7 +255,7 @@ export default function Settings() {
       )}
 
       {/* Add custom word (global) */}
-      <div className="mx-auto mb-8 max-w-2xl">
+      {!readOnly && <div className="mx-auto mb-8 max-w-2xl">
         {!showAdd ? (
           <motion.button
             whileHover={{ scale: 1.02 }}
@@ -264,7 +269,7 @@ export default function Settings() {
         ) : (
           renderAddForm()
         )}
-      </div>
+      </div>}
 
       {/* Word list by category */}
       <div className="mx-auto max-w-2xl space-y-6">
@@ -278,13 +283,13 @@ export default function Settings() {
                   <h3 className="font-display text-xl font-bold text-foreground">
                     {getCategoryLabel(cat)}
                   </h3>
-                  <button
+                  {!readOnly && <button
                     onClick={() => openAddForm(cat)}
                     className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20"
                     title={`הוסף מילה ל-${cat}`}
                   >
                     <Plus className="h-4 w-4" />
-                  </button>
+                  </button>}
                 </div>
                 <span className="rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground">
                   {catWords.length}
@@ -367,15 +372,15 @@ export default function Settings() {
                       >
                         <Volume2 className="h-4 w-4" />
                       </button>
-                      <button
+                      {!readOnly && <button
                         onClick={() => startEdit(word)}
                         className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         title="ערוך מילה"
                         aria-label={`Edit ${word.english}`}
                       >
                         <Pencil className="h-4 w-4" />
-                      </button>
-                      {!word.builtIn && (
+                      </button>}
+                      {!readOnly && !word.builtIn && (
                         <button
                           onClick={() => run(() => deleteWord(word.english))}
                           title="מחק מילה"

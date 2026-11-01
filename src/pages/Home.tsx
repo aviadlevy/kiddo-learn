@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useFamily } from "@/family/FamilyStore";
 
 const learningItems = [
   {
@@ -91,6 +92,7 @@ function CardGrid({ items, startDelay = 0 }: { items: typeof learningItems; star
 }
 
 export default function Home() {
+  const { family } = useFamily();
   return (
     <div className="container mx-auto px-4 py-12">
       <motion.div
@@ -109,7 +111,7 @@ export default function Home() {
           !English Fun
         </h1>
         <p className="mt-4 font-body text-xl text-muted-foreground" dir="rtl">
-          בואו ללמוד אנגלית בכיף! 🎉
+          {family.role !== "guest" && <>👋 שלום {family.childNickname}! </>}בואו ללמוד אנגלית בכיף! 🎉
         </p>
       </motion.div>
 

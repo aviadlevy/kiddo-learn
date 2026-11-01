@@ -8,6 +8,10 @@ import type { WordBankDelta } from "./family/wordBank";
 function memoryTransport(initial: WordBankDelta = { added: [], edits: {} }) {
   let saved = initial;
   const transport: FamilyTransport = {
+    loadMembership: () => null,
+    saveMembership: () => {},
+    createFamily: () => Promise.reject(new Error("no server in these tests")),
+    readFamily: () => Promise.reject(new Error("no server in these tests")),
     loadWordBank: () => saved,
     saveWordBank: (delta) => { saved = delta; },
   };

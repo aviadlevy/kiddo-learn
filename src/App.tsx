@@ -11,6 +11,7 @@ import Settings from "./pages/Settings";
 import MemoryGame from "./pages/MemoryGame";
 import MatchGame from "./pages/MatchGame";
 import SpellingGame from "./pages/SpellingGame";
+import Join from "./pages/Join";
 
 const NotFound = () => (
   <div className="p-10 text-center font-display text-2xl">
@@ -33,6 +34,7 @@ const App = ({ transport = deviceTransport }: { transport?: FamilyTransport }) =
             <Route path="/match" element={<MatchGame />} />
             <Route path="/spelling" element={<SpellingGame />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/join" element={<Join />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </div>

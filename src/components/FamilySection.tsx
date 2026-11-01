@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import { useFamily } from "@/family/FamilyStore";
+import { familyErrorOf } from "@/family/transport";
+
+const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
+const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
+
+/** The link a phone camera opens to join with `code`. The code sits after # so it never reaches a server log. */
+const joinLink = (code: string) => `${window.location.origin}/join#${code}`;
+
+function CodeCard({ name, label, code }: { name: "Parent Code" | "Child Code"; label: string; code: string }) {
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    QRCode.toString(joinLink(code), { type: "svg", margin: 1 }).then((svg) => {
+      if (live) setQr(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+    }, () => {});
+    return () => { live = false; };
+  }, [code]);
+
+  return (
+    <figure aria-label={name} className="flex flex-col items-center gap-2 rounded-xl bg-accent/50 p-4">
+      <figcaption className="font-display font-bold text-foreground" dir="rtl">{label}</figcaption>
+      {qr ? <img src={qr} alt={`QR ${name}`} className="h-44 w-44 rounded-lg bg-white" /> : <div role="img" aria-label={`QR ${name}`} className="h-44 w-44" />}
+      <code data-testid="code" dir="ltr" className="select-all break-all text-center font-mono text-sm text-foreground">{code}</code>
+    </figure>
+  );
+}
+
+/** Settings → Family: create or join on a Guest Device, show the codes on a Parent Device. */
+export default function FamilySection() {
+  const { family, createFamily, joinFamily } = useFamily();
+  const [nickname, setNickname] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (command: () => Promise<void>) => {
+    setBusy(true);
+    setError(await familyErrorOf(command));
+    setBusy(false);
+  };
+
+  return (
+    <section aria-label="Family" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground">👪 משפחה</h2>
+
+      {error && <p role="alert" className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
+
+      {family.role === "guest" && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => createFamily(nickname.trim())); }}>
+            <label htmlFor="family-nickname" className="text-sm font-semibold text-muted-foreground">כינוי הילד/ה</label>
+            <input id="family-nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={30} placeholder="לדוגמה: נועה" className={inputClass} />
+            <button type="submit" disabled={busy || !nickname.trim()} className={buttonClass}>צרו משפחה</button>
+          </form>
+          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => joinFamily(code)); }}>
+            <label htmlFor="family-code" className="text-sm font-semibold text-muted-foreground">קוד הצטרפות</label>
+            <input id="family-code" value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="xxxx-xxxx-…" className={inputClass} />
+            <button type="submit" disabled={busy || !code.trim()} className={buttonClass}>הצטרפו</button>
+          </form>
+        </div>
+      )}
+
+      {family.role === "parent" && (
+        <>
+          <p className="mb-3 text-muted-foreground">📱 מכשיר הורה · המשפחה של <b className="text-foreground">{family.childNickname}</b></p>
+          <p className="mb-3 text-sm text-muted-foreground">סרקו את הקוד במצלמה של הטלפון השני, או הקלידו אותו בהגדרות שם.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {family.shareCodes.child
+              ? <CodeCard name="Child Code" label="🧒 קוד ילד/ה" code={family.shareCodes.child} />
+              : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד הילד/ה מוצג רק במכשיר שיצר את המשפחה</p>}
+            {family.shareCodes.parent && <CodeCard name="Parent Code" label="👩 קוד הורה" code={family.shareCodes.parent} />}
+          </div>
+        </>
+      )}
+
+      {family.role === "child" && (
+        <p className="text-muted-foreground">📱 המכשיר של {family.childNickname} · אפשר לשחק, ההורים מכינים את המילים</p>
+      )}
+    </section>
+  );
+}
