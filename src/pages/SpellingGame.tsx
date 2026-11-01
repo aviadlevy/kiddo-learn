@@ -131,6 +131,7 @@ function SpellingBoard() {
         key={round}
         word={current}
         help={isEasyMode}
+        keyboard={difficulty === "expert"}
         onWrongLetter={() => recordAnswer(current.english, false)}
         onComplete={handleComplete}
         nextLabel="▶ מילה הבאה"

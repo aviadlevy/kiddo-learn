@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import { motion, AnimatePresence } from "framer-motion";
-import { useFamily } from "@/family/FamilyStore";
+import { useLevelWords } from "@/family/levels";
 import { getCategoryLabel } from "@/data/learningData";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { speak } from "@/lib/speech";
@@ -11,7 +11,7 @@ import Clue from "@/components/Clue";
 import DifficultySelector from "@/components/DifficultySelector";
 
 export default function Vocabulary() {
-  const { activeWords } = useFamily();
+  const activeWords = useLevelWords();
   const { difficulty } = useDifficulty();
   const categories = ["All", ...new Set(activeWords.map((w) => w.category))];
   const [category, setCategory] = useState("All");
