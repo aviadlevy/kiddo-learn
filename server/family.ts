@@ -1,5 +1,6 @@
 /** Family sync request handling for the Pages Functions in /functions (ADR 0001): who may call, and what each call does. */
-import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak } from "../src/family/rules";
+import { vocabularyWords as builtInWords } from "../src/data/learningData";
+import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
 import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
 import type { Child, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
 import { HttpError, MAX_LIST_WORDS, readBody, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
@@ -95,6 +96,17 @@ async function readListOf({ repo }: Caller, rawId: unknown): Promise<WordList> {
   const list = (await repo.readListIndex()).includes(id) ? await repo.readList(id) : null;
   if (!list) throw new HttpError(404, "No such Word List");
   return list;
+}
+
+const BUILT_IN_KEYS = new Set(builtInWords.map((w) => wordKey(w.english)));
+
+/** Whether the Word Bank has a Word with this key: a built-in Word, a Parent-added one, or a built-in Word's new name. */
+async function isInWordBank({ repo }: Caller, key: string) {
+  if (BUILT_IN_KEYS.has(key)) return true;
+  const index = await repo.readWordIndex();
+  if (index.includes(`added:${key}`)) return true;
+  const edits = await Promise.all(index.filter((id) => id.startsWith("edits:")).map((id) => repo.readWord(id)));
+  return edits.some((w) => w !== null && wordKey(w.english) === key);
 }
 
 async function familyState(caller: Caller): Promise<FamilyState> {
@@ -262,6 +274,7 @@ export async function saveProgress(request: Request, env: Env) {
   const body = await readBody(request);
   const word = readWordKey(body.word, "word");
   const correctStreak = readInt(body.correctStreak, 0, TRICKY_CLEARED, "correctStreak");
+  if (!(await isInWordBank(caller, word))) throw new HttpError(400, "word must be in the Word Bank");
   const { id: childId } = await readChild(caller);
   await caller.repo.writeStreak(childId, word, correctStreak);
   return new Response(null, { status: 204 });

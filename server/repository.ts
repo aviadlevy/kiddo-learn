@@ -90,6 +90,10 @@ export class FamilyRepository {
     return this.kv.put(this.wordIndexKey(), JSON.stringify(ids));
   }
 
+  readWord(id: string) {
+    return readRecord<Word>(this.kv, this.wordItemKey(id));
+  }
+
   writeWord(id: string, word: Word) {
     return this.kv.put(this.wordItemKey(id), JSON.stringify(word));
   }
@@ -100,7 +104,7 @@ export class FamilyRepository {
 
   async readWordBank(): Promise<FamilyWordBank> {
     const ids = await this.readWordIndex();
-    const words = await Promise.all(ids.map((id) => readRecord<Word>(this.kv, this.wordItemKey(id))));
+    const words = await Promise.all(ids.map((id) => this.readWord(id)));
     const wordBank: FamilyWordBank = { added: {}, edits: {} };
     ids.forEach((id, i) => {
       const word = words[i];

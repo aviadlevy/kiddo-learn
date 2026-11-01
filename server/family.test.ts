@@ -244,6 +244,7 @@ describe("Word Bank API", () => {
   describe("renaming carries the Child's progress over", () => {
     async function withProgress(streaks: Record<string, number>) {
       const s = await setup();
+      await s.api("PUT", "/api/family/words", { code: s.parentCode, body: write("added", "puppy", { ...rocket, english: "Puppy" }) });
       await s.api("POST", "/api/family/lists", { code: s.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["puppy", "doggy"] }) });
       for (const [word, correctStreak] of Object.entries(streaks)) {
         await s.api("PUT", "/api/family/progress", { code: s.childCode, body: JSON.stringify({ word, correctStreak }) });
@@ -281,10 +282,23 @@ describe("Progress API", () => {
     const api = callApi(memoryKV());
     const codes = await createFamily(api);
     await api("POST", "/api/family/lists", { code: codes.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "pencil case"] }) });
+    const addWord = (english: string) => api("PUT", "/api/family/words", {
+      code: codes.parentCode, body: JSON.stringify({ kind: "added", key: english.toLowerCase(), word: { english, hebrew: "מילה", emoji: "", category: "Custom" } }),
+    });
+    await addWord("pencil case");
     const progress = async (code = codes.parentCode) =>
       ((await (await api("GET", "/api/family", { code })).json()) as { progress: Record<string, number> }).progress;
-    return { api, ...codes, progress };
+    return { api, ...codes, progress, addWord };
   }
+
+  it("records progress only on a Word in the Word Bank: built-in, Parent-added, or a built-in's new name", async () => {
+    const { api, parentCode, childCode, progress } = await setup();
+    const puppy = { english: "Puppy", hebrew: "כלבלב", emoji: "🐶", category: "Animals" };
+    await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "edits", key: "dog", word: puppy }) });
+    expect((await api("PUT", "/api/family/progress", { code: childCode, body: answer("zorblax", 0) })).status).toBe(400);
+    expect((await api("PUT", "/api/family/progress", { code: childCode, body: answer("puppy", 0) })).status).toBe(204);
+    expect(await progress()).toEqual({ puppy: 0 });
+  });
 
   it("the Child Code records progress per Word, which both codes read", async () => {
     const { api, childCode, progress } = await setup();
