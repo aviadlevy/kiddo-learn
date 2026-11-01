@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { memoryKV, callApi } from "./testServer";
+import { vocabularyWords } from "../src/data/learningData";
 
 async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
   const res = await api("POST", "/api/family", { body: JSON.stringify({ nickname }) });
@@ -188,5 +189,262 @@ describe("Word Lists API", () => {
   it("rejects making a list active without saying which", async () => {
     const { api, parentCode } = await setup();
     expect((await api("PUT", "/api/family/active", { code: parentCode, body: "{}" })).status).toBe(400);
+  });
+});
+
+describe("Word Bank API", () => {
+  const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
+  const write = (kind: string, key: string, word: object | null) => JSON.stringify({ kind, key, word });
+
+  async function setup() {
+    const api = callApi(memoryKV());
+    const codes = await createFamily(api);
+    const read = async () => ((await (await api("GET", "/api/family", { code: codes.childCode })).json()) as {
+      wordBank: { added: Record<string, unknown>; edits: Record<string, unknown> };
+    }).wordBank;
+    return { api, ...codes, read };
+  }
+
+  it("a new Family has an empty Word Bank delta", async () => {
+    const { read } = await setup();
+    expect(await read()).toEqual({ added: {}, edits: {} });
+  });
+
+  it("the Parent Code adds, edits and deletes Words, each keyed by lowercased English, and the Child Code reads them", async () => {
+    const { api, parentCode, read } = await setup();
+    const puppy = { english: "Puppy", hebrew: "כלבלב", emoji: "🐶", category: "Animals" };
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "rocket", rocket) })).status).toBe(200);
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("edits", "dog", puppy) })).status).toBe(200);
+    expect(await read()).toEqual({ added: { rocket }, edits: { dog: puppy } });
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "rocket", null) })).status).toBe(200);
+    expect(await read()).toEqual({ added: {}, edits: { dog: puppy } });
+  });
+
+  it("a Word Bank write needs the Parent Code", async () => {
+    const { api, childCode, read } = await setup();
+    expect((await api("PUT", "/api/family/words", { code: childCode, body: write("added", "rocket", rocket) })).status).toBe(403);
+    expect((await api("PUT", "/api/family/words", { code: childCode, body: write("added", "rocket", null) })).status).toBe(403);
+    expect((await api("PUT", "/api/family/words", { body: write("added", "rocket", rocket) })).status).toBe(401);
+    expect(await read()).toEqual({ added: {}, edits: {} });
+  });
+
+  it.each([
+    ["a blank English", "added", "x", { ...rocket, english: " " }],
+    ["no Hebrew", "added", "rocket", { ...rocket, hebrew: "" }],
+    ["an emoji that is not text", "added", "rocket", { ...rocket, emoji: 7 }],
+    ["an added key that isn't its English", "added", "comet", rocket],
+    ["an unknown kind", "other", "rocket", rocket],
+    ["a key that is not lowercased", "edits", "Dog", rocket],
+    ["an over-long English", "added", "x".repeat(61), { ...rocket, english: "x".repeat(61) }],
+  ])("rejects a Word with %s", async (_, kind, key, word) => {
+    const { api, parentCode, read } = await setup();
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write(kind, key, word) })).status).toBe(400);
+    expect(await read()).toEqual({ added: {}, edits: {} });
+  });
+
+  describe("renaming carries the Child's progress over", () => {
+    async function withProgress(streaks: Record<string, number>) {
+      const s = await setup();
+      await s.api("PUT", "/api/family/words", { code: s.parentCode, body: write("added", "puppy", { ...rocket, english: "Puppy" }) });
+      await s.api("POST", "/api/family/lists", { code: s.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["puppy", "doggy"] }) });
+      for (const [word, correctStreak] of Object.entries(streaks)) {
+        await s.api("PUT", "/api/family/progress", { code: s.childCode, body: JSON.stringify({ word, correctStreak }) });
+      }
+      const rename = (from: string, to: string, code = s.parentCode) =>
+        s.api("PUT", "/api/family/progress/move", { code, body: JSON.stringify({ from, to }) });
+      const progress = async () => ((await (await s.api("GET", "/api/family", { code: s.parentCode })).json()) as { progress: unknown }).progress;
+      return { rename, progress, childCode: s.childCode };
+    }
+
+    it("moves a Word's progress to its new name", async () => {
+      const { rename, progress } = await withProgress({ dog: 1 });
+      expect((await rename("dog", "Puppy")).status).toBe(200);
+      expect(await progress()).toEqual({ puppy: 1 });
+    });
+
+    it("a merge keeps the lower count, so a Word Tricky under either name stays Tricky", async () => {
+      const { rename, progress } = await withProgress({ dog: 0, puppy: 2 });
+      await rename("dog", "puppy");
+      expect(await progress()).toEqual({ puppy: 0 });
+    });
+
+    it("needs the Parent Code", async () => {
+      const { rename, progress, childCode } = await withProgress({ dog: 1 });
+      expect((await rename("dog", "puppy", childCode)).status).toBe(403);
+      expect(await progress()).toEqual({ dog: 1 });
+    });
+  });
+});
+
+describe("Progress API", () => {
+  const answer = (word: string, correctStreak: number) => JSON.stringify({ word, correctStreak });
+
+  async function setup() {
+    const api = callApi(memoryKV());
+    const codes = await createFamily(api);
+    await api("POST", "/api/family/lists", { code: codes.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "pencil case"] }) });
+    const addWord = (english: string) => api("PUT", "/api/family/words", {
+      code: codes.parentCode, body: JSON.stringify({ kind: "added", key: english.toLowerCase(), word: { english, hebrew: "מילה", emoji: "", category: "Custom" } }),
+    });
+    await addWord("pencil case");
+    const progress = async (code = codes.parentCode) =>
+      ((await (await api("GET", "/api/family", { code })).json()) as { progress: Record<string, number> }).progress;
+    return { api, ...codes, progress, addWord };
+  }
+
+  it("records progress only on a Word in the Word Bank: built-in, Parent-added, or a built-in's new name", async () => {
+    const { api, parentCode, childCode, progress } = await setup();
+    const puppy = { english: "Puppy", hebrew: "כלבלב", emoji: "🐶", category: "Animals" };
+    await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "edits", key: "dog", word: puppy }) });
+    expect((await api("PUT", "/api/family/progress", { code: childCode, body: answer("zorblax", 0) })).status).toBe(400);
+    expect((await api("PUT", "/api/family/progress", { code: childCode, body: answer("puppy", 0) })).status).toBe(204);
+    expect(await progress()).toEqual({ puppy: 0 });
+  });
+
+  it("the Child Code records progress per Word, which both codes read", async () => {
+    const { api, childCode, progress } = await setup();
+    expect(await progress()).toEqual({});
+    expect((await api("PUT", "/api/family/progress", { code: childCode, body: answer("Pencil Case", 0) })).status).toBe(204);
+    await api("PUT", "/api/family/progress", { code: childCode, body: answer("cat", 0) });
+    await api("PUT", "/api/family/progress", { code: childCode, body: answer("cat", 1) });
+    expect(await progress()).toEqual({ "pencil case": 0, cat: 1 });
+    expect(await progress(childCode)).toEqual({ "pencil case": 0, cat: 1 });
+  });
+
+  it("keeps progress on a Word outside every Word List, since Mistakes are recorded on the Word", async () => {
+    const { api, childCode, progress } = await setup();
+    await api("PUT", "/api/family/progress", { code: childCode, body: answer("Dog", 0) });
+    expect(await progress()).toEqual({ dog: 0 });
+  });
+
+  it("needs the Child Code: a Parent Code or no code can't write progress", async () => {
+    const { api, parentCode, progress } = await setup();
+    expect((await api("PUT", "/api/family/progress", { code: parentCode, body: answer("cat", 0) })).status).toBe(403);
+    expect((await api("PUT", "/api/family/progress", { body: answer("cat", 0) })).status).toBe(401);
+    expect(await progress()).toEqual({});
+  });
+
+  it.each([
+    ["a blank Word", answer(" ", 0)],
+    ["an over-long Word", answer("x".repeat(61), 0)],
+    ["a negative count", answer("cat", -1)],
+    ["a count above 2", answer("cat", 3)],
+    ["a count that is not a whole number", answer("cat", 0.5)],
+  ])("rejects progress with %s", async (_, body) => {
+    const { api, childCode } = await setup();
+    expect((await api("PUT", "/api/family/progress", { code: childCode, body })).status).toBe(400);
+  });
+});
+
+describe("Mock Test Result API", () => {
+  const result = (listId: string, score: number, total: number, wrong: string[]) => JSON.stringify({ listId, score, total, wrong });
+
+  async function setup() {
+    const api = callApi(memoryKV());
+    const codes = await createFamily(api);
+    const created = await api("POST", "/api/family/lists", { code: codes.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog", "sun"] }) });
+    const listId = ((await created.json()) as { list: { id: string } }).list.id;
+    const mockTests = async (code = codes.parentCode) =>
+      ((await (await api("GET", "/api/family", { code })).json()) as { mockTests: Record<string, unknown> }).mockTests;
+    return { api, listId, ...codes, mockTests };
+  }
+
+  it("the Child Code saves the latest result per Word List, which both codes read", async () => {
+    const { api, childCode, listId, mockTests } = await setup();
+    expect(await mockTests()).toEqual({});
+    expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 1, 3, ["Cat", "dog"]) })).status).toBe(204);
+    expect(await mockTests()).toEqual({ [listId]: { score: 1, total: 3, wrong: ["cat", "dog"], date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) } });
+
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 3, 3, []) });
+    expect(await mockTests(childCode)).toEqual({ [listId]: expect.objectContaining({ score: 3, total: 3, wrong: [] }) });
+  });
+
+  it("needs the Child Code", async () => {
+    const { api, parentCode, listId, mockTests } = await setup();
+    expect((await api("PUT", "/api/family/mock-test", { code: parentCode, body: result(listId, 3, 3, []) })).status).toBe(403);
+    expect((await api("PUT", "/api/family/mock-test", { body: result(listId, 3, 3, []) })).status).toBe(401);
+    expect(await mockTests()).toEqual({});
+  });
+
+  it("rejects a result for a Word List the Family doesn't have", async () => {
+    const { api, childCode } = await setup();
+    expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: result("zzzzzzzz", 3, 3, []) })).status).toBe(404);
+  });
+
+  it.each([
+    ["a score above the total", [4, 3, []]],
+    ["a negative score", [-1, 3, ["cat", "dog", "sun", "x"]]],
+    ["a total of 0", [0, 0, []]],
+    ["a total over 100", [101, 101, []]],
+    ["a fractional score", [1.5, 3, ["cat"]]],
+    ["wrong Words that don't add up to the total", [1, 3, ["cat"]]],
+    ["a blank wrong Word", [2, 3, [" "]]],
+    ["wrong Words that aren't a list", [2, 3, "cat"]],
+    ["a total that isn't the list's Word count", [1, 2, ["cat"]]],
+    ["a wrong Word that isn't in the list", [2, 3, ["fish"]]],
+  ] as const)("rejects a result with %s", async (_, [score, total, wrong]) => {
+    const { api, childCode, listId } = await setup();
+    expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ listId, score, total, wrong }) })).status).toBe(400);
+  });
+});
+
+describe("Family size limits", () => {
+  // Every Family read touches each list, Word and progress item, so KV's per-request operation limit caps them.
+  const word = (english: string) => ({ english, hebrew: "מילה", emoji: "", category: "Custom" });
+
+  it("refuses a Word List past 100", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    const create = (name: string) => api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name, testDate: null, words: ["cat", "dog"] }) });
+    for (let i = 0; i < 100; i++) expect((await create(`L${i}`)).status).toBe(201);
+    expect((await create("One too many")).status).toBe(413);
+  });
+
+  it("refuses a Word Bank entry past 300, but still saves and deletes existing ones", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    const put = (key: string, w: object | null) => api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key, word: w }) });
+    for (let i = 0; i < 300; i++) expect((await put(`w${i}`, word(`w${i}`))).status).toBe(200);
+    expect((await put("one more", word("one more"))).status).toBe(413);
+    expect((await put("w0", { ...word("w0"), hebrew: "אחרת" })).status).toBe(200);
+    expect((await put("w0", null)).status).toBe(200);
+  });
+
+  it("refuses progress on a new Word past 400, but still updates Words that have some", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    for (let i = 0; i < 300; i++) {
+      await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key: `w${i}`, word: word(`w${i}`) }) });
+    }
+    const answer = (w: string) => api("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ word: w, correctStreak: 0 }) });
+    for (let i = 0; i < 300; i++) await answer(`w${i}`);
+    const builtIn = vocabularyWords.map((w) => w.english);
+    for (const english of builtIn.slice(0, 100)) expect((await answer(english)).status).toBe(204);
+    expect((await answer(builtIn[100])).status).toBe(413);
+    expect((await answer("w0")).status).toBe(204);
+  });
+});
+
+describe("Code reset API", () => {
+  it("rejects the old codes after a reset, and the new codes work in their roles", async () => {
+    const api = callApi(memoryKV());
+    const old = await createFamily(api);
+    const res = await api("POST", "/api/family/codes", { code: old.parentCode });
+    expect(res.status).toBe(200);
+    const fresh = (await res.json()) as { parentCode: string; childCode: string; family: unknown };
+    expect(fresh.family).toMatchObject({ role: "parent", child: { nickname: "Noa" } });
+
+    expect((await api("GET", "/api/family", { code: old.parentCode })).status).toBe(401);
+    expect((await api("GET", "/api/family", { code: old.childCode })).status).toBe(401);
+    expect(await (await api("GET", "/api/family", { code: fresh.parentCode })).json()).toMatchObject({ role: "parent" });
+    expect(await (await api("GET", "/api/family", { code: fresh.childCode })).json()).toMatchObject({ role: "child" });
+  });
+
+  it("refuses a reset with the Child Code and keeps the codes", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    expect((await api("POST", "/api/family/codes", { code: childCode })).status).toBe(403);
+    expect((await api("GET", "/api/family", { code: parentCode })).status).toBe(200);
+    expect((await api("GET", "/api/family", { code: childCode })).status).toBe(200);
   });
 });

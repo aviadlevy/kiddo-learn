@@ -1,7 +1,8 @@
 import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
-import { WordBankError } from "@/family/wordBank";
+import { wordKey } from "@/family/wordBank";
+import { familyErrorOf } from "@/family/transport";
 import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
 import { speak } from "@/lib/speech";
@@ -13,21 +14,23 @@ const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "
 const NEW_CATEGORY_VALUE = "__new__";
 
 export default function Settings() {
-  const { family, words, addWord, editWord, deleteWord } = useFamily();
+  const { family, words, wordLists, addWords, editWord, deleteWord } = useFamily();
   // A Child Device only plays: it sees the Word Bank but can't change it.
   const readOnly = family.role === "child";
   const [error, setError] = useState<string | null>(null);
 
   /** Runs a Word Bank command, showing the rule it broke (or a failed save) instead of losing the Parent's change silently. */
-  const run = (command: () => void) => {
-    try {
-      command();
-      setError(null);
-      return true;
-    } catch (e) {
-      setError(e instanceof WordBankError ? e.message : "השמירה נכשלה, נסו שוב");
-      return false;
-    }
+  const run = async (command: () => Promise<void>) => {
+    const failed = await familyErrorOf(command);
+    setError(failed);
+    return !failed;
+  };
+
+  /** Deletes a Word after warning which Word Lists it will leave. */
+  const remove = (english: string) => {
+    const inLists = wordLists.filter((l) => l.words.includes(wordKey(english))).map((l) => `"${l.name}"`);
+    if (inLists.length && !window.confirm(`"${english}" תימחק גם מהרשימות: ${inLists.join(", ")}. למחוק?`)) return;
+    run(() => deleteWord(english));
   };
 
   const addFormRef = useRef<HTMLDivElement>(null);
@@ -80,14 +83,14 @@ export default function Settings() {
 
   const effectiveCategory = isNewCategory ? newCustomCategory.trim() : newCategory;
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!newEnglish.trim() || !newHebrew.trim() || !effectiveCategory) return;
-    const added = run(() => addWord({
+    const added = await run(() => addWords([{
       english: newEnglish.trim(),
       hebrew: newHebrew.trim(),
       emoji: newEmoji,
       category: effectiveCategory,
-    }));
+    }]));
     if (!added) return;
     setNewEnglish("");
     setNewHebrew("");
@@ -105,9 +108,9 @@ export default function Settings() {
     setEditEmoji(word.emoji);
   };
 
-  const saveEdit = (word: VocabWord) => {
+  const saveEdit = async (word: VocabWord) => {
     if (!editEnglish.trim() || !editHebrew.trim()) return;
-    const saved = run(() => editWord(word.english, {
+    const saved = await run(() => editWord(word.english, {
       english: editEnglish.trim(),
       hebrew: editHebrew.trim(),
       emoji: editEmoji,
@@ -385,7 +388,7 @@ export default function Settings() {
                       </button>}
                       {!readOnly && !word.builtIn && (
                         <button
-                          onClick={() => run(() => deleteWord(word.english))}
+                          onClick={() => remove(word.english)}
                           title="מחק מילה"
                           aria-label={`Delete ${word.english}`}
                           className="rounded-lg p-1.5 text-destructive transition-colors hover:bg-destructive/10"

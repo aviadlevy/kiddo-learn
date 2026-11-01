@@ -23,14 +23,14 @@ function CodeCard({ name, label, code }: { name: "Parent Code" | "Child Code"; l
     <figure aria-label={name} className="flex flex-col items-center gap-2 rounded-xl bg-accent/50 p-4">
       <figcaption className="font-display font-bold text-foreground" dir="rtl">{label}</figcaption>
       {qr ? <img src={qr} alt={`QR ${name}`} className="h-44 w-44 rounded-lg bg-white" /> : <div role="img" aria-label={`QR ${name}`} className="h-44 w-44" />}
-      <code data-testid="code" dir="ltr" className="select-all break-all text-center font-mono text-sm text-foreground">{code}</code>
+      <code dir="ltr" className="select-all break-all text-center font-mono text-sm text-foreground">{code}</code>
     </figure>
   );
 }
 
 /** Settings → Family: create or join on a Guest Device, show the codes on a Parent Device. */
 export default function FamilySection() {
-  const { family, createFamily, joinFamily } = useFamily();
+  const { family, createFamily, joinFamily, resetCodes, leaveFamily } = useFamily();
   const [nickname, setNickname] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -73,11 +73,36 @@ export default function FamilySection() {
               : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד הילד/ה מוצג רק במכשיר שיצר את המשפחה</p>}
             {family.shareCodes.parent && <CodeCard name="Parent Code" label="👩 קוד הורה" code={family.shareCodes.parent} />}
           </div>
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm("לאפס את הקודים? כל המכשירים שהצטרפו עם הקודים הישנים יוסרו מהמשפחה.")) run(resetCodes);
+            }}
+            className="mt-4 rounded-xl bg-muted px-5 py-2.5 font-bold text-muted-foreground disabled:opacity-50"
+          >
+            אפסו את הקודים
+          </button>
         </>
       )}
 
       {family.role === "child" && (
         <p className="text-muted-foreground">📱 המכשיר של {family.childNickname} · אפשר לשחק, ההורים מכינים את המילים</p>
+      )}
+
+      {family.role !== "guest" && (
+        <button
+          disabled={busy}
+          onClick={() => {
+            // Codes are stored hashed, so this device may hold the only copy of the Child Code.
+            const childCodeWarning = family.role === "parent" && family.shareCodes.child
+              ? "\nקוד הילד/ה שמור רק במכשיר הזה. אחרי היציאה אפשר לקבל קוד חדש רק באיפוס הקודים."
+              : "";
+            if (window.confirm(`לצאת מהמשפחה במכשיר הזה? אפשר להצטרף שוב עם קוד.${childCodeWarning}`)) leaveFamily();
+          }}
+          className="mt-4 block rounded-xl bg-destructive/10 px-5 py-2.5 font-bold text-destructive disabled:opacity-50"
+        >
+          צאו מהמשפחה
+        </button>
       )}
     </section>
   );

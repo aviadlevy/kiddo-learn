@@ -2,40 +2,62 @@ import { useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf, WordList } from "@/family/transport";
 import { wordKey } from "@/family/wordBank";
-import ReviewScreen, { ReviewRow } from "./ReviewScreen";
+import { photoRows } from "@/lib/photoRows";
+import { addRows, changeRow, reviewSave, shownRows, startRows } from "@/lib/reviewRows";
+import ReviewScreen from "./ReviewScreen";
 
 const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const primaryButton = "rounded-xl bg-primary px-5 py-3 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
 const smallButton = "rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foreground disabled:opacity-50";
 
-/** Creates a Word List, or edits `list`, by ticking Words on the review screen. */
+/** Creates a Word List, or edits `list`, by ticking Words on the review screen, typing them one per line, or reading photos. */
 function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
-  const { words, saveWordList } = useFamily();
+  const { words, saveWordList, addWords, editWord } = useFamily();
   const [name, setName] = useState(list?.name ?? "");
   const [testDate, setTestDate] = useState(list?.testDate ?? "");
-  const [ticked, setTicked] = useState(() => new Set(list?.words ?? []));
+  const [rows, setRows] = useState(() => startRows(list?.words ?? [], words));
+  const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const bankRows: ReviewRow[] = words.map((w) => ({ ...w, ticked: ticked.has(wordKey(w.english)), inBank: true }));
-  const bankKeys = new Set(words.map((w) => wordKey(w.english)));
-  // Keep list Words this device's Word Bank doesn't know, so saving doesn't drop them.
-  const unknownRows: ReviewRow[] = (list?.words ?? [])
-    .filter((key) => !bankKeys.has(key))
-    .map((key) => ({ english: key, hebrew: "", emoji: "❔", category: "Custom", ticked: ticked.has(key), inBank: false }));
+  const shown = shownRows(rows, words);
+  const outcome = reviewSave(shown, words);
+  const problem = "problem" in outcome ? outcome.problem : null;
 
-  const toggle = (english: string) => {
-    const key = wordKey(english);
-    setTicked((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+  /** Ticks each typed line's Word, adding a row for each one the review doesn't have yet. */
+  const addTyped = () => {
+    const lines = typed.split("\n").map((l) => l.trim()).filter(Boolean);
+    setRows((prev) => addRows(prev, lines.map((english) => ({ english, hebrew: "", ticked: true })), words));
+    setTyped("");
+  };
+
+  /** Reads photos on the device; the OCR engine loads only now, on first use. */
+  const readPhotoFiles = async (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    if (!files.length) return;
+    setReading(true);
+    setError(null);
+    try {
+      const { readPhotos } = await import("@/lib/ocr");
+      const read = photoRows(await readPhotos(files), words);
+      setRows((prev) => addRows(prev, read, words));
+    } catch {
+      setError("לא הצלחנו לקרוא את התמונה. נסו שוב או הקלידו את המילים.");
+    } finally {
+      setReading(false);
+    }
   };
 
   const save = async () => {
+    if ("problem" in outcome) return;
     setBusy(true);
-    const failed = await familyErrorOf(() => saveWordList({ name: name.trim(), testDate: testDate || null, words: [...ticked] }, list?.id));
+    const failed = await familyErrorOf(async () => {
+      if (outcome.newWords.length) await addWords(outcome.newWords);
+      for (const word of outcome.editedWords) await editWord(word.english, word);
+      await saveWordList({ name: name.trim(), testDate: testDate || null, words: outcome.words }, list?.id);
+    });
     setBusy(false);
     if (failed) setError(failed);
     else onDone();
@@ -55,18 +77,36 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
           <input type="date" value={testDate} onChange={(e) => setTestDate(e.target.value)} className={fieldClass} />
         </label>
       </div>
-      <ReviewScreen rows={[...unknownRows, ...bankRows]} onToggle={toggle} />
+      <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
+        הקלידו מילים, אחת בכל שורה
+        <textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={3} dir="ltr" placeholder={"dog\npencil case"} className={fieldClass} />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={addTyped} disabled={!typed.trim()} className={smallButton}>הוספה לרשימה</button>
+        {/* Photos are read on this device and never uploaded. */}
+        <label className={`cursor-pointer ${smallButton} ${reading ? "pointer-events-none opacity-50" : ""}`}>
+          📷 צילום
+          <input type="file" accept="image/*" capture="environment" disabled={reading} onChange={(e) => readPhotoFiles(e.target)} className="sr-only" />
+        </label>
+        <label className={`cursor-pointer ${smallButton} ${reading ? "pointer-events-none opacity-50" : ""}`}>
+          🖼️ מהגלריה
+          <input type="file" accept="image/*" multiple disabled={reading} onChange={(e) => readPhotoFiles(e.target)} className="sr-only" />
+        </label>
+        {reading && <span role="status" className="text-sm font-semibold text-muted-foreground">קוראים את התמונה…</span>}
+      </div>
+      <ReviewScreen rows={shown} onChange={(row, changes) => setRows((prev) => changeRow(prev, row, changes, words))} />
       {/* Stays in reach of the thumb while scrolling a long Word Bank. */}
-      <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-border bg-card px-5 py-3">
-        <button onClick={save} disabled={busy || !name.trim() || ticked.size === 0} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
+      <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-border bg-card px-5 py-3">
+        {problem && <p className="w-full text-sm font-bold text-destructive">{problem}</p>}
+        <button onClick={save} disabled={busy || !name.trim() || "problem" in outcome || outcome.words.length === 0} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
         <button onClick={onDone} disabled={busy} className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">ביטול</button>
       </div>
     </div>
   );
 }
 
-function ListRow({ label, name, detail, active, busy, onActivate, onEdit, onDelete }: {
-  label: string; name: string; detail: string; active: boolean; busy: boolean;
+function ListRow({ label, name, detail, mockTest, tricky = [], active, busy, onActivate, onEdit, onDelete }: {
+  label: string; name: string; detail: string; mockTest?: string; tricky?: string[]; active: boolean; busy: boolean;
   onActivate(): void; onEdit?(): void; onDelete?(): void;
 }) {
   return (
@@ -74,6 +114,8 @@ function ListRow({ label, name, detail, active, busy, onActivate, onEdit, onDele
       <div className="min-w-0 flex-1">
         <p className="font-display font-bold text-foreground">{name}</p>
         <p className="text-sm text-muted-foreground">{detail}</p>
+        {mockTest && <p className="text-sm font-semibold text-foreground" dir="ltr">{mockTest}</p>}
+        {tricky.length > 0 && <p className="text-sm font-semibold text-foreground" dir="ltr">{`🔁 ${tricky.join(", ")}`}</p>}
       </div>
       {active
         ? <span className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">פעילה</span>
@@ -86,7 +128,7 @@ function ListRow({ label, name, detail, active, busy, onActivate, onEdit, onDele
 
 /** Settings → Word Lists: a Parent Device prepares lists and picks the Active List. */
 export default function WordListsSection() {
-  const { family, words, wordLists, activeList, setActiveList, deleteWordList } = useFamily();
+  const { family, words, wordLists, activeList, setActiveList, deleteWordList, isTricky, mockTests } = useFamily();
   const [editing, setEditing] = useState<WordList | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +139,16 @@ export default function WordListsSection() {
     setBusy(true);
     setError(await familyErrorOf(command));
     setBusy(false);
+  };
+
+  const englishOf = new Map(words.map((w) => [wordKey(w.english), w.english]));
+  const trickyIn = (list: WordList) => list.words.filter(isTricky).map((key) => englishOf.get(key) ?? key);
+  /** The list's latest Mock Test Result, e.g. "📊 8/10 · 2026-11-01 · ❌ dog, cat". */
+  const mockTestOf = (list: WordList) => {
+    const result = mockTests[list.id];
+    if (!result) return undefined;
+    const wrong = result.wrong.map((key) => englishOf.get(key) ?? key);
+    return [`📊 ${result.score}/${result.total}`, result.date.slice(0, 10), wrong.length > 0 && `❌ ${wrong.join(", ")}`].filter(Boolean).join(" · ");
   };
 
   const remove = (list: WordList) => {
@@ -119,7 +171,7 @@ export default function WordListsSection() {
           <ListRow label="All Words" name="🌍 כל המילים" detail={`${words.length} מילים`} active={!activeList} busy={busy}
             onActivate={() => run(() => setActiveList(null))} />
           {wordLists.map((list) => (
-            <ListRow key={list.id} label={list.name} name={list.name} busy={busy} active={activeList?.id === list.id}
+            <ListRow key={list.id} label={list.name} name={list.name} busy={busy} active={activeList?.id === list.id} tricky={trickyIn(list)} mockTest={mockTestOf(list)}
               detail={[`${list.words.length} מילים`, list.testDate && `📅 ${list.testDate}`].filter(Boolean).join(" · ")}
               onActivate={() => run(() => setActiveList(list.id))} onEdit={() => setEditing(list)} onDelete={() => remove(list)} />
           ))}

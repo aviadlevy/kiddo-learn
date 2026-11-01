@@ -1,0 +1,81 @@
+/** The Family sync data shapes, shared by the server and the app (ADR 0001). */
+
+/** The subset of Workers KV the backend uses. */
+export interface KV {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+export interface Env {
+  FAMILY_KV: KV;
+}
+
+/** What Cloudflare passes a Pages Function. */
+export type Context = { request: Request; env: Env; params: Record<string, string | string[] | undefined> };
+
+export type Role = "parent" | "child";
+
+export interface Child {
+  id: string;
+  nickname: string;
+  /** The Active List's id, or null for All Words. */
+  activeListId: string | null;
+}
+
+/** A named selection of Words, referred to by their lowercased English. */
+export interface WordList {
+  id: string;
+  name: string;
+  /** YYYY-MM-DD, or null. */
+  testDate: string | null;
+  words: string[];
+  updatedAt: string;
+}
+
+/** A Word as the Parent saved it. */
+export interface Word {
+  english: string;
+  hebrew: string;
+  /** Empty when the Word has no emoji; its Hebrew is then the Clue. */
+  emoji: string;
+  category: string;
+  difficulty?: "easy" | "medium" | "hard" | "expert";
+}
+
+/** Which part of the Word Bank delta a Word belongs to: a Parent-added Word, or a Parent edit to a built-in Word. */
+export type WordKind = "added" | "edits";
+
+/**
+ * The Parent's changes on top of the built-in Words, keyed by lowercased English:
+ * a Parent-added Word by its own English, an edit by the built-in Word's original English.
+ */
+export interface FamilyWordBank {
+  added: Record<string, Word>;
+  edits: Record<string, Word>;
+}
+
+/** For each Word with a Mistake, keyed by lowercased English: correct answers in a row since its last Mistake. */
+export type Progress = Record<string, number>;
+
+/** The latest Mock Test on a Word List. */
+export interface MockTestResult {
+  score: number;
+  total: number;
+  /** When the server saved it, as an ISO time. */
+  date: string;
+  /** Lowercased English of the Words answered wrong. */
+  wrong: string[];
+}
+
+/** What a device sees when it reads its Family. */
+export interface FamilyState {
+  role: Role;
+  child: Child;
+  lists: WordList[];
+  wordBank: FamilyWordBank;
+  /** The Child's progress on the Words in the Family's Word Lists. */
+  progress: Progress;
+  /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
+  mockTests: Record<string, MockTestResult>;
+}

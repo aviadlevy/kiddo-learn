@@ -1,8 +1,10 @@
 import type { VocabWord } from "@/data/learningData";
-import type { WordBankDelta } from "./wordBank";
-import type { FamilyState, WordList } from "../../server/family";
+import type { WordBankDelta, WordWrite } from "./wordBank";
+import type { FamilyState, MockTestResult, Progress, WordList } from "../../server/types";
+import { isPlainObject } from "@/lib/isPlainObject";
+import { MIN_ACTIVE_WORDS } from "./rules";
 
-export type { FamilyState, WordList };
+export type { FamilyState, MockTestResult, Progress, WordList };
 
 /** What a Parent saves for a Word List; the server sets the id of a new list and the updated-at time. */
 export interface WordListDraft {
@@ -20,14 +22,23 @@ export interface Membership {
   shareCodes: { parent?: string; child?: string };
 }
 
+/** Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant. */
+export type ProgressWrite =
+  | { kind: "word"; word: string; correctStreak: number }
+  | ({ kind: "mockTest"; listId: string } & Omit<MockTestResult, "date">);
+
 export interface CreatedFamily {
   parentCode: string;
   childCode: string;
   state: FamilyState;
 }
 
-/** A Family request failed; the message is shown to the Parent. */
-export class FamilyError extends Error {}
+/** A Family request failed; the message is shown to the Parent. `status` is the sync API's HTTP status, if it answered. */
+export class FamilyError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
 
 const SOMETHING_WENT_WRONG = "משהו השתבש, נסו שוב";
 
@@ -47,19 +58,38 @@ export interface FamilyTransport {
   saveWordBank(delta: WordBankDelta): void;
   loadMembership(): Membership | null;
   saveMembership(membership: Membership): void;
+  clearMembership(): void;
   createFamily(nickname: string): Promise<CreatedFamily>;
   readFamily(code: string): Promise<FamilyState>;
+  /** Replaces both codes; the old ones stop working. Parent Code only. */
+  resetCodes(code: string): Promise<CreatedFamily>;
   /** Creates a Word List (no `id`) or saves an existing one. */
   saveWordList(code: string, draft: WordListDraft, id?: string): Promise<FamilyState>;
   deleteWordList(code: string, id: string): Promise<FamilyState>;
   /** null makes All Words the Active List. */
   setActiveList(code: string, id: string | null): Promise<FamilyState>;
+  /** Saves or deletes one synced Word Bank entry. */
+  writeWord(code: string, write: WordWrite): Promise<FamilyState>;
+  /** Moves the Child's progress on a renamed Word to its new name. Parent Device only. */
+  moveProgress(code: string, from: string, to: string): Promise<FamilyState>;
+  /** Records a Word's correct answers in a row since its last Mistake. Child Device only. */
+  saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
+  /** Replaces a Word List's Mock Test Result; the server sets its date. Child Device only. */
+  saveMockTestResult(code: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
+  /** Child Device progress waiting to reach the server, oldest first, kept on the device. */
+  loadProgressQueue(): ProgressWrite[];
+  saveProgressQueue(queue: ProgressWrite[]): void;
+  /** A Guest Device's progress, kept on the device. */
+  loadGuestProgress(): Progress;
+  saveGuestProgress(progress: Progress): void;
 }
 
 // Same keys the app used before the Family store, so Words saved on a device keep loading.
 const ADDED_KEY = "vocab-custom";
 const EDITS_KEY = "vocab-edits";
 const MEMBERSHIP_KEY = "family-device";
+const GUEST_PROGRESS_KEY = "guest-progress";
+const PROGRESS_QUEUE_KEY = "progress-queue";
 
 function readJson(key: string): unknown {
   try {
@@ -81,6 +111,29 @@ const isWordList = (v: unknown): v is WordList => {
     && Array.isArray(l.words) && l.words.every((w) => typeof w === "string") && typeof l.updatedAt === "string";
 };
 
+/** Keeps only the well-formed Words of a synced Word Bank part. */
+const parseWords = (v: unknown): Record<string, VocabWord> =>
+  isPlainObject(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, VocabWord] => isWord(e[1]))) : {};
+
+/** Progress read from the server or device storage, keeping only Words with a whole-number count. */
+function parseProgress(v: unknown): Progress {
+  if (!isPlainObject(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number" && Number.isInteger(n) && n >= 0)) as Progress;
+}
+
+const isMockTestResult = (v: unknown): v is MockTestResult => {
+  const r = v as Partial<MockTestResult> | null;
+  return Number.isInteger(r?.score) && Number.isInteger(r?.total) && typeof r?.date === "string"
+    && Array.isArray(r.wrong) && r.wrong.every((w) => typeof w === "string");
+};
+
+/** Mock Test Results read from the server or device storage, keeping only well-formed ones. */
+function parseMockTests(v: unknown): Record<string, MockTestResult> {
+  if (!isPlainObject(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, MockTestResult] => isMockTestResult(e[1]))
+    .map(([id, r]: [string, MockTestResult]) => [id, { score: r.score, total: r.total, date: r.date, wrong: r.wrong }]));
+}
+
 /** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
 function parseFamilyState(v: unknown): FamilyState | null {
   const s = v as Partial<FamilyState> | null;
@@ -88,17 +141,29 @@ function parseFamilyState(v: unknown): FamilyState | null {
   // States saved before Word Lists have no lists and play All Words.
   const lists = Array.isArray(s.lists) ? s.lists.filter(isWordList) : [];
   const activeListId = typeof s.child.activeListId === "string" ? s.child.activeListId : null;
+  // States saved before Word Bank sync have no Parent changes.
+  const wordBank = s.wordBank as Partial<FamilyState["wordBank"]> | undefined;
   return {
     role: s.role,
     child: { id: s.child.id, nickname: s.child.nickname, activeListId },
     lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
+    wordBank: { added: parseWords(wordBank?.added), edits: parseWords(wordBank?.edits) },
+    progress: parseProgress(s.progress),
+    mockTests: parseMockTests(s.mockTests),
   };
 }
+
+const isProgressWrite = (v: unknown): v is ProgressWrite => {
+  const w = v as { kind?: unknown; word?: unknown; correctStreak?: number; listId?: unknown } | null;
+  // The server sets a result's date, so a queued one has none yet.
+  if (w?.kind === "mockTest") return typeof w.listId === "string" && isMockTestResult({ ...w, date: "" });
+  return w?.kind === "word" && typeof w.word === "string" && Number.isInteger(w.correctStreak) && (w.correctStreak ?? -1) >= 0;
+};
 
 function parseMembership(v: unknown): Membership | null {
   const m = v as Partial<Membership> | null;
   const state = parseFamilyState(m?.state);
-  if (typeof m?.code !== "string" || !state || typeof m.shareCodes !== "object" || m.shareCodes === null) return null;
+  if (typeof m?.code !== "string" || !state || !isPlainObject(m.shareCodes)) return null;
   return { code: m.code, state, shareCodes: m.shareCodes };
 }
 
@@ -107,11 +172,7 @@ const readAdded = (): VocabWord[] => {
   const raw = readJson(ADDED_KEY);
   return Array.isArray(raw) ? raw.filter(isWord) : [];
 };
-const readEdits = (): Record<string, VocabWord> => {
-  const raw = readJson(EDITS_KEY);
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-  return Object.fromEntries(Object.entries(raw).filter(([, w]) => isWord(w)));
-};
+const readEdits = (): Record<string, VocabWord> => parseWords(readJson(EDITS_KEY));
 
 /** Hebrew messages for the sync API's error statuses. */
 const HTTP_ERROR_MESSAGES: Record<number, string> = {
@@ -119,11 +180,11 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   401: "הקוד לא נמצא. בדקו אותו ונסו שוב",
   403: "רק מכשיר הורה יכול לשנות את זה",
   404: "לא נמצא, אולי זה נמחק בינתיים",
-  409: "רשימה פעילה צריכה לפחות 2 מילים",
-  413: "הפרטים ארוכים מדי",
+  409: `רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`,
+  413: "יותר מדי פריטים, או פרטים ארוכים מדי",
 };
 
-type ApiPath = "/api/family" | "/api/family/active" | "/api/family/lists" | `/api/family/lists/${string}`;
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/words" | "/api/family/progress/move" | "/api/family/lists" | `/api/family/lists/${string}`;
 
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
 async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
@@ -140,7 +201,8 @@ async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT"
   } catch {
     throw new FamilyError("אין חיבור לשרת. בדקו את האינטרנט ונסו שוב");
   }
-  if (!res.ok) throw new FamilyError(HTTP_ERROR_MESSAGES[res.status] ?? SOMETHING_WENT_WRONG);
+  if (!res.ok) throw new FamilyError(HTTP_ERROR_MESSAGES[res.status] ?? SOMETHING_WENT_WRONG, res.status);
+  if (res.status === 204) return null;
   try {
     return (await res.json()) as unknown;
   } catch {
@@ -154,7 +216,14 @@ function familyStateFrom(body: unknown): FamilyState {
   return state;
 }
 
-// OX Agent: Ssrf-Prevention prevented: the id is encoded into one path segment of this app's own /api
+/** The new codes and Family state from a create or a code reset. */
+function createdFamilyFrom(raw: unknown): CreatedFamily {
+  const body = raw as Partial<CreatedFamily> & { family?: unknown };
+  if (typeof body.parentCode !== "string" || typeof body.childCode !== "string") throw new FamilyError(SOMETHING_WENT_WRONG);
+  return { parentCode: body.parentCode, childCode: body.childCode, state: familyStateFrom(body.family) };
+}
+
+// The id is encoded into one path segment of this app's own /api
 const listPath = (id: string): ApiPath => `/api/family/lists/${encodeURIComponent(id)}`;
 
 /** This browser: Words and membership kept on the device, Family requests sent to the sync API through `fetchApi`. */
@@ -170,11 +239,9 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     },
     loadMembership: () => parseMembership(readJson(MEMBERSHIP_KEY)),
     saveMembership: (membership) => localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(membership)),
-    createFamily: async (nickname) => {
-      const body = (await requestApi(fetchApi, "POST", "/api/family", { body: { nickname } })) as Partial<CreatedFamily> & { family?: unknown };
-      if (typeof body.parentCode !== "string" || typeof body.childCode !== "string") throw new FamilyError(SOMETHING_WENT_WRONG);
-      return { parentCode: body.parentCode, childCode: body.childCode, state: familyStateFrom(body.family) };
-    },
+    clearMembership: () => localStorage.removeItem(MEMBERSHIP_KEY),
+    createFamily: async (nickname) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname } })),
+    resetCodes: async (code) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family/codes", { code })),
     readFamily: async (code) => familyStateFrom(await requestApi(fetchApi, "GET", "/api/family", { code })),
     saveWordList: async (code, draft, id) => {
       if (id) return familyStateFrom(await requestApi(fetchApi, "PUT", listPath(id), { code, body: draft }));
@@ -183,6 +250,21 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     },
     deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
     setActiveList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id } })),
+    writeWord: async (code, write) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words", { code, body: write })),
+    moveProgress: async (code, from, to) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/progress/move", { code, body: { from, to } })),
+    saveProgress: async (code, word, correctStreak) => {
+      await requestApi(fetchApi, "PUT", "/api/family/progress", { code, body: { word, correctStreak } });
+    },
+    saveMockTestResult: async (code, listId, result) => {
+      await requestApi(fetchApi, "PUT", "/api/family/mock-test", { code, body: { listId, ...result } });
+    },
+    loadGuestProgress: () => parseProgress(readJson(GUEST_PROGRESS_KEY)),
+    saveGuestProgress: (progress) => localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress)),
+    loadProgressQueue: () => {
+      const raw = readJson(PROGRESS_QUEUE_KEY);
+      return Array.isArray(raw) ? raw.filter(isProgressWrite) : [];
+    },
+    saveProgressQueue: (queue) => localStorage.setItem(PROGRESS_QUEUE_KEY, JSON.stringify(queue)),
   };
 }
 

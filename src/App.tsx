@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
-import { FamilyProvider } from "./family/FamilyStore";
+import { FamilyProvider, useFamily } from "./family/FamilyStore";
 import { FamilyTransport, deviceTransport } from "./family/transport";
 import { DifficultyProvider } from "./context/DifficultyContext";
 import NavBar from "./components/NavBar";
@@ -11,6 +11,7 @@ import Settings from "./pages/Settings";
 import MemoryGame from "./pages/MemoryGame";
 import MatchGame from "./pages/MatchGame";
 import SpellingGame from "./pages/SpellingGame";
+import MockTest from "./pages/MockTest";
 import Join from "./pages/Join";
 
 const NotFound = () => (
@@ -19,12 +20,36 @@ const NotFound = () => (
   </div>
 );
 
-const App = ({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
+/** Tells a device whose code was reset that it's a Guest Device now, on whatever page it's on. */
+const RemovedNotice = () => {
+  const { family } = useFamily();
+  if (family.role !== "guest" || !family.removed) return null;
+  return (
+    <p role="alert" dir="rtl" className="mx-auto mt-4 max-w-2xl rounded-xl bg-destructive/10 p-3 text-center font-bold text-destructive">
+      המכשיר הוסר מהמשפחה. אפשר להצטרף שוב עם קוד חדש בהגדרות.
+    </p>
+  );
+};
+
+/** A small hint, not an error: the Child Device plays on offline and sends its progress once it's back. */
+const OfflineNotice = () => {
+  const { family, offline } = useFamily();
+  if (family.role !== "child" || !offline) return null;
+  return (
+    <p role="status" aria-label="Offline" dir="rtl" className="mx-auto mt-2 max-w-2xl rounded-xl bg-muted px-3 py-1 text-center text-sm text-muted-foreground">
+      📴 אין אינטרנט כרגע. ממשיכים לשחק, וההתקדמות תישלח כשהחיבור יחזור.
+    </p>
+  );
+};
+
+const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
   <DifficultyProvider>
     <FamilyProvider transport={transport}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div className="min-h-screen bg-background font-body">
           <NavBar />
+          <RemovedNotice />
+          <OfflineNotice />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/letters" element={<Letters />} />
@@ -33,6 +58,7 @@ const App = ({ transport = deviceTransport }: { transport?: FamilyTransport }) =
             <Route path="/memory" element={<MemoryGame />} />
             <Route path="/match" element={<MatchGame />} />
             <Route path="/spelling" element={<SpellingGame />} />
+            <Route path="/mock-test" element={<MockTest />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/join" element={<Join />} />
             <Route path="*" element={<NotFound />} />

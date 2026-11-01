@@ -1,0 +1,19 @@
+/** The Family's domain rules, shared by the app and the sync server so both enforce the same numbers. Pure functions only. */
+
+/** Fewest Words a Word List needs to be the Active List. */
+export const MIN_ACTIVE_WORDS = 2;
+
+/** Correct answers in a row that stop a Word being Tricky; counting further changes nothing. */
+export const TRICKY_CLEARED = 2;
+
+/** Word identity: the English, ignoring case. */
+export const wordKey = (english: string) => english.trim().toLowerCase();
+
+/** Whether a Word with this many correct answers since its last Mistake is Tricky; undefined means it never had a Mistake. */
+export const isTrickyStreak = (streak: number | undefined) => streak !== undefined && streak < TRICKY_CLEARED;
+
+/**
+ * The count a Word keeps when a rename merges `moved` into a Word that has `kept`:
+ * the lower one, so a Word Tricky under either name stays Tricky.
+ */
+export const mergedStreak = (moved: number, kept: number | undefined) => Math.min(moved, kept ?? moved);

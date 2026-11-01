@@ -1,70 +1,16 @@
-/** Family sync backend logic shared by the Pages Functions in /functions (ADR 0001). */
+/** Family sync request handling for the Pages Functions in /functions (ADR 0001): who may call, and what each call does. */
+import { vocabularyWords as builtInWords } from "../src/data/learningData";
+import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
+import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
+import type { Child, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
+import { HttpError, MAX_LISTS, MAX_LIST_WORDS, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
-/** The subset of Workers KV the backend uses. */
-export interface KV {
-  get(key: string): Promise<string | null>;
-  put(key: string, value: string): Promise<void>;
-  delete(key: string): Promise<void>;
-}
+export type * from "./types";
 
-export interface Env {
-  FAMILY_KV: KV;
-}
-
-/** What Cloudflare passes a Pages Function. */
-export type Context = { request: Request; env: Env; params: Record<string, string | string[] | undefined> };
-
-export type Role = "parent" | "child";
-
-export interface Child {
-  id: string;
-  nickname: string;
-  /** The Active List's id, or null for All Words. */
-  activeListId: string | null;
-}
-
-/** A named selection of Words, referred to by their lowercased English. */
-export interface WordList {
-  id: string;
-  name: string;
-  /** YYYY-MM-DD, or null. */
-  testDate: string | null;
-  words: string[];
-  updatedAt: string;
-}
-
-/** What a device sees when it reads its Family. */
-export interface FamilyState {
-  role: Role;
-  child: Child;
-  lists: WordList[];
-}
-
-interface FamilyRecord {
-  id: string;
-  parentCodeHash: string;
-  childCodeHash: string;
-  codeVersion: number;
-  childIds: string[];
-}
-
-const MAX_BODY_BYTES = 4096;
-const MAX_NICKNAME = 30;
-const MAX_LIST_NAME = 40;
-const MAX_WORD = 60;
-const MAX_LIST_WORDS = 100;
-/** Fewest Words a Word List needs to be the Active List. */
-const MIN_ACTIVE_WORDS = 2;
 const FAMILY_ID_LENGTH = 8;
 const SECRET_LENGTH = 20; // 20 Crockford base32 characters = 100 random bits
 // Crockford base32: no i, l, o, u, so typed codes are hard to misread.
 const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
-
-class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -105,124 +51,69 @@ function constantTimeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-async function readRecord<T>(kv: KV, key: string): Promise<T | null> {
-  const raw = await kv.get(key);
-  return raw === null ? null : (JSON.parse(raw) as T);
-}
-
-const familyKey = (id: string) => `family:${id}`;
-const childKey = (familyId: string, childId: string) => `family:${familyId}:child:${childId}`;
-/** The ids of the Family's Word Lists, in creation order. */
-const listIndexKey = (familyId: string) => `family:${familyId}:lists`;
-const listKey = (familyId: string, listId: string) => `family:${familyId}:list:${listId}`;
-
-/** Reads and parses a JSON object body, refusing anything oversized or malformed. */
-async function readBody(request: Request): Promise<Record<string, unknown>> {
-  const declared = Number(request.headers.get("Content-Length") ?? 0);
-  if (declared > MAX_BODY_BYTES) throw new HttpError(413, "Body too large");
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) throw new HttpError(413, "Body too large");
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new HttpError(400, "Body must be JSON");
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(400, "Body must be a JSON object");
-  return body as Record<string, unknown>;
-}
-
-function readNickname(body: Record<string, unknown>) {
-  const nickname = typeof body.nickname === "string" ? body.nickname.trim() : "";
-  if (!nickname || nickname.length > MAX_NICKNAME) throw new HttpError(400, `nickname must be 1-${MAX_NICKNAME} characters`);
-  return nickname;
-}
-
-function readWordListBody(body: Record<string, unknown>) {
-  const name = typeof body.name === "string" ? body.name.trim() : "";
-  if (!name || name.length > MAX_LIST_NAME) throw new HttpError(400, `name must be 1-${MAX_LIST_NAME} characters`);
-  const testDate = body.testDate ?? null;
-  if (testDate !== null && (typeof testDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(testDate))) {
-    throw new HttpError(400, "testDate must be YYYY-MM-DD or null");
-  }
-  if (!Array.isArray(body.words) || body.words.length > MAX_LIST_WORDS) throw new HttpError(400, `words must be a list of up to ${MAX_LIST_WORDS}`);
-  const words = body.words.map((w) => {
-    const key = typeof w === "string" ? w.trim().toLowerCase() : "";
-    if (!key || key.length > MAX_WORD) throw new HttpError(400, `each Word must be 1-${MAX_WORD} characters`);
-    return key;
-  });
-  // Word identity is the lowercased English, so "Dog" and "dog" are one entry.
-  return { name, testDate, words: [...new Set(words)] };
-}
-
-/** A list id from the URL; anything that isn't one of ours can't name a list. */
-function readListId(raw: unknown) {
-  if (typeof raw !== "string" || !/^[0-9a-z]{8}$/.test(raw)) throw new HttpError(404, "No such Word List");
-  return raw;
-}
-
-/** The Family's Word List with `id`, or 404. */
-async function readListOf(kv: KV, familyId: string, rawId: unknown): Promise<WordList> {
-  const id = readListId(rawId);
-  const list = (await readListIndex(kv, familyId)).includes(id) ? await readRecord<WordList>(kv, listKey(familyId, id)) : null;
-  if (!list) throw new HttpError(404, "No such Word List");
-  return list;
-}
-
 const tooFewForActive = () => new HttpError(409, `The Active List needs at least ${MIN_ACTIVE_WORDS} Words`);
 
 interface Caller {
   family: FamilyRecord;
   role: Role;
+  repo: FamilyRepository;
 }
 
 /** Identifies the caller from `Authorization: Bearer <code>`; 401 for a missing or unknown code. */
-async function authenticate(request: Request, kv: KV): Promise<Caller> {
+async function authenticate(request: Request, env: Env): Promise<Caller> {
+  const kv = env.FAMILY_KV;
   const code = normalizeCode(request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "");
   if (code.length !== FAMILY_ID_LENGTH + SECRET_LENGTH) throw new HttpError(401, "Unknown code");
-  const family = await readRecord<FamilyRecord>(kv, familyKey(code.slice(0, FAMILY_ID_LENGTH)));
+  const family = await readFamilyRecord(kv, code.slice(0, FAMILY_ID_LENGTH));
   if (!family) throw new HttpError(401, "Unknown code");
   const hash = await hashCode(code);
-  if (constantTimeEqual(hash, family.parentCodeHash)) return { family, role: "parent" };
-  if (constantTimeEqual(hash, family.childCodeHash)) return { family, role: "child" };
+  const repo = new FamilyRepository(kv, family.id);
+  if (constantTimeEqual(hash, family.parentCodeHash)) return { family, role: "parent", repo };
+  if (constantTimeEqual(hash, family.childCodeHash)) return { family, role: "child", repo };
   throw new HttpError(401, "Unknown code");
 }
 
-function requireParent(caller: Caller) {
+/** The Parent caller, or 401/403. */
+async function authenticateParent(request: Request, env: Env) {
+  const caller = await authenticate(request, env);
   if (caller.role !== "parent") throw new HttpError(403, "Only a Parent Device can change this");
+  return caller;
+}
+
+/** The Child caller, or 401/403 (ADR 0001: the Child Device is the one progress writer). */
+async function authenticateChild(request: Request, env: Env) {
+  const caller = await authenticate(request, env);
+  if (caller.role !== "child") throw new HttpError(403, "Only the Child Device records progress");
+  return caller;
 }
 
 // Exactly one Child for now; the record keeps a list so a second Child needs no migration.
-async function readChild(kv: KV, family: FamilyRecord): Promise<Child> {
-  const child = await readRecord<Partial<Child>>(kv, childKey(family.id, family.childIds[0]));
-  if (!child?.id || !child.nickname) throw new Error("Family has no Child record");
-  return { id: child.id, nickname: child.nickname, activeListId: child.activeListId ?? null };
+const readChild = ({ repo, family }: Caller) => repo.readChild(family.childIds[0]);
+
+/** The Family's Word List with `id`, or 404. */
+async function readListOf({ repo }: Caller, rawId: unknown): Promise<WordList> {
+  const id = readListId(rawId);
+  const list = (await repo.readListIndex()).includes(id) ? await repo.readList(id) : null;
+  if (!list) throw new HttpError(404, "No such Word List");
+  return list;
 }
 
-const writeChild = (kv: KV, familyId: string, child: Child) => kv.put(childKey(familyId, child.id), JSON.stringify(child));
+const BUILT_IN_KEYS = new Set(builtInWords.map((w) => wordKey(w.english)));
 
-// Families created before Word Lists have no index yet: that means no lists.
-const readListIndex = async (kv: KV, familyId: string) => (await readRecord<string[]>(kv, listIndexKey(familyId))) ?? [];
-
-async function readLists(kv: KV, familyId: string): Promise<WordList[]> {
-  const ids = await readListIndex(kv, familyId);
-  const lists = await Promise.all(ids.map((id) => readRecord<WordList>(kv, listKey(familyId, id))));
-  return lists
-    .filter((l): l is WordList => l !== null)
-    .map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt }));
+/** Whether the Word Bank has a Word with this key: a built-in Word, a Parent-added one, or a built-in Word's new name. */
+async function isInWordBank({ repo }: Caller, key: string) {
+  if (BUILT_IN_KEYS.has(key)) return true;
+  const index = await repo.readWordIndex();
+  if (index.includes(`added:${key}`)) return true;
+  const edits = await Promise.all(index.filter((id) => id.startsWith("edits:")).map((id) => repo.readWord(id)));
+  return edits.some((w) => w !== null && wordKey(w.english) === key);
 }
 
-async function familyState(kv: KV, caller: Caller): Promise<FamilyState> {
-  const [child, lists] = await Promise.all([readChild(kv, caller.family), readLists(kv, caller.family.id)]);
-  return { role: caller.role, child, lists };
-}
-
-/** The Parent caller, or 401/403. */
-async function authenticateParent(request: Request, kv: KV) {
-  const caller = await authenticate(request, kv);
-  // OX Agent: Authentication-Jwt-Security prevented: Word List and Active List writes need the Parent Code
-  requireParent(caller);
-  return caller;
+async function familyState(caller: Caller): Promise<FamilyState> {
+  const { repo } = caller;
+  const [child, lists, wordBank] = await Promise.all([readChild(caller), repo.readLists(), repo.readWordBank()]);
+  const [progress, mockTests] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
+  return { role: caller.role, child, lists, wordBank, progress, mockTests };
 }
 
 /** POST /api/family {nickname} → 201 {parentCode, childCode, family}. The codes are only ever returned here. */
@@ -235,88 +126,180 @@ export async function createFamily(request: Request, env: Env) {
   const id = randomString(FAMILY_ID_LENGTH);
   const parentSecret = randomString(SECRET_LENGTH);
   const childSecret = randomString(SECRET_LENGTH);
-  const childRecord: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, activeListId: null };
+  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, activeListId: null };
   const family: FamilyRecord = {
     id,
     parentCodeHash: await hashCode(id + parentSecret),
     childCodeHash: await hashCode(id + childSecret),
     codeVersion: 1,
-    childIds: [childRecord.id],
+    childIds: [child.id],
   };
-  await kv.put(childKey(id, childRecord.id), JSON.stringify(childRecord));
-  await kv.put(listIndexKey(id), "[]");
-  await kv.put(familyKey(id), JSON.stringify(family));
+  const repo = new FamilyRepository(kv, id);
+  await repo.writeChild(child);
+  await repo.writeListIndex([]);
+  await writeFamilyRecord(kv, family);
 
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child: childRecord, lists: [] } satisfies FamilyState,
+    family: { role: "parent", child, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {} } satisfies FamilyState,
+  });
+}
+
+/** POST /api/family/codes: Parent Code only → 200 {parentCode, childCode, family}. New codes replace both old ones, so every device joined with them is rejected. */
+export async function resetCodes(request: Request, env: Env) {
+  const caller = await authenticateParent(request, env);
+  const { id } = caller.family;
+  const parentSecret = randomString(SECRET_LENGTH);
+  const childSecret = randomString(SECRET_LENGTH);
+  const family: FamilyRecord = {
+    ...caller.family,
+    parentCodeHash: await hashCode(id + parentSecret),
+    childCodeHash: await hashCode(id + childSecret),
+    codeVersion: caller.family.codeVersion + 1,
+  };
+  await writeFamilyRecord(env.FAMILY_KV, family);
+  return json(200, {
+    parentCode: formatCode(id, parentSecret),
+    childCode: formatCode(id, childSecret),
+    family: await familyState({ ...caller, family }),
   });
 }
 
 /** GET /api/family with either code → the Family state as that role sees it. */
 export async function readFamily(request: Request, env: Env) {
-  const caller = await authenticate(request, env.FAMILY_KV);
-  return json(200, await familyState(env.FAMILY_KV, caller));
+  return json(200, await familyState(await authenticate(request, env)));
 }
 
 /** PUT /api/family/child {nickname}: Parent Code only. */
 export async function renameChild(request: Request, env: Env) {
-  const kv = env.FAMILY_KV;
-  const caller = await authenticateParent(request, kv);
+  const caller = await authenticateParent(request, env);
   const nickname = readNickname(await readBody(request));
-  await writeChild(kv, caller.family.id, { ...(await readChild(kv, caller.family)), nickname });
-  return json(200, await familyState(kv, caller));
+  await caller.repo.writeChild({ ...(await readChild(caller)), nickname });
+  return json(200, await familyState(caller));
 }
 
 /** POST /api/family/lists {name, testDate, words}: Parent Code only → 201 {list, family}. */
 export async function createWordList(request: Request, env: Env) {
-  const kv = env.FAMILY_KV;
-  const caller = await authenticateParent(request, kv);
+  const caller = await authenticateParent(request, env);
+  const { repo } = caller;
   const list: WordList = { id: randomString(FAMILY_ID_LENGTH), ...readWordListBody(await readBody(request)), updatedAt: new Date().toISOString() };
-  await kv.put(listKey(caller.family.id, list.id), JSON.stringify(list));
+  const index = await repo.readListIndex();
+  requireRoom(index.length, MAX_LISTS, "Word Lists");
+  await repo.writeList(list);
   // shortcut: two Parents creating or deleting lists in the same instant can drop one index update; move the index to a Durable Object if that ever bites.
-  await kv.put(listIndexKey(caller.family.id), JSON.stringify([...(await readListIndex(kv, caller.family.id)), list.id]));
-  return json(201, { list, family: await familyState(kv, caller) });
+  await repo.writeListIndex([...index, list.id]);
+  return json(201, { list, family: await familyState(caller) });
 }
 
 /** PUT /api/family/lists/:id {name, testDate, words}: Parent Code only. Each list is its own item, so two saves resolve as last-save-wins for that list. */
 export async function saveWordList(request: Request, env: Env, rawId: unknown) {
-  const kv = env.FAMILY_KV;
-  const caller = await authenticateParent(request, kv);
+  const caller = await authenticateParent(request, env);
   const fields = readWordListBody(await readBody(request));
-  const { id } = await readListOf(kv, caller.family.id, rawId);
-  const child = await readChild(kv, caller.family);
+  const { id } = await readListOf(caller, rawId);
+  const child = await readChild(caller);
   if (child.activeListId === id && fields.words.length < MIN_ACTIVE_WORDS) throw tooFewForActive();
-  await kv.put(listKey(caller.family.id, id), JSON.stringify({ id, ...fields, updatedAt: new Date().toISOString() } satisfies WordList));
-  return json(200, await familyState(kv, caller));
+  await caller.repo.writeList({ id, ...fields, updatedAt: new Date().toISOString() });
+  return json(200, await familyState(caller));
 }
 
 /** DELETE /api/family/lists/:id: Parent Code only. Deleting the Active List falls back to All Words. */
 export async function deleteWordList(request: Request, env: Env, rawId: unknown) {
-  const kv = env.FAMILY_KV;
-  const caller = await authenticateParent(request, kv);
-  const { id } = await readListOf(kv, caller.family.id, rawId);
-  const index = await readListIndex(kv, caller.family.id);
-  await kv.put(listIndexKey(caller.family.id), JSON.stringify(index.filter((l) => l !== id)));
-  const child = await readChild(kv, caller.family);
-  if (child.activeListId === id) await writeChild(kv, caller.family.id, { ...child, activeListId: null });
-  await kv.delete(listKey(caller.family.id, id));
-  return json(200, await familyState(kv, caller));
+  const caller = await authenticateParent(request, env);
+  const { repo } = caller;
+  const { id } = await readListOf(caller, rawId);
+  await repo.writeListIndex((await repo.readListIndex()).filter((l) => l !== id));
+  const child = await readChild(caller);
+  if (child.activeListId === id) await repo.writeChild({ ...child, activeListId: null });
+  await repo.deleteList(id);
+  await repo.deleteMockTest(child.id, id);
+  return json(200, await familyState(caller));
 }
 
 /** PUT /api/family/active {listId}: Parent Code only; null means All Words. */
 export async function setActiveList(request: Request, env: Env) {
-  const kv = env.FAMILY_KV;
-  const caller = await authenticateParent(request, kv);
+  const caller = await authenticateParent(request, env);
   const { listId } = await readBody(request);
   if (listId === undefined) throw new HttpError(400, "listId must be a list id or null");
   let activeListId: string | null = null;
   if (listId !== null) {
-    const list = await readListOf(kv, caller.family.id, listId);
+    const list = await readListOf(caller, listId);
     if (list.words.length < MIN_ACTIVE_WORDS) throw tooFewForActive();
     activeListId = list.id;
   }
-  await writeChild(kv, caller.family.id, { ...(await readChild(kv, caller.family)), activeListId });
-  return json(200, await familyState(kv, caller));
+  await caller.repo.writeChild({ ...(await readChild(caller)), activeListId });
+  return json(200, await familyState(caller));
+}
+
+/** PUT /api/family/words {kind, key, word}: Parent Code only; a null word deletes it. Each Word is its own item, so saves are last-save-wins per Word. */
+export async function writeWordBank(request: Request, env: Env) {
+  const caller = await authenticateParent(request, env);
+  const { repo } = caller;
+  const { kind, key, word } = readWordBankWrite(await readBody(request));
+  const id = `${kind}:${key}`;
+  const index = await repo.readWordIndex();
+  // shortcut: like the list index, two Parents adding Words in the same instant can drop one index update.
+  if (word) {
+    if (!index.includes(id)) requireRoom(index.length, MAX_WORD_BANK_ENTRIES, "Word Bank entries");
+    await repo.writeWord(id, word);
+    if (!index.includes(id)) await repo.writeWordIndex([...index, id]);
+  } else {
+    await repo.writeWordIndex(index.filter((i) => i !== id));
+    await repo.deleteWord(id);
+  }
+  return json(200, await familyState(caller));
+}
+
+/**
+ * PUT /api/family/progress/move {from, to}: Parent Code only. Moves only the Child's progress, when a Parent renames a Word. A rename keeps the Word's identity, so the Child's progress follows it;
+ * merging onto a Word with its own progress keeps the lower count, so a Word Tricky under either name stays Tricky.
+ */
+export async function moveProgress(request: Request, env: Env) {
+  const caller = await authenticateParent(request, env);
+  const body = await readBody(request);
+  const from = readWordKey(body.from, "from");
+  const to = readWordKey(body.to, "to");
+  const { id: childId } = await readChild(caller);
+  if (from !== to) {
+    const { repo } = caller;
+    const [moved, kept] = await Promise.all([repo.readStreak(childId, from), repo.readStreak(childId, to)]);
+    if (typeof moved === "number") {
+      await repo.writeStreak(childId, to, mergedStreak(moved, kept ?? undefined));
+      await repo.deleteStreak(childId, from);
+    }
+  }
+  return json(200, await familyState(caller));
+}
+
+/** PUT /api/family/progress {word, correctStreak}: Child Code only. */
+export async function saveProgress(request: Request, env: Env) {
+  const caller = await authenticateChild(request, env);
+  const body = await readBody(request);
+  const word = readWordKey(body.word, "word");
+  const correctStreak = readInt(body.correctStreak, 0, TRICKY_CLEARED, "correctStreak");
+  if (!(await isInWordBank(caller, word))) throw new HttpError(400, "word must be in the Word Bank");
+  const { id: childId } = await readChild(caller);
+  const index = await caller.repo.readProgressIndex(childId);
+  if (!index.includes(word)) requireRoom(index.length, MAX_PROGRESS_WORDS, "Words with progress");
+  await caller.repo.writeStreak(childId, word, correctStreak);
+  return new Response(null, { status: 204 });
+}
+
+/** PUT /api/family/mock-test {listId, score, total, wrong}: Child Code only. Replaces the list's previous Mock Test Result. */
+export async function saveMockTestResult(request: Request, env: Env) {
+  const caller = await authenticateChild(request, env);
+  const body = await readBody(request);
+  const total = readInt(body.total, 1, MAX_LIST_WORDS, "total");
+  const score = readInt(body.score, 0, total, "score");
+  if (!Array.isArray(body.wrong) || body.wrong.length !== total - score) {
+    throw new HttpError(400, "wrong must list one Word per wrong answer");
+  }
+  const wrong = body.wrong.map((w) => readWordKey(w, "each wrong Word"));
+  const list = await readListOf(caller, body.listId);
+  if (total !== list.words.length) throw new HttpError(400, "total must be the Word List's Word count");
+  if (!wrong.every((w) => list.words.includes(w))) throw new HttpError(400, "each wrong Word must be in the Word List");
+  const result: MockTestResult = { score, total, date: new Date().toISOString(), wrong };
+  const { id: childId } = await readChild(caller);
+  await caller.repo.writeMockTest(childId, list.id, result);
+  return new Response(null, { status: 204 });
 }
