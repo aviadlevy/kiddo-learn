@@ -7,6 +7,7 @@ import { useDifficulty } from "@/context/DifficultyContext";
 import { speak } from "@/lib/speech";
 import { Volume2 } from "lucide-react";
 import ActiveListBanner from "@/components/ActiveListBanner";
+import Clue from "@/components/Clue";
 import DifficultySelector from "@/components/DifficultySelector";
 
 export default function Vocabulary() {
@@ -94,7 +95,7 @@ export default function Vocabulary() {
                 >
                   {/* Emoji: always show if easy/medium, show on flip for hard/expert */}
                   {(showEmojiDefault || isFlipped) && (
-                    <span className="text-5xl">{word.emoji}</span>
+                    <Clue word={word} emojiClass="text-5xl" hebrewClass="font-body text-2xl font-bold" />
                   )}
 
                   {/* Word: show question mark in expert when not flipped */}

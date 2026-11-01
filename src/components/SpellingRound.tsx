@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Volume2 } from "lucide-react";
 import type { VocabWord } from "@/data/learningData";
 import { speak } from "@/lib/speech";
+import Clue from "./Clue";
 
 export function shuffleArray<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -143,10 +144,7 @@ export default function SpellingRound({ word, help, canHear = true, onWrongLette
         animate={{ opacity: 1, scale: 1 }}
         className="mb-8 flex flex-col items-center gap-3"
       >
-        {/* The Clue: the emoji, or the Hebrew for a Word with no emoji */}
-        <span role="img" aria-label="Clue" dir="rtl" className={word.emoji ? "text-8xl" : "font-body text-5xl font-bold text-foreground"}>
-          {word.emoji || word.hebrew}
-        </span>
+        <Clue word={word} emojiClass="text-8xl" hebrewClass="font-body text-5xl font-bold text-foreground" />
 
         {/* Hebrew hint */}
         {word.emoji && (

@@ -68,6 +68,12 @@ describe("Word Games play All Words", () => {
     expect(screen.getByText("Rocket")).toBeTruthy();
   });
 
+  it("Vocabulary shows the Hebrew as the Clue for a Word with no emoji", () => {
+    renderApp("/vocabulary", memoryTransport({ added: [{ ...rocket, emoji: "" }], edits: {} }).transport);
+    const card = screen.getByText("Rocket").closest("button")!;
+    expect(within(card).getByRole("img", { name: "Clue" }).textContent).toBe("חללית");
+  });
+
   it.each(["easy", "medium", "hard"])("plays expert-tagged Words at %s Difficulty", (difficulty) => {
     localStorage.setItem("difficulty-level", difficulty);
     renderApp("/vocabulary", memoryTransport().transport);
