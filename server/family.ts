@@ -334,7 +334,6 @@ async function familyState(kv: KV, caller: Caller): Promise<FamilyState> {
 /** The Parent caller, or 401/403. */
 async function authenticateParent(request: Request, kv: KV) {
   const caller = await authenticate(request, kv);
-  // OX Agent: Authentication-Jwt-Security prevented: Word List and Active List writes need the Parent Code
   requireParent(caller);
   return caller;
 }
@@ -501,7 +500,6 @@ export async function renameWordProgress(request: Request, env: Env) {
 /** The Child caller, or 401/403 (ADR 0001: the Child Device is the one progress writer). */
 async function authenticateChild(request: Request, kv: KV) {
   const caller = await authenticate(request, kv);
-  // OX Agent: Authentication-Jwt-Security prevented: progress writes need the Child Code
   if (caller.role !== "child") throw new HttpError(403, "Only the Child Device records progress");
   return caller;
 }
