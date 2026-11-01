@@ -1,36 +1,36 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { letters } from "@/data/learningData";
 import { speak } from "@/lib/speech";
 import { RotateCcw, Trophy } from "lucide-react";
+import { useDifficulty } from "@/context/DifficultyContext";
+import { useLevelWords } from "@/family/levels";
+import ActiveListBanner from "@/components/ActiveListBanner";
+import DifficultySelector from "@/components/DifficultySelector";
+import { shuffleArray } from "@/components/SpellingRound";
 
 interface MemoryCard {
   id: string;
-  type: "letter" | "word";
-  letter: string;
+  type: "english" | "hebrew";
   display: string;
   emoji?: string;
   matchKey: string;
 }
 
-function shuffleArray<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-const GRID_SIZES = [
-  { label: "קל (4 זוגות)", pairs: 4 },
-  { label: "בינוני (6 זוגות)", pairs: 6 },
-  { label: "קשה (8 זוגות)", pairs: 8 },
-  { label: "מומחה (13 זוגות)", pairs: 13 },
-];
+const PAIR_COUNTS = [4, 6, 8, 13];
 
 export default function MemoryGame() {
-  const [pairCount, setPairCount] = useState(6);
+  const { difficulty } = useDifficulty();
+  // A fresh game when the Difficulty changes, so the cards come from the right Words.
+  return <MemoryBoard key={difficulty} />;
+}
+
+function MemoryBoard() {
+  const words = useLevelWords();
+  const { difficulty } = useDifficulty();
+  const showEmoji = difficulty === "easy" || difficulty === "medium";
+  // Lovable's picker, capped at the number of Words there are.
+  const pairCounts = [...new Set(PAIR_COUNTS.map((p) => Math.min(p, words.length)))];
+  const [pairCount, setPairCount] = useState(() => Math.min(6, words.length));
   const [cards, setCards] = useState<MemoryCard[]>([]);
   const [flipped, setFlipped] = useState<string[]>([]);
   const [matched, setMatched] = useState<Set<string>>(new Set());
@@ -39,29 +39,12 @@ export default function MemoryGame() {
   const [isChecking, setIsChecking] = useState(false);
 
   const buildCards = useCallback((pairs: number) => {
-    const selected = shuffleArray(letters).slice(0, pairs);
-    const cardPairs: MemoryCard[] = [];
-
-    selected.forEach((l) => {
-      cardPairs.push({
-        id: `letter-${l.upper}`,
-        type: "letter",
-        letter: l.upper,
-        display: `${l.upper} ${l.lower}`,
-        matchKey: l.upper,
-      });
-      cardPairs.push({
-        id: `word-${l.upper}`,
-        type: "word",
-        letter: l.upper,
-        display: l.word,
-        emoji: l.emoji,
-        matchKey: l.upper,
-      });
-    });
-
+    const cardPairs = shuffleArray(words).slice(0, pairs).flatMap((w): MemoryCard[] => [
+      { id: `english-${w.english}`, type: "english", display: w.english, emoji: w.emoji, matchKey: w.english },
+      { id: `hebrew-${w.english}`, type: "hebrew", display: w.hebrew, matchKey: w.english },
+    ]);
     return shuffleArray(cardPairs);
-  }, []);
+  }, [words]);
 
   const startGame = useCallback((pairs: number) => {
     setPairCount(pairs);
@@ -77,6 +60,7 @@ export default function MemoryGame() {
     startGame(pairCount);
   }, []);
 
+  // Memory records nothing: no Mistakes and no correct answers.
   const handleFlip = (cardId: string) => {
     if (isChecking) return;
     if (flipped.includes(cardId)) return;
@@ -86,11 +70,7 @@ export default function MemoryGame() {
     setFlipped(newFlipped);
 
     const card = cards.find((c) => c.id === cardId);
-    if (card?.type === "word") {
-      speak(card.display);
-    } else if (card?.type === "letter") {
-      speak(card.letter.toLowerCase());
-    }
+    if (card?.type === "english") speak(card.display);
 
     if (newFlipped.length === 2) {
       setMoves((m) => m + 1);
@@ -123,13 +103,20 @@ export default function MemoryGame() {
     }
   };
 
+  if (words.length < 2) {
+    return (
+      <div className="container mx-auto px-4 py-8 text-center">
+        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">🧠 Memory Game</h1>
+        <p className="font-body text-lg text-muted-foreground" dir="rtl">
+          צריך לפחות 2 מילים פעילות כדי לשחק. הפעילו מילים בהגדרות.
+        </p>
+      </div>
+    );
+  }
+
   const gridCols =
-    pairCount <= 4
+    pairCount <= 8
       ? "grid-cols-4"
-      : pairCount <= 6
-      ? "grid-cols-4 sm:grid-cols-4"
-      : pairCount <= 8
-      ? "grid-cols-4 sm:grid-cols-4"
       : "grid-cols-4 sm:grid-cols-5 lg:grid-cols-6";
 
   return (
@@ -137,23 +124,27 @@ export default function MemoryGame() {
       <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
         🧠 Memory Game
       </h1>
-      <p className="mb-6 text-center font-body text-lg text-muted-foreground" dir="rtl">
-        מצאו זוגות – אות והמילה שמתחילה בה
+      <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
+        מצאו זוגות – מילה באנגלית והתרגום שלה
       </p>
 
-      {/* Difficulty selector */}
+      <ActiveListBanner />
+
+      <DifficultySelector />
+
+      {/* Pair count picker */}
       <div className="mx-auto mb-6 flex max-w-xl flex-wrap items-center justify-center gap-2">
-        {GRID_SIZES.map((s) => (
+        {pairCounts.map((pairs) => (
           <button
-            key={s.pairs}
-            onClick={() => startGame(s.pairs)}
+            key={pairs}
+            onClick={() => startGame(pairs)}
             className={`rounded-xl px-4 py-2 font-body text-sm font-bold transition-all ${
-              pairCount === s.pairs
+              pairCount === pairs
                 ? "bg-primary text-primary-foreground shadow-md scale-105"
                 : "bg-muted text-muted-foreground hover:bg-border"
             }`}
           >
-            <span dir="rtl">{s.label}</span>
+            <span dir="rtl">{pairs} זוגות</span>
           </button>
         ))}
       </div>
@@ -202,7 +193,7 @@ export default function MemoryGame() {
       </AnimatePresence>
 
       {/* Card grid */}
-      <div className={`mx-auto max-w-2xl grid ${gridCols} gap-3`}>
+      <div role="group" aria-label="Cards" className={`mx-auto max-w-2xl grid ${gridCols} gap-3`}>
         {cards.map((card) => {
           const isFlipped = flipped.includes(card.id) || matched.has(card.id);
           const isMatched = matched.has(card.id);
@@ -221,27 +212,26 @@ export default function MemoryGame() {
               }`}
               layout
             >
-              <AnimatePresence mode="wait">
-                {isFlipped ? (
+              {/* Each face flips in as it shows; no exit animation, so a card's face is there the moment it turns. */}
+              {isFlipped ? (
                   <motion.div
                     key="front"
                     initial={{ rotateY: 90, opacity: 0 }}
                     animate={{ rotateY: 0, opacity: 1 }}
-                    exit={{ rotateY: 90, opacity: 0 }}
                     transition={{ duration: 0.2 }}
                     className="flex h-full w-full flex-col items-center justify-center gap-1 p-2"
                   >
-                    {card.type === "letter" ? (
-                      <span className="text-3xl sm:text-4xl font-display text-primary">
-                        {card.display}
-                      </span>
-                    ) : (
+                    {card.type === "english" ? (
                       <>
-                        <span className="text-2xl sm:text-3xl">{card.emoji}</span>
-                        <span className="text-xs sm:text-sm text-foreground leading-tight text-center">
+                        {showEmoji && card.emoji && <span className="text-2xl sm:text-3xl">{card.emoji}</span>}
+                        <span className="font-display text-sm sm:text-lg text-primary leading-tight text-center">
                           {card.display}
                         </span>
                       </>
+                    ) : (
+                      <span className="text-sm sm:text-lg text-foreground leading-tight text-center" dir="rtl">
+                        {card.display}
+                      </span>
                     )}
                   </motion.div>
                 ) : (
@@ -249,14 +239,12 @@ export default function MemoryGame() {
                     key="back"
                     initial={{ rotateY: -90, opacity: 0 }}
                     animate={{ rotateY: 0, opacity: 1 }}
-                    exit={{ rotateY: -90, opacity: 0 }}
                     transition={{ duration: 0.2 }}
                     className="flex h-full w-full items-center justify-center"
                   >
                     <span className="text-3xl sm:text-4xl text-primary-foreground">❓</span>
                   </motion.div>
                 )}
-              </AnimatePresence>
             </motion.button>
           );
         })}

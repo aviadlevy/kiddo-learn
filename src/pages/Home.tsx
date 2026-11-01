@@ -36,7 +36,7 @@ const gameItems = [
     emoji: "🧠",
     title: "משחק זיכרון",
     titleEn: "Memory Game",
-    description: "התאימו אות למילה שמתחילה בה",
+    description: "התאימו מילה באנגלית לתרגום שלה",
     color: "bg-fun-orange",
   },
   {

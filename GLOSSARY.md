@@ -71,15 +71,15 @@ _Avoid_: deadline, expiry
 ## Play
 
 **Word Game**:
-An activity that draws its Words from the Active List: Vocabulary, Match and Spelling.
+An activity that draws its Words from the Active List: Vocabulary, Match, Spelling and Memory.
 _Avoid_: game (alone), exercise
 
 **Letter Activity**:
-An activity built on the fixed A–Z alphabet or fixed sentences, independent of the Active List: Letters, Memory and Reading.
+An activity built on the fixed A–Z alphabet or fixed sentences, independent of the Active List: Letters and Reading.
 _Avoid_: game (alone)
 
 **Difficulty**:
-How much help a Word Game gives (Clues, Hebrew, locked letters); it never changes which Words are played.
+The Child's level: easy, medium, hard or expert. It sets how much help a Word Game gives (Clues, Hebrew, locked letters; on expert, Spelling is typed with no letter tiles). On All Words it also filters what Vocabulary, Match and Memory play: each level adds its Words to those of the levels below, and a Word with no level counts as easy. An Active List always plays every Word, and Spelling and the Mock Test are never filtered.
 _Avoid_: level
 
 ## Progress

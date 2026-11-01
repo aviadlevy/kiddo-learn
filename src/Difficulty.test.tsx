@@ -1,0 +1,181 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { vocabularyWords } from "./data/learningData";
+import { createDeviceTransport } from "./family/transport";
+import { fakeFetch, memoryKV } from "../server/testServer";
+import type { KV } from "../server/family";
+import { afterDelay, familyWithList, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
+
+const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
+const above = (level: "easy" | "medium") =>
+  vocabularyWords.filter((w) => (level === "easy" ? w.difficulty !== "easy" : w.difficulty === "hard" || w.difficulty === "expert"));
+/** Progress writes the app sent to the fake server, as JSON bodies. */
+let progressWrites: unknown[] = [];
+
+function serverFetch(kv: KV): typeof fetch {
+  const fetchApi = fakeFetch(kv);
+  return (input, init) => {
+    if (String(input) === "/api/family/progress") progressWrites.push(JSON.parse(String(init?.body)));
+    return fetchApi(input, init);
+  };
+}
+
+const shown = (english: string) => screen.queryAllByText(english, { exact: true }).length > 0;
+
+/** A Guest Device on All Words at `level`, with Rocket added by hand (no level), opened on `route`. */
+function guestAt(level: string, route: string) {
+  const kv = memoryKV();
+  openDevice(kv, "/");
+  createDeviceTransport(fakeFetch(kv)).saveWordBank({ added: [rocket], edits: {} });
+  localStorage.setItem("difficulty-level", level);
+  reopenApp(kv, route);
+}
+
+describe("Difficulty filters All Words", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("Vocabulary at Easy shows only easy Words, and a Word with no level", () => {
+    guestAt("easy", "/vocabulary");
+    expect(shown("Rocket")).toBe(true);
+    expect(shown("Dog")).toBe(true);
+    expect(above("easy").filter((w) => shown(w.english))).toEqual([]);
+  });
+
+  it("Vocabulary at Medium adds medium Words but no hard one", () => {
+    guestAt("medium", "/vocabulary");
+    expect(shown(vocabularyWords.find((w) => w.difficulty === "medium")!.english)).toBe(true);
+    expect(above("medium").filter((w) => shown(w.english))).toEqual([]);
+  });
+
+  it("Match at Easy plays no medium or hard Word", () => {
+    guestAt("easy", "/match");
+    expect(screen.getAllByRole("button").length).toBeGreaterThan(10);
+    expect(above("easy").filter((w) => shown(w.english))).toEqual([]);
+  });
+
+  it("an Active List plays every Word at Easy", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(kv, ["Dog", "Elephant"]);
+    await joinedDevice(kv, childCode, "/vocabulary");
+    expect(shown("Elephant")).toBe(true);
+    reopenApp(kv, "/match");
+    expect(shown("Elephant")).toBe(true);
+  });
+});
+
+/** A Child Device of a Family whose Active List is Dog and Cat, at `level`, opened on `route`. */
+async function childAt(level: string, route: string, server: KV | typeof fetch = memoryKV()) {
+  const { childCode } = await familyWithList(server, ["Dog", "Cat"]);
+  await joinedDevice(server, childCode, "/");
+  localStorage.setItem("difficulty-level", level);
+  reopenApp(server, route);
+}
+
+const keyboard = () => screen.queryByRole("textbox", { name: "Type the word" });
+const tiles = () => screen.queryByRole("group", { name: "Letters" });
+const type = (text: string) => fireEvent.change(keyboard()!, { target: { value: text } });
+
+describe("Spelling at Expert", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; });
+
+  it("types the Word with the keyboard instead of letter tiles", async () => {
+    await childAt("expert", "/spelling");
+    expect(keyboard()).not.toBeNull();
+    expect(tiles()).toBeNull();
+  });
+
+  it("several wrong letters count as one Mistake, and a correct Word as a correct answer", async () => {
+    await childAt("expert", "/spelling", serverFetch(memoryKV()));
+    const word = screen.queryByText("כלב") ? "DOG" : "CAT";
+    for (const text of ["Q", "QZ", "", word.slice(0, 1), word.slice(0, 1) + "X", word.slice(0, 1)]) type(text);
+    type(word.toLowerCase());
+    expect(within(screen.getByRole("group", { name: "Answer" })).getAllByRole("button").map((b) => b.textContent).join("")).toBe(word);
+    expect(progressWrites).toEqual([{ word: word.toLowerCase(), correctStreak: 0 }]);
+
+    // Tricky Practice asks for the same Word again.
+    fireEvent.click(screen.getByRole("button", { name: /^🔁 Tricky words/ }));
+    type(word);
+    expect(screen.getByText("מצוין!")).toBeTruthy();
+    await waitFor(() => expect(progressWrites).toContainEqual({ word: word.toLowerCase(), correctStreak: 1 }));
+  });
+
+  it("Hard still spells with letter tiles", async () => {
+    await childAt("hard", "/spelling");
+    expect(tiles()).not.toBeNull();
+    expect(keyboard()).toBeNull();
+  });
+
+  it("the Mock Test keeps its letter tiles at Expert", async () => {
+    await childAt("expert", "/mock-test");
+    expect(tiles()).not.toBeNull();
+    expect(keyboard()).toBeNull();
+  });
+});
+
+const cards = () => within(screen.getByRole("group", { name: "Cards" })).getAllByRole("button");
+const faceDown = (c: HTMLElement) => c.textContent === "❓";
+const pickers = () => screen.getAllByRole("button", { name: /זוגות$/ }).map((b) => b.textContent);
+const lettersOf = (text: string) => text.replace(/[^A-Za-z ]/g, "").trim();
+/** Turns over cards `i` and `j`, as a Child would, and returns what they showed; a pair stays face up, any other two turn back. */
+function turn(i: number, j: number) {
+  let shown: string[] = [];
+  afterDelay(1000, () => {
+    fireEvent.click(cards()[i]);
+    fireEvent.click(cards()[j]);
+    shown = [cards()[i].textContent!, cards()[j].textContent!];
+  });
+  return shown;
+}
+/** What every card shows, turned over two at a time. */
+function revealAll() {
+  const seen: string[] = [];
+  for (let i = 0; i < cards().length; i += 2) seen.push(...turn(i, i + 1));
+  return seen;
+}
+
+describe("Memory pairs English Words with their Hebrew", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; });
+
+  it("on All Words at Easy shows no medium or hard Word", () => {
+    guestAt("easy", "/memory");
+    fireEvent.click(screen.getByRole("button", { name: "13 זוגות" }));
+    expect(cards()).toHaveLength(26);
+    const english = revealAll().map(lettersOf);
+    expect(above("easy").filter((w) => english.includes(w.english))).toEqual([]);
+  });
+
+  it("on an Active List plays every Word at Easy, with the picker capped by its Word count", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(kv, ["Dog", "Elephant"]);
+    await joinedDevice(kv, childCode, "/memory");
+    expect(pickers()).toEqual(["2 זוגות"]);
+    expect(revealAll().map(lettersOf)).toContain("Elephant");
+  });
+
+  it("an English card pairs only with its Hebrew card, and the game records no progress", async () => {
+    await childAt("easy", "/memory", serverFetch(memoryKV()));
+    const partner: Record<string, string> = { Dog: "כלב", Cat: "חתול", "כלב": "Dog", "חתול": "Cat" };
+    // Learn every face from a deal where the first two cards turned back (a deal where they paired leaves nothing to miss).
+    let faces = revealAll();
+    while (!faceDown(cards()[0])) {
+      fireEvent.click(screen.getByRole("button", { name: "התחל מחדש" }));
+      faces = revealAll();
+    }
+    faces = faces.map((f) => lettersOf(f) || f);
+    const pairOf0 = faces.indexOf(partner[faces[0]]);
+    const miss = [1, 2, 3].find((j) => j !== pairOf0)!;
+
+    turn(0, miss);
+    expect(faceDown(cards()[0]) && faceDown(cards()[miss])).toBe(true);
+    turn(0, pairOf0);
+    expect(faceDown(cards()[0]) || faceDown(cards()[pairOf0])).toBe(false);
+    expect(progressWrites).toEqual([]);
+    expect(screen.queryByRole("button", { name: /^🔁 Tricky words/ })).toBeNull();
+  });
+
+  it.each([["easy", true], ["medium", true], ["hard", false], ["expert", false]])("at %s, the English card shows its emoji: %s", async (level, emoji) => {
+    await childAt(level as string, "/memory");
+    const dog = revealAll().find((text) => lettersOf(text) === "Dog")!;
+    expect(dog.includes("🐕")).toBe(emoji);
+  });
+});

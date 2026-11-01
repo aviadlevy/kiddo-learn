@@ -40,7 +40,6 @@ function renderApp(route: string, transport: FamilyTransport) {
 }
 
 const dog = vocabularyWords.find((w) => w.english === "Dog")!;
-const expertWord = vocabularyWords.find((w) => w.difficulty === "expert")!;
 
 /** Word Bank commands are async; the click waits for them to settle. */
 const clickAndSettle = (button: HTMLElement) => act(async () => { fireEvent.click(button); });
@@ -72,12 +71,6 @@ describe("Word Games play All Words", () => {
     renderApp("/vocabulary", memoryTransport({ added: [{ ...rocket, emoji: "" }], edits: {} }).transport);
     const card = screen.getByText("Rocket").closest("button")!;
     expect(within(card).getByRole("img", { name: "Clue" }).textContent).toBe("חללית");
-  });
-
-  it.each(["easy", "medium", "hard"])("plays expert-tagged Words at %s Difficulty", (difficulty) => {
-    localStorage.setItem("difficulty-level", difficulty);
-    renderApp("/vocabulary", memoryTransport().transport);
-    expect(screen.getByText(expertWord.english)).toBeTruthy();
   });
 
   it("plays every Word at expert Difficulty", () => {

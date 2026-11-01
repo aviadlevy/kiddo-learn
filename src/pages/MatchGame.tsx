@@ -1,6 +1,8 @@
 import { useState, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
+import { useLevelWords } from "@/family/levels";
+import { useDifficulty } from "@/context/DifficultyContext";
 import { getCategoryLabel } from "@/data/learningData";
 import { speak } from "@/lib/speech";
 import { RotateCcw, Trophy, Volume2, Check, X } from "lucide-react";
@@ -19,13 +21,15 @@ function shuffleArray<T>(arr: T[]): T[] {
 
 export default function MatchGame() {
   const { trickyPractice } = useFamily();
-  // A fresh game when Tricky Practice starts or ends, so rounds draw from the right Words.
-  return <MatchBoard key={String(trickyPractice)} />;
+  const { difficulty } = useDifficulty();
+  // A fresh game when Tricky Practice or the Difficulty changes, so rounds draw from the right Words.
+  return <MatchBoard key={`${trickyPractice}-${difficulty}`} />;
 }
 
 function MatchBoard() {
-  const { activeWords, trickyWords, trickyPractice, recordAnswer } = useFamily();
-  const words = trickyPractice ? trickyWords : activeWords;
+  const { trickyWords, trickyPractice, recordAnswer } = useFamily();
+  const levelWords = useLevelWords();
+  const words = trickyPractice ? trickyWords : levelWords;
   const categories = ["All", ...new Set(words.map((w) => w.category))];
   const [category, setCategory] = useState("All");
 

@@ -21,6 +21,8 @@ interface SpellingRoundProps {
   word: VocabWord;
   /** Per-letter feedback, with wrong letters taken back and right ones locked. */
   help: boolean;
+  /** Typed with the keyboard instead of letter tiles. */
+  keyboard?: boolean;
   /** Offers a button that says the Word aloud. */
   canHear?: boolean;
   /** The first wrong letter placed in this round. */
@@ -31,8 +33,8 @@ interface SpellingRoundProps {
   onNext(): void;
 }
 
-/** One Word spelled with letter tiles: the Clue and Hebrew, answer slots, and scrambled letters. Key it by round so each Word starts fresh. */
-export default function SpellingRound({ word, help, canHear = true, onWrongLetter, onComplete, nextLabel, onNext }: SpellingRoundProps) {
+/** One Word spelled with letter tiles or the keyboard: the Clue and Hebrew, answer slots, and scrambled letters or a text input. Key it by round so each Word starts fresh. */
+export default function SpellingRound({ word, help, keyboard = false, canHear = true, onWrongLetter, onComplete, nextLabel, onNext }: SpellingRoundProps) {
   const [answer] = useState(() => word.english.toUpperCase().split(""));
   const [scrambled] = useState(() => shuffleArray(answer.filter((l) => l !== GAP)));
   const [placed, setPlaced] = useState<(string | null)[]>(() => answer.map((l) => (l === GAP ? GAP : null)));
@@ -43,6 +45,33 @@ export default function SpellingRound({ word, help, canHear = true, onWrongLette
   const [madeMistake, setMadeMistake] = useState(false);
   // Per-slot feedback with help: "correct" | "wrong" | null
   const [slotFeedback, setSlotFeedback] = useState<(string | null)[]>(() => new Array(answer.length).fill(null));
+
+  const noteWrongLetter = () => {
+    if (madeMistake) return;
+    setMadeMistake(true);
+    onWrongLetter?.();
+  };
+
+  /** Ends the round once every slot is filled; `clean` means no wrong letter was ever placed. */
+  const finishIfFull = (next: (string | null)[], clean: boolean) => {
+    if (next.some((l) => l === null)) return;
+    const correct = next.join("") === answer.join("");
+    onComplete(correct, clean);
+    setShowResult(correct ? "correct" : "wrong");
+    if (correct) speak(word.english);
+  };
+
+  // Fill the slots with the typed letters in order; a phrase's space stays a fixed gap.
+  const handleTyped = (text: string) => {
+    if (showResult) return;
+    const letters = text.toUpperCase().replace(/\s/g, "").split("");
+    let k = 0;
+    const next = answer.map((l) => (l === GAP ? GAP : letters[k++] ?? null));
+    const wrong = next.some((l, i) => l !== null && l !== answer[i]);
+    setPlaced(next);
+    if (wrong) noteWrongLetter();
+    finishIfFull(next, !madeMistake && !wrong);
+  };
 
   // Place a scrambled letter into the next empty slot
   const handleScrambledClick = (scrambledIndex: number) => {
@@ -64,10 +93,7 @@ export default function SpellingRound({ word, help, canHear = true, onWrongLette
     setUsedIndices(new Set([...usedIndices, scrambledIndex]));
 
     const isCorrectLetter = placedLetter === answer[nextEmptySlot];
-    if (!isCorrectLetter && !madeMistake) {
-      setMadeMistake(true);
-      onWrongLetter?.();
-    }
+    if (!isCorrectLetter) noteWrongLetter();
 
     // With help: immediate per-letter feedback
     if (help) {
@@ -103,18 +129,13 @@ export default function SpellingRound({ word, help, canHear = true, onWrongLette
       }
     }
 
-    // Check if word is complete
-    if (newPlaced.every((l) => l !== null)) {
-      const correct = newPlaced.join("") === answer.join("");
-      onComplete(correct, !madeMistake && isCorrectLetter);
-      setShowResult(correct ? "correct" : "wrong");
-      if (correct) speak(word.english);
-    }
+    finishIfFull(newPlaced, !madeMistake && isCorrectLetter);
   };
 
   // Remove a placed letter
   const handlePlacedClick = (slotIndex: number) => {
-    if (showResult) return;
+    // Typed letters are taken back with the keyboard.
+    if (showResult || keyboard) return;
     if (placed[slotIndex] === null) return;
     // With help, correct letters are locked
     if (help && slotFeedback[slotIndex] === "correct") return;
@@ -195,7 +216,20 @@ export default function SpellingRound({ word, help, canHear = true, onWrongLette
         })}
       </div>
 
-      {/* Scrambled letters */}
+      {keyboard ? (
+        <input
+          aria-label="Type the word"
+          autoFocus
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={placed.filter((l) => l !== null && l !== GAP).join("")}
+          onChange={(e) => handleTyped(e.target.value)}
+          readOnly={!!showResult}
+          className="mx-auto mb-8 block w-full max-w-xs rounded-xl border-2 border-accent bg-card px-4 py-3 text-center font-display text-2xl font-bold uppercase tracking-widest text-foreground shadow-sm focus:border-primary focus:outline-none"
+        />
+      ) : (
       <div role="group" aria-label="Letters" className="mb-8 flex justify-center gap-2 flex-wrap">
         {scrambled.map((letter, idx) => {
           const isUsed = usedIndices.has(idx);
@@ -219,6 +253,7 @@ export default function SpellingRound({ word, help, canHear = true, onWrongLette
           );
         })}
       </div>
+      )}
 
       {/* Result feedback */}
       <AnimatePresence>
