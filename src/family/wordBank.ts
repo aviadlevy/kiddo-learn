@@ -1,6 +1,7 @@
 import type { VocabWord } from "@/data/learningData";
-import type { FamilyWordBank, WordKind } from "../../server/family";
+import type { FamilyWordBank, WordKind } from "../../server/types";
 import { FamilyError } from "./transport";
+import { wordKey } from "./rules";
 
 /** Parent changes on top of the built-in Words: Parent-added Words, and edits keyed by the built-in Word's original English. */
 export interface WordBankDelta {
@@ -15,8 +16,7 @@ export interface BankWord extends VocabWord {
 /** A Word Bank rule forbids the command; the message is shown to the Parent. */
 export class WordBankError extends FamilyError {}
 
-/** Word identity: the English, ignoring case. */
-export const wordKey = (english: string) => english.trim().toLowerCase();
+export { wordKey };
 
 /** One synced Word Bank entry to save, or to delete when `word` is null. */
 export interface WordWrite {

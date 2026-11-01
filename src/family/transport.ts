@@ -1,6 +1,8 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
-import type { FamilyState, MockTestResult, Progress, WordList } from "../../server/family";
+import type { FamilyState, MockTestResult, Progress, WordList } from "../../server/types";
+import { isPlainObject } from "@/lib/isPlainObject";
+import { MIN_ACTIVE_WORDS } from "./rules";
 
 export type { FamilyState, MockTestResult, Progress, WordList };
 
@@ -111,12 +113,12 @@ const isWordList = (v: unknown): v is WordList => {
 
 /** Keeps only the well-formed Words of a synced Word Bank part. */
 const parseWords = (v: unknown): Record<string, VocabWord> =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, w]) => isWord(w))) : {};
+  isPlainObject(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, VocabWord] => isWord(e[1]))) : {};
 
 /** Progress read from the server or device storage, keeping only Words with a whole-number count. */
 function parseProgress(v: unknown): Progress {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
-  return Object.fromEntries(Object.entries(v).filter(([, n]) => Number.isInteger(n) && n >= 0));
+  if (!isPlainObject(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number" && Number.isInteger(n) && n >= 0)) as Progress;
 }
 
 const isMockTestResult = (v: unknown): v is MockTestResult => {
@@ -127,8 +129,8 @@ const isMockTestResult = (v: unknown): v is MockTestResult => {
 
 /** Mock Test Results read from the server or device storage, keeping only well-formed ones. */
 function parseMockTests(v: unknown): Record<string, MockTestResult> {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
-  return Object.fromEntries(Object.entries(v).filter(([, r]) => isMockTestResult(r))
+  if (!isPlainObject(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, MockTestResult] => isMockTestResult(e[1]))
     .map(([id, r]: [string, MockTestResult]) => [id, { score: r.score, total: r.total, date: r.date, wrong: r.wrong }]));
 }
 
@@ -161,7 +163,7 @@ const isProgressWrite = (v: unknown): v is ProgressWrite => {
 function parseMembership(v: unknown): Membership | null {
   const m = v as Partial<Membership> | null;
   const state = parseFamilyState(m?.state);
-  if (typeof m?.code !== "string" || !state || typeof m.shareCodes !== "object" || m.shareCodes === null) return null;
+  if (typeof m?.code !== "string" || !state || !isPlainObject(m.shareCodes)) return null;
   return { code: m.code, state, shareCodes: m.shareCodes };
 }
 
@@ -170,11 +172,7 @@ const readAdded = (): VocabWord[] => {
   const raw = readJson(ADDED_KEY);
   return Array.isArray(raw) ? raw.filter(isWord) : [];
 };
-const readEdits = (): Record<string, VocabWord> => {
-  const raw = readJson(EDITS_KEY);
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-  return Object.fromEntries(Object.entries(raw).filter(([, w]) => isWord(w)));
-};
+const readEdits = (): Record<string, VocabWord> => parseWords(readJson(EDITS_KEY));
 
 /** Hebrew messages for the sync API's error statuses. */
 const HTTP_ERROR_MESSAGES: Record<number, string> = {
@@ -182,7 +180,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   401: "הקוד לא נמצא. בדקו אותו ונסו שוב",
   403: "רק מכשיר הורה יכול לשנות את זה",
   404: "לא נמצא, אולי זה נמחק בינתיים",
-  409: "רשימה פעילה צריכה לפחות 2 מילים",
+  409: `רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`,
   413: "הפרטים ארוכים מדי",
 };
 
