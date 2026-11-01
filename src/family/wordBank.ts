@@ -1,4 +1,6 @@
 import type { VocabWord } from "@/data/learningData";
+import type { FamilyWordBank, WordKind } from "../../server/family";
+import { FamilyError } from "./transport";
 
 /** Parent changes on top of the built-in Words: Parent-added Words, and edits keyed by the built-in Word's original English. */
 export interface WordBankDelta {
@@ -11,10 +13,41 @@ export interface BankWord extends VocabWord {
 }
 
 /** A Word Bank rule forbids the command; the message is shown to the Parent. */
-export class WordBankError extends Error {}
+export class WordBankError extends FamilyError {}
 
 /** Word identity: the English, ignoring case. */
 export const wordKey = (english: string) => english.trim().toLowerCase();
+
+/** One synced Word Bank entry to save, or to delete when `word` is null. */
+export interface WordWrite {
+  kind: WordKind;
+  key: string;
+  word: VocabWord | null;
+}
+
+/** A Family's synced Word Bank in the device's form. */
+export function fromFamilyWordBank(builtIn: VocabWord[], synced: FamilyWordBank): WordBankDelta {
+  const edits: Record<string, VocabWord> = {};
+  for (const w of builtIn) {
+    const edit = synced.edits[wordKey(w.english)];
+    if (edit) edits[w.english] = edit;
+  }
+  return { added: Object.values(synced.added), edits };
+}
+
+const toFamilyWordBank = (delta: WordBankDelta): FamilyWordBank => ({
+  added: Object.fromEntries(delta.added.map((w) => [wordKey(w.english), w])),
+  edits: Object.fromEntries(Object.entries(delta.edits).map(([english, w]) => [wordKey(english), w])),
+});
+
+/** The per-Word writes that turn the synced Word Bank `before` into `after`. */
+export function wordWrites(before: WordBankDelta, after: WordBankDelta): WordWrite[] {
+  const [from, to] = [toFamilyWordBank(before), toFamilyWordBank(after)];
+  return (["added", "edits"] as const).flatMap((kind) =>
+    [...new Set([...Object.keys(from[kind]), ...Object.keys(to[kind])])]
+      .filter((key) => JSON.stringify(from[kind][key]) !== JSON.stringify(to[kind][key]))
+      .map((key) => ({ kind, key, word: to[kind][key] ?? null })));
+}
 const sameWord = (a: string, b: string) => wordKey(a) === wordKey(b);
 
 interface BankEntry {
@@ -48,11 +81,13 @@ function writeEntry(delta: WordBankDelta, entry: BankEntry, word: VocabWord): Wo
   return { ...delta, added: delta.added.map((w) => (sameWord(w.english, entry.word.english) ? word : w)) };
 }
 
-export function addWord(builtIn: VocabWord[], delta: WordBankDelta, word: VocabWord): WordBankDelta {
-  if (findEntry(bankEntries(builtIn, delta), word.english)) {
-    throw new WordBankError(`"${word.english}" כבר נמצאת במאגר`);
-  }
-  return { ...delta, added: [...delta.added, word] };
+export function addWords(builtIn: VocabWord[], delta: WordBankDelta, words: VocabWord[]): WordBankDelta {
+  return words.reduce((current, word) => {
+    if (findEntry(bankEntries(builtIn, current), word.english)) {
+      throw new WordBankError(`"${word.english}" כבר נמצאת במאגר`);
+    }
+    return { ...current, added: [...current.added, word] };
+  }, delta);
 }
 
 /**

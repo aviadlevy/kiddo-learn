@@ -85,6 +85,34 @@ describe("Word Lists", () => {
     expect(screen.getByText(/^(כלב|חתול|שמש)$/)).toBeTruthy();
   });
 
+  it("a Parent types a list mixing known and new Words; new Words need Hebrew, then play on the Child Device", async () => {
+    const kv = memoryKV();
+    const childCode = await parentDevice(kv);
+    fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+    fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Typed" } });
+    fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "dog\n Rocket \n\nrocket\nPencil case" } });
+    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+
+    expect((screen.getByRole("checkbox", { name: "Dog" }) as HTMLInputElement).checked).toBe(true);
+    expect(within(screen.getByRole("group", { name: "Rocket" })).getByText("חדשה · לבדוק")).toBeTruthy();
+    expect(screen.getAllByRole("group", { name: /rocket/i })).toHaveLength(1);
+    const save = screen.getByRole("button", { name: "שמירת הרשימה" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("עברית ל-Rocket"), { target: { value: "חללית" } });
+    fireEvent.change(screen.getByLabelText("אימוג׳י ל-Rocket"), { target: { value: "🚀" } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("עברית ל-Pencil case"), { target: { value: "קלמר" } });
+    fireEvent.click(save);
+    expect(within(await within(listsSection()).findByRole("group", { name: "Typed" })).getByText("3 מילים")).toBeTruthy();
+    await makeActive("Typed");
+    await within(listRow("Typed")).findByText("פעילה");
+
+    await childDevice(kv, childCode, "/vocabulary");
+    for (const word of ["Dog", "Rocket", "Pencil case"]) expect(await screen.findByText(word)).toBeTruthy();
+    expect(screen.queryByText("Fish")).toBeNull();
+  });
+
   it("filters the review screen by category", async () => {
     const kv = memoryKV();
     await parentDevice(kv);

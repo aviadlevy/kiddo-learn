@@ -1,5 +1,5 @@
 import type { VocabWord } from "@/data/learningData";
-import type { WordBankDelta } from "./wordBank";
+import type { WordBankDelta, WordWrite } from "./wordBank";
 import type { FamilyState, WordList } from "../../server/family";
 
 export type { FamilyState, WordList };
@@ -54,6 +54,8 @@ export interface FamilyTransport {
   deleteWordList(code: string, id: string): Promise<FamilyState>;
   /** null makes All Words the Active List. */
   setActiveList(code: string, id: string | null): Promise<FamilyState>;
+  /** Saves or deletes one synced Word Bank entry. */
+  writeWord(code: string, write: WordWrite): Promise<FamilyState>;
 }
 
 // Same keys the app used before the Family store, so Words saved on a device keep loading.
@@ -81,6 +83,10 @@ const isWordList = (v: unknown): v is WordList => {
     && Array.isArray(l.words) && l.words.every((w) => typeof w === "string") && typeof l.updatedAt === "string";
 };
 
+/** Keeps only the well-formed Words of a synced Word Bank part. */
+const parseWords = (v: unknown): Record<string, VocabWord> =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, w]) => isWord(w))) : {};
+
 /** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
 function parseFamilyState(v: unknown): FamilyState | null {
   const s = v as Partial<FamilyState> | null;
@@ -88,10 +94,13 @@ function parseFamilyState(v: unknown): FamilyState | null {
   // States saved before Word Lists have no lists and play All Words.
   const lists = Array.isArray(s.lists) ? s.lists.filter(isWordList) : [];
   const activeListId = typeof s.child.activeListId === "string" ? s.child.activeListId : null;
+  // States saved before Word Bank sync have no Parent changes.
+  const wordBank = s.wordBank as Partial<FamilyState["wordBank"]> | undefined;
   return {
     role: s.role,
     child: { id: s.child.id, nickname: s.child.nickname, activeListId },
     lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
+    wordBank: { added: parseWords(wordBank?.added), edits: parseWords(wordBank?.edits) },
   };
 }
 
@@ -123,7 +132,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   413: "הפרטים ארוכים מדי",
 };
 
-type ApiPath = "/api/family" | "/api/family/active" | "/api/family/lists" | `/api/family/lists/${string}`;
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/words" | "/api/family/lists" | `/api/family/lists/${string}`;
 
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
 async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
@@ -183,6 +192,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     },
     deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
     setActiveList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id } })),
+    writeWord: async (code, write) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words", { code, body: write })),
   };
 }
 
