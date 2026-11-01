@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { FamilyError, FamilyState, FamilyTransport, Membership, MockTestResult, Progress, WordList, WordListDraft } from "./transport";
+import { FamilyError, FamilyState, FamilyTransport, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
 import { BankWord, WordBankDelta, addWord, deleteWord, editWord, wordBank, wordKey } from "./wordBank";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
@@ -52,6 +52,8 @@ interface FamilyStore {
   mockTests: Record<string, MockTestResult>;
   /** Saves the Active List's Mock Test Result, replacing the last one. Kept on a Child Device only. */
   saveMockTestResult(total: number, wrong: string[]): void;
+  /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
+  offline: boolean;
 }
 
 const FamilyContext = createContext<FamilyStore | null>(null);
@@ -83,7 +85,49 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
 
   const leave = () => {
     transport.clearMembership();
+    // Queued progress belongs to the Family this device just left.
+    transport.saveProgressQueue([]);
     setMembership(null);
+    setOffline(false);
+  };
+
+  const [offline, setOffline] = useState(false);
+  /** A request that got no answer (no connection, or the server is down) is worth retrying later. */
+  const unanswered = (e: unknown) => !(e instanceof FamilyError) || e.status === undefined || e.status >= 500;
+
+  const sendProgressWrite = (code: string, write: ProgressWrite) => {
+    switch (write.kind) {
+      case "word": return transport.saveProgress(code, write.word, write.correctStreak);
+      case "mockTest": {
+        const { listId, ...result } = write;
+        return transport.saveMockTestResult(code, listId, result);
+      }
+    }
+  };
+
+  const sending = useRef(false);
+  /** Sends the Child Device's queued progress oldest first, one at a time, so the server keeps the order it was played in. */
+  const sendQueuedProgress = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      for (let next = transport.loadProgressQueue()[0]; next; next = transport.loadProgressQueue()[0]) {
+        const current = transport.loadMembership();
+        if (current?.state.role !== "child") return;
+        try {
+          await sendProgressWrite(current.code, next);
+          setOffline(false);
+        } catch (e) {
+          if (leaveIfRemoved(e, current.code)) return;
+          if (unanswered(e)) { setOffline(true); return; }
+          // Any other refusal would repeat on every retry, so drop that write rather than block the rest.
+        }
+        // Only appends happen meanwhile, so the head is still the write just sent.
+        transport.saveProgressQueue(transport.loadProgressQueue().slice(1));
+      }
+    } finally {
+      sending.current = false;
+    }
   };
 
   /** A 401 for this device's code means the codes were reset: the device is no longer in the Family. */
@@ -107,15 +151,21 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
           // The Child Device is the one progress writer, so its own record wins over a read that may predate its writes.
           const own = state.role === "child" ? current.state : { progress: {}, mockTests: {} };
           join({ ...current, state: { ...state, progress: { ...state.progress, ...own.progress }, mockTests: { ...state.mockTests, ...own.mockTests } } });
+          setOffline(false);
+          void sendQueuedProgress();
         },
         // Any other failure (e.g. offline) keeps the last synced state.
-        (e) => { leaveIfRemoved(e, code); },
+        (e) => { if (!leaveIfRemoved(e, code) && unanswered(e)) setOffline(true); },
       );
     };
     refresh();
     const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", refresh);
+    };
   }, [code, transport]);
 
   const wordLists = membership?.state.lists ?? [];
@@ -151,8 +201,8 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       return;
     }
     join({ ...current, state: { ...current.state, progress: next } });
-    // shortcut: a failed write is dropped (kept on the device only); #12 queues it for later.
-    transport.saveProgress(current.code, key, next[key]).catch(() => {});
+    transport.saveProgressQueue([...transport.loadProgressQueue(), { kind: "word", word: key, correctStreak: next[key] }]);
+    void sendQueuedProgress();
   };
 
   const saveMockTestResult = (total: number, wrong: string[]) => {
@@ -161,8 +211,8 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     if (current?.state.role !== "child" || !listId) return;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
     join({ ...current, state: { ...current.state, mockTests: { ...current.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } });
-    // shortcut: a failed write is dropped (kept on the device only); #12 queues it for later.
-    transport.saveMockTestResult(current.code, listId, result).catch(() => {});
+    transport.saveProgressQueue([...transport.loadProgressQueue(), { kind: "mockTest", listId, ...result }]);
+    void sendQueuedProgress();
   };
 
   /** Sends a Parent write and keeps the Family state the server answers with. */
@@ -227,6 +277,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     recordAnswer,
     mockTests: membership?.state.mockTests ?? {},
     saveMockTestResult,
+    offline,
   };
 
   return <FamilyContext.Provider value={store}>{children}</FamilyContext.Provider>;

@@ -1,9 +1,22 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup, screen, fireEvent, within, act } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import App from "./App";
 import { createDeviceTransport } from "./family/transport";
 import { fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
+
+/** Mock Test Results the fake server has saved. */
+let savedResults = 0;
+
+/** The fake server, counting the Mock Test Results it saves. */
+function serverFetch(kv: KV): typeof fetch {
+  const fetchApi = fakeFetch(kv);
+  return async (input, init) => {
+    const res = await fetchApi(input, init);
+    if (String(input) === "/api/family/mock-test" && res.ok) savedResults++;
+    return res;
+  };
+}
 
 /** One phone: its own device storage, talking to the shared fake server. */
 function openDevice(kv: KV, route: string) {
@@ -12,10 +25,10 @@ function openDevice(kv: KV, route: string) {
 }
 
 /** Reopens the app on the same phone, keeping its device storage. */
-function reopenApp(kv: KV, route: string) {
+function reopenApp(kv: KV, route: string, fetchApi = serverFetch(kv)) {
   cleanup();
   window.history.pushState({}, "", route);
-  render(<App transport={createDeviceTransport(fakeFetch(kv))} />);
+  render(<App transport={createDeviceTransport(fetchApi)} />);
 }
 
 const shownCode = (name: string) => within(screen.getByRole("figure", { name })).getByTestId("code").textContent!;
@@ -55,8 +68,9 @@ const tile = (letter: string) => screen.getAllByRole("button", { name: letter })
 const askedWord = () => Object.keys(HEBREW).find((english) => screen.queryByText(HEBREW[english]))!;
 
 /** Runs a whole Mock Test, spelling the Words in `misspell` backwards; returns the Words in the order asked. */
-async function takeMockTest(misspell: string[] = []) {
+async function takeMockTest(misspell: string[] = [], { online = true } = {}) {
   fireEvent.click(mockTestTile()!);
+  const saved = savedResults;
   const asked: string[] = [];
   while (!screen.queryByRole("status", { name: "Mock Test Result" })) {
     const english = askedWord();
@@ -65,11 +79,13 @@ async function takeMockTest(misspell: string[] = []) {
     for (const letter of misspell.includes(english) ? letters.reverse() : letters) fireEvent.click(tile(letter));
     fireEvent.click(screen.getByRole("button", { name: /הבא|סיום/ }));
   }
+  // The result reaches the server through the Child Device's progress queue.
+  if (online) await waitFor(() => expect(savedResults).toBe(saved + 1));
   return asked;
 }
 
 describe("Mock Test", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); });
+  afterEach(() => { cleanup(); localStorage.clear(); savedResults = 0; });
 
   it("the tile is hidden for All Words and shown for a Word List", async () => {
     const kv = memoryKV();
@@ -117,5 +133,27 @@ describe("Mock Test", () => {
     await takeMockTest();
     await joinedDevice(kv, parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("a result saved offline reaches the Parent Device once the Child Device is back online, even after a reload", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(kv, ["Dog", "Cat", "Sun"]);
+    await joinedDevice(kv, childCode, "/");
+
+    // The fake server stops answering, as when the phone loses its internet.
+    let online = false;
+    const server = serverFetch(kv);
+    const flakyFetch: typeof fetch = (input, init) => online ? server(input, init) : Promise.reject(new TypeError("Failed to fetch"));
+    reopenApp(kv, "/", flakyFetch);
+    await takeMockTest(["Sun"], { online: false });
+    reopenApp(kv, "/", flakyFetch);
+    expect(savedResults).toBe(0);
+
+    online = true;
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await waitFor(() => expect(savedResults).toBe(1));
+
+    await joinedDevice(kv, parentCode, "/settings");
+    expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
   });
 });

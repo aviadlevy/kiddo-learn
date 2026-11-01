@@ -31,6 +31,17 @@ const RemovedNotice = () => {
   );
 };
 
+/** A small hint, not an error: the Child Device plays on offline and sends its progress once it's back. */
+const OfflineNotice = () => {
+  const { family, offline } = useFamily();
+  if (family.role !== "child" || !offline) return null;
+  return (
+    <p role="status" aria-label="Offline" dir="rtl" className="mx-auto mt-2 max-w-2xl rounded-xl bg-muted px-3 py-1 text-center text-sm text-muted-foreground">
+      📴 אין אינטרנט כרגע. ממשיכים לשחק, וההתקדמות תישלח כשהחיבור יחזור.
+    </p>
+  );
+};
+
 const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
   <DifficultyProvider>
     <FamilyProvider transport={transport}>
@@ -38,6 +49,7 @@ const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) =>
         <div className="min-h-screen bg-background font-body">
           <NavBar />
           <RemovedNotice />
+          <OfflineNotice />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/letters" element={<Letters />} />

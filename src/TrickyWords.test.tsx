@@ -161,3 +161,47 @@ describe("Mistakes and Tricky Words", () => {
     expect(fetchApi).not.toHaveBeenCalled();
   });
 });
+
+describe("Progress while the Child Device is offline", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; });
+
+  it("keeps playing offline, then sends the progress in order once back online, nothing lost or doubled", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(kv, ["Dog", "Cat", "Sun"]);
+    await joinedDevice(kv, childCode, "/match");
+
+    // The fake server stops answering, as when the phone loses its internet.
+    let online = false;
+    const server = serverFetch(kv);
+    const flakyFetch: typeof fetch = (input, init) => online ? server(input, init) : Promise.reject(new TypeError("Failed to fetch"));
+    reopenApp(flakyFetch, "/match");
+    expect(await screen.findByRole("status", { name: "Offline" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await pair("Dog", "חתול");
+    await pair("Dog", "כלב");
+    // Reopening the app offline keeps what was played.
+    reopenApp(flakyFetch, "/match");
+    await pair("Cat", "שמש");
+    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (2)");
+    expect(progressWrites).toEqual([]);
+
+    online = true;
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await waitFor(() => expect(progressWrites).toHaveLength(3));
+    expect(progressWrites).toEqual([
+      { word: "dog", correctStreak: 0 },
+      { word: "dog", correctStreak: 1 },
+      { word: "cat", correctStreak: 0 },
+    ]);
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Offline" })).toBeNull());
+
+    // Another reconnect has nothing left to send.
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(progressWrites).toHaveLength(3);
+
+    await joinedDevice(kv, parentCode, "/settings");
+    expect(within(listRow("Test")).getByText("🔁 Dog, Cat")).toBeTruthy();
+  });
+});
