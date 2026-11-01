@@ -57,6 +57,15 @@ const gameItems = [
   },
 ];
 
+const mockTestItem = {
+  to: "/mock-test",
+  emoji: "📝",
+  title: "מבחן תרגול",
+  titleEn: "Mock Test",
+  description: "כל המילים של הרשימה, בלי עזרה",
+  color: "bg-fun-pink",
+};
+
 function CardGrid({ items, startDelay = 0 }: { items: typeof learningItems; startDelay?: number }) {
   return (
     <div className="mx-auto grid max-w-3xl gap-6 sm:grid-cols-3">
@@ -93,7 +102,7 @@ function CardGrid({ items, startDelay = 0 }: { items: typeof learningItems; star
 }
 
 export default function Home() {
-  const { family } = useFamily();
+  const { family, activeList } = useFamily();
   return (
     <div className="container mx-auto px-4 py-12">
       <motion.div
@@ -131,7 +140,7 @@ export default function Home() {
         <h2 className="mb-6 text-center font-display text-3xl font-bold text-foreground" dir="rtl">
           🎮 משחקים
         </h2>
-        <CardGrid items={gameItems} startDelay={0.4} />
+        <CardGrid items={activeList ? [...gameItems, mockTestItem] : gameItems} startDelay={0.4} />
       </div>
     </div>
   );

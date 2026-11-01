@@ -11,6 +11,7 @@ import Settings from "./pages/Settings";
 import MemoryGame from "./pages/MemoryGame";
 import MatchGame from "./pages/MatchGame";
 import SpellingGame from "./pages/SpellingGame";
+import MockTest from "./pages/MockTest";
 import Join from "./pages/Join";
 
 const NotFound = () => (
@@ -57,6 +58,7 @@ const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) =>
             <Route path="/memory" element={<MemoryGame />} />
             <Route path="/match" element={<MatchGame />} />
             <Route path="/spelling" element={<SpellingGame />} />
+            <Route path="/mock-test" element={<MockTest />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/join" element={<Join />} />
             <Route path="*" element={<NotFound />} />

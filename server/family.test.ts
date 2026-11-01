@@ -315,6 +315,56 @@ describe("Progress API", () => {
   });
 });
 
+describe("Mock Test Result API", () => {
+  const result = (listId: string, score: number, total: number, wrong: string[]) => JSON.stringify({ listId, score, total, wrong });
+
+  async function setup() {
+    const api = callApi(memoryKV());
+    const codes = await createFamily(api);
+    const created = await api("POST", "/api/family/lists", { code: codes.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog", "sun"] }) });
+    const listId = ((await created.json()) as { list: { id: string } }).list.id;
+    const mockTests = async (code = codes.parentCode) =>
+      ((await (await api("GET", "/api/family", { code })).json()) as { mockTests: Record<string, unknown> }).mockTests;
+    return { api, listId, ...codes, mockTests };
+  }
+
+  it("the Child Code saves the latest result per Word List, which both codes read", async () => {
+    const { api, childCode, listId, mockTests } = await setup();
+    expect(await mockTests()).toEqual({});
+    expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 1, 3, ["Cat", "dog"]) })).status).toBe(204);
+    expect(await mockTests()).toEqual({ [listId]: { score: 1, total: 3, wrong: ["cat", "dog"], date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) } });
+
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 3, 3, []) });
+    expect(await mockTests(childCode)).toEqual({ [listId]: expect.objectContaining({ score: 3, total: 3, wrong: [] }) });
+  });
+
+  it("needs the Child Code", async () => {
+    const { api, parentCode, listId, mockTests } = await setup();
+    expect((await api("PUT", "/api/family/mock-test", { code: parentCode, body: result(listId, 3, 3, []) })).status).toBe(403);
+    expect((await api("PUT", "/api/family/mock-test", { body: result(listId, 3, 3, []) })).status).toBe(401);
+    expect(await mockTests()).toEqual({});
+  });
+
+  it("rejects a result for a Word List the Family doesn't have", async () => {
+    const { api, childCode } = await setup();
+    expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: result("zzzzzzzz", 3, 3, []) })).status).toBe(404);
+  });
+
+  it.each([
+    ["a score above the total", [4, 3, []]],
+    ["a negative score", [-1, 3, ["cat", "dog", "sun", "x"]]],
+    ["a total of 0", [0, 0, []]],
+    ["a total over 100", [101, 101, []]],
+    ["a fractional score", [1.5, 3, ["cat"]]],
+    ["wrong Words that don't add up to the total", [1, 3, ["cat"]]],
+    ["a blank wrong Word", [2, 3, [" "]]],
+    ["wrong Words that aren't a list", [2, 3, "cat"]],
+  ] as const)("rejects a result with %s", async (_, [score, total, wrong]) => {
+    const { api, childCode, listId } = await setup();
+    expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ listId, score, total, wrong }) })).status).toBe(400);
+  });
+});
+
 describe("Code reset API", () => {
   it("rejects the old codes after a reset, and the new codes work in their roles", async () => {
     const api = callApi(memoryKV());

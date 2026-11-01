@@ -1,8 +1,8 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
-import type { FamilyState, Progress, WordList } from "../../server/family";
+import type { FamilyState, MockTestResult, Progress, WordList } from "../../server/family";
 
-export type { FamilyState, Progress, WordList };
+export type { FamilyState, MockTestResult, Progress, WordList };
 
 /** What a Parent saves for a Word List; the server sets the id of a new list and the updated-at time. */
 export interface WordListDraft {
@@ -21,7 +21,9 @@ export interface Membership {
 }
 
 /** Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant. */
-export type ProgressWrite = { kind: "word"; word: string; correctStreak: number };
+export type ProgressWrite =
+  | { kind: "word"; word: string; correctStreak: number }
+  | ({ kind: "mockTest"; listId: string } & Omit<MockTestResult, "date">);
 
 export interface CreatedFamily {
   parentCode: string;
@@ -70,6 +72,8 @@ export interface FamilyTransport {
   renameProgress(code: string, from: string, to: string): Promise<FamilyState>;
   /** Records a Word's correct answers in a row since its last Mistake. Child Device only. */
   saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
+  /** Replaces a Word List's Mock Test Result; the server sets its date. Child Device only. */
+  saveMockTestResult(code: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
   /** Child Device progress waiting to reach the server, oldest first, kept on the device. */
   loadProgressQueue(): ProgressWrite[];
   saveProgressQueue(queue: ProgressWrite[]): void;
@@ -115,6 +119,19 @@ function parseProgress(v: unknown): Progress {
   return Object.fromEntries(Object.entries(v).filter(([, n]) => Number.isInteger(n) && n >= 0));
 }
 
+const isMockTestResult = (v: unknown): v is MockTestResult => {
+  const r = v as Partial<MockTestResult> | null;
+  return Number.isInteger(r?.score) && Number.isInteger(r?.total) && typeof r?.date === "string"
+    && Array.isArray(r.wrong) && r.wrong.every((w) => typeof w === "string");
+};
+
+/** Mock Test Results read from the server or device storage, keeping only well-formed ones. */
+function parseMockTests(v: unknown): Record<string, MockTestResult> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([, r]) => isMockTestResult(r))
+    .map(([id, r]: [string, MockTestResult]) => [id, { score: r.score, total: r.total, date: r.date, wrong: r.wrong }]));
+}
+
 /** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
 function parseFamilyState(v: unknown): FamilyState | null {
   const s = v as Partial<FamilyState> | null;
@@ -130,11 +147,14 @@ function parseFamilyState(v: unknown): FamilyState | null {
     lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
     wordBank: { added: parseWords(wordBank?.added), edits: parseWords(wordBank?.edits) },
     progress: parseProgress(s.progress),
+    mockTests: parseMockTests(s.mockTests),
   };
 }
 
 const isProgressWrite = (v: unknown): v is ProgressWrite => {
-  const w = v as Partial<ProgressWrite> | null;
+  const w = v as { kind?: unknown; word?: unknown; correctStreak?: number; listId?: unknown } | null;
+  // The server sets a result's date, so a queued one has none yet.
+  if (w?.kind === "mockTest") return typeof w.listId === "string" && isMockTestResult({ ...w, date: "" });
   return w?.kind === "word" && typeof w.word === "string" && Number.isInteger(w.correctStreak) && (w.correctStreak ?? -1) >= 0;
 };
 
@@ -166,7 +186,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   413: "הפרטים ארוכים מדי",
 };
 
-type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/words" | "/api/family/words/rename" | "/api/family/lists" | `/api/family/lists/${string}`;
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/words" | "/api/family/words/rename" | "/api/family/lists" | `/api/family/lists/${string}`;
 
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
 async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
@@ -236,6 +256,9 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     renameProgress: async (code, from, to) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words/rename", { code, body: { from, to } })),
     saveProgress: async (code, word, correctStreak) => {
       await requestApi(fetchApi, "PUT", "/api/family/progress", { code, body: { word, correctStreak } });
+    },
+    saveMockTestResult: async (code, listId, result) => {
+      await requestApi(fetchApi, "PUT", "/api/family/mock-test", { code, body: { listId, ...result } });
     },
     loadGuestProgress: () => parseProgress(readJson(GUEST_PROGRESS_KEY)),
     saveGuestProgress: (progress) => localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress)),

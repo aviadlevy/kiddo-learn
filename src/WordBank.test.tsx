@@ -5,6 +5,9 @@ import { VocabWord, getCategoryLabel, vocabularyWords } from "./data/learningDat
 import type { FamilyTransport } from "./family/transport";
 import type { WordBankDelta } from "./family/wordBank";
 
+// jsdom has no scrollIntoView; Settings calls it on a timer that can outlive a test.
+Element.prototype.scrollIntoView = () => {};
+
 function memoryTransport(initial: WordBankDelta = { added: [], edits: {} }) {
   let saved = initial;
   const transport: FamilyTransport = {
@@ -20,6 +23,7 @@ function memoryTransport(initial: WordBankDelta = { added: [], edits: {} }) {
     writeWord: () => Promise.reject(new Error("no server in these tests")),
     renameProgress: () => Promise.reject(new Error("no server in these tests")),
     saveProgress: () => Promise.reject(new Error("no server in these tests")),
+    saveMockTestResult: () => Promise.reject(new Error("no server in these tests")),
     loadGuestProgress: () => ({}),
     saveGuestProgress: () => {},
     loadProgressQueue: () => [],
