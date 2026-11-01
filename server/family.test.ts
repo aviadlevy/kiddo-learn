@@ -249,7 +249,7 @@ describe("Word Bank API", () => {
         await s.api("PUT", "/api/family/progress", { code: s.childCode, body: JSON.stringify({ word, correctStreak }) });
       }
       const rename = (from: string, to: string, code = s.parentCode) =>
-        s.api("PUT", "/api/family/words/rename", { code, body: JSON.stringify({ from, to }) });
+        s.api("PUT", "/api/family/progress/move", { code, body: JSON.stringify({ from, to }) });
       const progress = async () => ((await (await s.api("GET", "/api/family", { code: s.parentCode })).json()) as { progress: unknown }).progress;
       return { rename, progress, childCode: s.childCode };
     }

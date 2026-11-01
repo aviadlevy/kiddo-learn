@@ -236,10 +236,10 @@ export async function writeWordBank(request: Request, env: Env) {
 }
 
 /**
- * PUT /api/family/words/rename {from, to}: Parent Code only. A rename keeps the Word's identity, so the Child's progress follows it;
+ * PUT /api/family/progress/move {from, to}: Parent Code only. Moves only the Child's progress, when a Parent renames a Word. A rename keeps the Word's identity, so the Child's progress follows it;
  * merging onto a Word with its own progress keeps the lower count, so a Word Tricky under either name stays Tricky.
  */
-export async function renameWordProgress(request: Request, env: Env) {
+export async function moveProgress(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const body = await readBody(request);
   const from = readWordKey(body.from, "from");

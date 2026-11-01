@@ -71,7 +71,7 @@ export interface FamilyTransport {
   /** Saves or deletes one synced Word Bank entry. */
   writeWord(code: string, write: WordWrite): Promise<FamilyState>;
   /** Moves the Child's progress on a renamed Word to its new name. Parent Device only. */
-  renameProgress(code: string, from: string, to: string): Promise<FamilyState>;
+  moveProgress(code: string, from: string, to: string): Promise<FamilyState>;
   /** Records a Word's correct answers in a row since its last Mistake. Child Device only. */
   saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
   /** Replaces a Word List's Mock Test Result; the server sets its date. Child Device only. */
@@ -184,7 +184,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   413: "הפרטים ארוכים מדי",
 };
 
-type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/words" | "/api/family/words/rename" | "/api/family/lists" | `/api/family/lists/${string}`;
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/words" | "/api/family/progress/move" | "/api/family/lists" | `/api/family/lists/${string}`;
 
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
 async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
@@ -251,7 +251,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
     setActiveList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id } })),
     writeWord: async (code, write) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words", { code, body: write })),
-    renameProgress: async (code, from, to) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words/rename", { code, body: { from, to } })),
+    moveProgress: async (code, from, to) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/progress/move", { code, body: { from, to } })),
     saveProgress: async (code, word, correctStreak) => {
       await requestApi(fetchApi, "PUT", "/api/family/progress", { code, body: { word, correctStreak } });
     },
