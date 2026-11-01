@@ -1,0 +1,105 @@
+# English Fun
+
+An English trainer for a Hebrew-speaking child. A parent prepares what to practise; the child plays.
+
+## People
+
+**Parent**:
+The adult who prepares Word Lists and chooses the Active List.
+_Avoid_: admin, teacher, user
+
+**Child**:
+The learner who plays the Word Games.
+_Avoid_: kid, student, player, user
+
+**Family**:
+One or more Parents and their Child, sharing one Word Bank, set of Word Lists and progress across their devices.
+_Avoid_: account, household, group
+
+**Parent Code**:
+The secret that joins a device to a Family as a Parent Device.
+_Avoid_: password, pin, admin code
+
+**Child Code**:
+The secret that joins a device to a Family as a Child Device.
+_Avoid_: password, pin, invite
+
+**Parent Device**:
+A device joined with the Parent Code; it prepares Word Lists. A Family may have several.
+_Avoid_: admin phone, parent phone
+
+**Child Device**:
+A device joined with the Child Code, used only to play; it records progress and cannot change Word Lists.
+_Avoid_: kid phone, child phone
+
+**Guest Device**:
+A device not joined to any Family; it plays All Words and keeps its progress to itself.
+_Avoid_: anonymous user, offline mode
+
+## Words
+
+**Word**:
+An English word or short phrase together with its one Hebrew meaning and, optionally, an emoji. Identified by its English, ignoring case.
+_Avoid_: vocab item, card, entry
+
+**Word Bank**:
+Every Word the app knows: the built-in Words plus the ones the Parent added.
+_Avoid_: dictionary, all words, vocabulary
+
+**Clue**:
+What a Word Game shows to prompt a Word: its emoji, or its Hebrew when it has no emoji.
+_Avoid_: hint, picture
+
+## Lists
+
+**Word List**:
+A named selection of Words from the Word Bank, optionally with a Test Date. It refers to Words; it never holds its own copies.
+_Avoid_: test list, set, deck, lesson
+
+**Active List**:
+The one Word List the Word Games currently draw from.
+_Avoid_: current list, selected list, enabled words
+
+**All Words**:
+The built-in Word List that always holds the entire Word Bank and cannot be deleted.
+_Avoid_: default list, everything
+
+**Test Date**:
+The day of the school test a Word List prepares for; informational only.
+_Avoid_: deadline, expiry
+
+## Play
+
+**Word Game**:
+An activity that draws its Words from the Active List: Vocabulary, Match and Spelling.
+_Avoid_: game (alone), exercise
+
+**Letter Activity**:
+An activity built on the fixed A–Z alphabet or fixed sentences, independent of the Active List: Letters, Memory and Reading.
+_Avoid_: game (alone)
+
+**Difficulty**:
+How much help a Word Game gives (Clues, Hebrew, locked letters); it never changes which Words are played.
+_Avoid_: level
+
+## Progress
+
+**Mistake**:
+A wrong answer about one specific Word: a wrong pairing in Match, or the first wrong letter in a Spelling round. Recorded on the Word, not on a Word List.
+_Avoid_: error, miss, wrong answer
+
+**Tricky Word**:
+A Word with a Mistake that has not since been answered correctly twice in a row.
+_Avoid_: weak word, hard word, mistake word
+
+**Tricky Practice**:
+Playing Word Games on only the Tricky Words of the Active List; the one choice the Child can make.
+_Avoid_: review mode, practise mistakes
+
+**Mock Test**:
+One pass over every Word in the Active List, in random order and with no help: the Child sees the Hebrew and Clue and spells the English. Wrong answers count as Mistakes.
+_Avoid_: quiz, exam, test mode
+
+**Mock Test Result**:
+The score and date of the most recent Mock Test on a Word List, with the Words that were wrong.
+_Avoid_: grade, report
