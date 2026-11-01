@@ -1,0 +1,76 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { vi } from "vitest";
+import App from "@/App";
+import { createDeviceTransport } from "@/family/transport";
+import { fakeFetch } from "../../server/testServer";
+import type { KV } from "../../server/family";
+
+/** The fake server a phone talks to: its KV, or a `fetch` wrapped around it to watch the requests. */
+export type Server = KV | typeof fetch;
+
+const fetchOf = (server: Server) => (typeof server === "function" ? server : fakeFetch(server));
+
+/** Reopens the app on the same phone, keeping its device storage. */
+export function reopenApp(server: Server, route = "/") {
+  cleanup();
+  window.history.pushState({}, "", route);
+  return render(<App transport={createDeviceTransport(fetchOf(server))} />);
+}
+
+/** One phone: its own device storage, talking to the shared fake server. */
+export function openDevice(server: Server, route = "/settings") {
+  cleanup();
+  localStorage.clear();
+  return reopenApp(server, route);
+}
+
+const CODE = /^[0-9a-z]{4}(-[0-9a-z]{4}){6}$/;
+
+/** The code a Parent Device shows as text under its QR. */
+export const shownCode = (name: "Parent Code" | "Child Code") =>
+  within(screen.getByRole("figure", { name })).getByText(CODE).textContent!;
+
+export const listsSection = () => screen.getByRole("region", { name: "Word Lists" });
+export const listRow = (name: string) => within(listsSection()).getByRole("group", { name });
+
+/** A Parent Device that created a Family for "Noa", left on Settings; returns both codes. */
+export async function createFamily(server: Server, nickname = "Noa") {
+  openDevice(server);
+  fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
+  fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
+  await screen.findByRole("figure", { name: "Child Code" });
+  return { parentCode: shownCode("Parent Code"), childCode: shownCode("Child Code") };
+}
+
+/** A Family whose Active List is "Test" with `words`, ticked from the Word Bank; returns its codes. */
+export async function familyWithList(server: Server, words: string[]) {
+  const codes = await createFamily(server);
+  fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+  fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Test" } });
+  for (const word of words) {
+    fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: word } });
+    fireEvent.click(screen.getByRole("checkbox", { name: word }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+  fireEvent.click(within(await within(listsSection()).findByRole("group", { name: "Test" })).getByRole("button", { name: "הפעלה" }));
+  await within(listRow("Test")).findByText("פעילה");
+  return codes;
+}
+
+/** Opens a device joined with `code` to Noa's Family, on `route`. */
+export async function joinedDevice(server: Server, code: string, route: string) {
+  openDevice(server, `/join#${code}`);
+  await screen.findByText(/שלום Noa/);
+  reopenApp(server, route);
+}
+
+/** Runs `step` with fake timers, then lets `ms` pass, so a test needn't wait for the app's delays in real time. */
+export function afterDelay(ms: number, step: () => void) {
+  vi.useFakeTimers();
+  try {
+    step();
+    act(() => { vi.advanceTimersByTime(ms); });
+  } finally {
+    vi.useRealTimers();
+  }
+}

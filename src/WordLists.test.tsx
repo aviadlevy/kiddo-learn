@@ -1,9 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
-import App from "./App";
-import { createDeviceTransport } from "./family/transport";
-import { fakeFetch, memoryKV } from "../server/testServer";
+import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
+import { createFamily, joinedDevice as childDevice, listRow, listsSection, openDevice, reopenApp } from "./test/familyApp";
 import { readPhotos } from "./lib/ocr";
 import type { OcrWord } from "./lib/photoRows";
 import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
@@ -11,38 +10,8 @@ import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
 // The real OCR engine is a phone check; here a photo reads as the recorded worksheet output.
 vi.mock("./lib/ocr", () => ({ readPhotos: vi.fn() }));
 
-/** One phone: its own device storage, talking to the shared fake server. */
-function openDevice(kv: KV, route = "/settings") {
-  cleanup();
-  localStorage.clear();
-  window.history.pushState({}, "", route);
-  return render(<App transport={createDeviceTransport(fakeFetch(kv))} />);
-}
-
-/** Reopens the app on the same phone, keeping its device storage. */
-function reopenApp(kv: KV, route: string) {
-  cleanup();
-  window.history.pushState({}, "", route);
-  return render(<App transport={createDeviceTransport(fakeFetch(kv))} />);
-}
-
 /** A Parent Device that created a Family; returns the Child Code for the Child's phone. */
-async function parentDevice(kv: KV) {
-  openDevice(kv);
-  fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: "Noa" } });
-  fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-  const figure = await screen.findByRole("figure", { name: "Child Code" });
-  return within(figure).getByTestId("code").textContent!;
-}
-
-async function childDevice(kv: KV, childCode: string, route: string) {
-  openDevice(kv, `/join#${childCode}`);
-  await screen.findByText(/שלום Noa/);
-  reopenApp(kv, route);
-}
-
-const listsSection = () => screen.getByRole("region", { name: "Word Lists" });
-const listRow = (name: string) => within(listsSection()).getByRole("group", { name });
+const parentDevice = async (kv: KV) => (await createFamily(kv)).childCode;
 
 /** Creates a Word List on the Parent Device by ticking Words in the review screen. */
 async function createList(name: string, words: string[], { search = true } = {}) {

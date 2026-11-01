@@ -1,9 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
-import App from "./App";
-import { createDeviceTransport } from "./family/transport";
+import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
+import { afterDelay, familyWithList, joinedDevice, listRow, openDevice, reopenApp } from "./test/familyApp";
 
 /** Mock Test Results the fake server has saved. */
 let savedResults = 0;
@@ -16,49 +15,6 @@ function serverFetch(kv: KV): typeof fetch {
     if (String(input) === "/api/family/mock-test" && res.ok) savedResults++;
     return res;
   };
-}
-
-/** One phone: its own device storage, talking to the shared fake server. */
-function openDevice(kv: KV, route: string) {
-  localStorage.clear();
-  reopenApp(kv, route);
-}
-
-/** Reopens the app on the same phone, keeping its device storage. */
-function reopenApp(kv: KV, route: string, fetchApi = serverFetch(kv)) {
-  cleanup();
-  window.history.pushState({}, "", route);
-  render(<App transport={createDeviceTransport(fetchApi)} />);
-}
-
-const shownCode = (name: string) => within(screen.getByRole("figure", { name })).getByTestId("code").textContent!;
-const listsSection = () => screen.getByRole("region", { name: "Word Lists" });
-const listRow = (name: string) => within(listsSection()).getByRole("group", { name });
-
-/** A Family whose Active List is "Test" with `words`; returns its codes. */
-async function familyWithList(kv: KV, words: string[]) {
-  openDevice(kv, "/settings");
-  fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: "Noa" } });
-  fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-  await screen.findByRole("figure", { name: "Child Code" });
-  const codes = { parentCode: shownCode("Parent Code"), childCode: shownCode("Child Code") };
-  fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
-  fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Test" } });
-  for (const word of words) {
-    fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: word } });
-    fireEvent.click(screen.getByRole("checkbox", { name: word }));
-  }
-  fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
-  fireEvent.click(within(await within(listsSection()).findByRole("group", { name: "Test" })).getByRole("button", { name: "הפעלה" }));
-  await within(listRow("Test")).findByText("פעילה");
-  return codes;
-}
-
-/** Opens a device joined with `code` on `route`. */
-async function joinedDevice(kv: KV, code: string, route: string) {
-  openDevice(kv, `/join#${code}`);
-  await screen.findByText(/שלום Noa/);
-  reopenApp(kv, route);
 }
 
 const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "שמש" };
@@ -89,36 +45,34 @@ describe("Mock Test", () => {
 
   it("the tile is hidden for All Words and shown for a Word List", async () => {
     const kv = memoryKV();
-    openDevice(kv, "/");
+    openDevice(serverFetch(kv), "/");
     expect(mockTestTile()).toBeNull();
 
-    const { childCode } = await familyWithList(kv, ["Dog", "Cat"]);
-    await joinedDevice(kv, childCode, "/");
+    const { childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat"]);
+    await joinedDevice(serverFetch(kv), childCode, "/");
     expect(mockTestTile()).not.toBeNull();
   });
 
   it("asks every Word once and gives no help, even at easy", async () => {
     const kv = memoryKV();
-    const { childCode } = await familyWithList(kv, ["Dog", "Cat", "Sun"]);
-    await joinedDevice(kv, childCode, "/");
+    const { childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(serverFetch(kv), childCode, "/");
     fireEvent.click(mockTestTile()!);
     expect(screen.queryByRole("button", { name: /קל/ })).toBeNull();
 
     const first = askedWord().toUpperCase();
-    fireEvent.click(tile(first[1]));
     // At easy, Spelling takes a wrong letter back off its slot after a moment; the Mock Test leaves it.
-    await act(() => new Promise((r) => setTimeout(r, 800)));
+    afterDelay(800, () => fireEvent.click(tile(first[1])));
     expect(screen.getAllByRole("button", { name: first[1] }).filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(1);
-    cleanup();
-
-    reopenApp(kv, "/");
+    // Leaving and coming back starts the Mock Test afresh.
+    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
     expect((await takeMockTest()).sort()).toEqual(["Cat", "Dog", "Sun"]);
   });
 
   it("scores the test, makes the wrong Words Tricky, and the Parent Device sees the latest result", async () => {
     const kv = memoryKV();
-    const { parentCode, childCode } = await familyWithList(kv, ["Dog", "Cat", "Sun"]);
-    await joinedDevice(kv, childCode, "/");
+    const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(serverFetch(kv), childCode, "/");
     await takeMockTest(["Dog"]);
 
     const result = screen.getByRole("status", { name: "Mock Test Result" });
@@ -126,34 +80,34 @@ describe("Mock Test", () => {
     expect(within(result).getByText("Dog")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^🔁 Tricky words/ }).textContent).toBe("🔁 Tricky words (1)");
 
-    await joinedDevice(kv, parentCode, "/settings");
+    await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊 2\/3/).textContent).toMatch(/Dog/);
 
-    await joinedDevice(kv, childCode, "/");
+    await joinedDevice(serverFetch(kv), childCode, "/");
     await takeMockTest();
-    await joinedDevice(kv, parentCode, "/settings");
+    await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
   });
 
   it("a result saved offline reaches the Parent Device once the Child Device is back online, even after a reload", async () => {
     const kv = memoryKV();
-    const { parentCode, childCode } = await familyWithList(kv, ["Dog", "Cat", "Sun"]);
-    await joinedDevice(kv, childCode, "/");
+    const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(serverFetch(kv), childCode, "/");
 
     // The fake server stops answering, as when the phone loses its internet.
     let online = false;
     const server = serverFetch(kv);
     const flakyFetch: typeof fetch = (input, init) => online ? server(input, init) : Promise.reject(new TypeError("Failed to fetch"));
-    reopenApp(kv, "/", flakyFetch);
+    reopenApp(flakyFetch, "/");
     await takeMockTest(["Sun"], { online: false });
-    reopenApp(kv, "/", flakyFetch);
+    reopenApp(flakyFetch, "/");
     expect(savedResults).toBe(0);
 
     online = true;
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(savedResults).toBe(1));
 
-    await joinedDevice(kv, parentCode, "/settings");
+    await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
   });
 });

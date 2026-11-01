@@ -23,7 +23,7 @@ function CodeCard({ name, label, code }: { name: "Parent Code" | "Child Code"; l
     <figure aria-label={name} className="flex flex-col items-center gap-2 rounded-xl bg-accent/50 p-4">
       <figcaption className="font-display font-bold text-foreground" dir="rtl">{label}</figcaption>
       {qr ? <img src={qr} alt={`QR ${name}`} className="h-44 w-44 rounded-lg bg-white" /> : <div role="img" aria-label={`QR ${name}`} className="h-44 w-44" />}
-      <code data-testid="code" dir="ltr" className="select-all break-all text-center font-mono text-sm text-foreground">{code}</code>
+      <code dir="ltr" className="select-all break-all text-center font-mono text-sm text-foreground">{code}</code>
     </figure>
   );
 }

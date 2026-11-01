@@ -2,34 +2,9 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import App from "./App";
 import { createDeviceTransport } from "./family/transport";
-import { callApi, fakeFetch, memoryKV } from "../server/testServer";
+import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-
-/** One phone: its own device storage, talking to the shared fake server. */
-function openDevice(kv: KV, route = "/settings") {
-  cleanup();
-  localStorage.clear();
-  window.history.pushState({}, "", route);
-  return render(<App transport={createDeviceTransport(fakeFetch(kv))} />);
-}
-
-/** Reopens the app on the same phone, keeping its device storage. */
-function reopenApp(kv: KV, route = "/") {
-  cleanup();
-  window.history.pushState({}, "", route);
-  return render(<App transport={createDeviceTransport(fakeFetch(kv))} />);
-}
-
-const shownCode = (name: "Parent Code" | "Child Code") =>
-  within(screen.getByRole("figure", { name })).getByTestId("code").textContent!;
-
-async function createFamily(kv: KV, nickname = "Noa") {
-  openDevice(kv);
-  fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
-  fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-  await screen.findByRole("figure", { name: "Child Code" });
-  return { parentCode: shownCode("Parent Code"), childCode: shownCode("Child Code") };
-}
+import { createFamily, openDevice, reopenApp, shownCode } from "./test/familyApp";
 
 async function joinWithCode(kv: KV, code: string) {
   openDevice(kv);
