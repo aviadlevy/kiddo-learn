@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup, screen, fireEvent, within, act } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import App from "./App";
-import { vocabularyWords } from "./data/learningData";
+import { VocabWord, getCategoryLabel, vocabularyWords } from "./data/learningData";
 import type { FamilyTransport } from "./family/transport";
 import type { WordBankDelta } from "./family/wordBank";
 
@@ -72,6 +72,39 @@ describe("Word Games play All Words", () => {
     localStorage.setItem("difficulty-level", "expert");
     renderApp("/vocabulary", memoryTransport().transport);
     expect(screen.getAllByText("?")).toHaveLength(vocabularyWords.length);
+  });
+});
+
+describe("Spelling a Parent-added Word", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  /** Opens Spelling on the Custom category, where `word` is the only Word. */
+  async function spell(word: VocabWord) {
+    localStorage.setItem("ui-category-open", "true");
+    renderApp("/spelling", memoryTransport({ added: [word], edits: {} }).transport);
+    fireEvent.click(screen.getByRole("button", { name: getCategoryLabel("Custom") }));
+    // Restart picks from the chosen category; the category button alone still deals from the previous one.
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    fireEvent.click(screen.getByRole("button", { name: /התחל מחדש/ }));
+    await waitFor(() => expect(screen.getByRole("img", { name: "Clue" }).textContent).toBe(word.emoji || word.hebrew));
+  }
+
+  const letterTiles = () => within(screen.getByRole("group", { name: "Letters" })).getAllByRole("button");
+
+  it("shows a phrase's space as a fixed gap, and only letters are placed", async () => {
+    await spell({ english: "pencil case", hebrew: "קלמר", emoji: "✏️", category: "Custom" });
+    expect(letterTiles()).toHaveLength(10);
+    expect(within(screen.getByRole("group", { name: "Answer" })).getAllByRole("button")).toHaveLength(10);
+
+    for (const letter of "PENCILCASE") {
+      fireEvent.click(letterTiles().find((b) => b.textContent === letter && !(b as HTMLButtonElement).disabled)!);
+    }
+    expect(await screen.findByText("מצוין!")).toBeTruthy();
+  });
+
+  it("uses the Hebrew as the Clue for a Word with no emoji", async () => {
+    await spell({ english: "Rocket", hebrew: "חללית", emoji: "", category: "Custom" });
+    expect(screen.getAllByText("חללית")).toHaveLength(1);
   });
 });
 
