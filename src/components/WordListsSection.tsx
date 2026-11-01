@@ -3,6 +3,7 @@ import type { VocabWord } from "@/data/learningData";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf, WordList } from "@/family/transport";
 import { wordKey } from "@/family/wordBank";
+import { photoRows, type PhotoRow } from "@/lib/photoRows";
 import ReviewScreen, { ReviewRow } from "./ReviewScreen";
 
 const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
@@ -22,6 +23,7 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
   // Words not in the Word Bank: typed ones, and list Words the Word Bank lost; saving adds them to it.
   const [newWords, setNewWords] = useState(() => (list?.words ?? []).filter((key) => !bankKeys.has(key)).map(newWord));
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const bankRows: ReviewRow[] = words.map((w) => ({ ...w, ticked: ticked.has(wordKey(w.english)), inBank: true }));
@@ -37,6 +39,33 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
     setNewWords([...newWords, ...fresh]);
     setTicked((prev) => new Set([...prev, ...lines.map(wordKey)]));
     setTyped("");
+  };
+
+  /** Adds rows read from photos: matching rows are merged, not repeated; a new row keeps the first Hebrew read for it. */
+  const addPhotoRows = (rows: PhotoRow[]) => {
+    setNewWords((prev) => rows.filter((r) => !bankKeys.has(wordKey(r.english))).reduce((acc, r) => {
+      const same = acc.find((w) => wordKey(w.english) === wordKey(r.english));
+      if (!same) return [...acc, { ...newWord(r.english), hebrew: r.hebrew }];
+      return same.hebrew ? acc : acc.map((w) => (w === same ? { ...w, hebrew: r.hebrew } : w));
+    }, prev));
+    setTicked((prev) => new Set([...prev, ...rows.filter((r) => r.ticked).map((r) => wordKey(r.english))]));
+  };
+
+  /** Reads photos on the device; the OCR engine loads only now, on first use. */
+  const readPhotoFiles = async (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    if (!files.length) return;
+    setReading(true);
+    setError(null);
+    try {
+      const { readPhotos } = await import("@/lib/ocr");
+      addPhotoRows(photoRows(await readPhotos(files), words));
+    } catch {
+      setError("לא הצלחנו לקרוא את התמונה. נסו שוב או הקלידו את המילים.");
+    } finally {
+      setReading(false);
+    }
   };
 
   const editNew = (english: string, changes: Partial<VocabWord>) =>
@@ -80,7 +109,19 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
         הקלידו מילים, אחת בכל שורה
         <textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={3} dir="ltr" placeholder={"dog\npencil case"} className={fieldClass} />
       </label>
-      <button onClick={addTyped} disabled={!typed.trim()} className={`self-start ${smallButton}`}>הוספה לרשימה</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={addTyped} disabled={!typed.trim()} className={smallButton}>הוספה לרשימה</button>
+        {/* Photos are read on this device and never uploaded. */}
+        <label className={`cursor-pointer ${smallButton} ${reading ? "pointer-events-none opacity-50" : ""}`}>
+          📷 צילום
+          <input type="file" accept="image/*" capture="environment" disabled={reading} onChange={(e) => readPhotoFiles(e.target)} className="sr-only" />
+        </label>
+        <label className={`cursor-pointer ${smallButton} ${reading ? "pointer-events-none opacity-50" : ""}`}>
+          🖼️ מהגלריה
+          <input type="file" accept="image/*" multiple disabled={reading} onChange={(e) => readPhotoFiles(e.target)} className="sr-only" />
+        </label>
+        {reading && <span role="status" className="text-sm font-semibold text-muted-foreground">קוראים את התמונה…</span>}
+      </div>
       <ReviewScreen rows={[...newRows, ...bankRows]} onToggle={toggle} onEdit={editNew} />
       {/* Stays in reach of the thumb while scrolling a long Word Bank. */}
       <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-border bg-card px-5 py-3">
