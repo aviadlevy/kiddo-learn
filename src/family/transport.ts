@@ -223,7 +223,7 @@ function createdFamilyFrom(raw: unknown): CreatedFamily {
   return { parentCode: body.parentCode, childCode: body.childCode, state: familyStateFrom(body.family) };
 }
 
-// OX Agent: Ssrf-Prevention prevented: the id is encoded into one path segment of this app's own /api
+// The id is encoded into one path segment of this app's own /api
 const listPath = (id: string): ApiPath => `/api/family/lists/${encodeURIComponent(id)}`;
 
 /** This browser: Words and membership kept on the device, Family requests sent to the sync API through `fetchApi`. */
