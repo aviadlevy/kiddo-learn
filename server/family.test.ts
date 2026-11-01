@@ -269,7 +269,7 @@ describe("Word Bank API", () => {
     it("needs the Parent Code", async () => {
       const { rename, progress, childCode } = await withProgress({ dog: 1 });
       expect((await rename("dog", "puppy", childCode)).status).toBe(403);
-      expect(await progress()).toEqual({});
+      expect(await progress()).toEqual({ dog: 1 });
     });
   });
 });
@@ -286,7 +286,7 @@ describe("Progress API", () => {
     return { api, ...codes, progress };
   }
 
-  it("the Child Code records progress per Word, which both codes read for the Words in Word Lists", async () => {
+  it("the Child Code records progress per Word, which both codes read", async () => {
     const { api, childCode, progress } = await setup();
     expect(await progress()).toEqual({});
     expect((await api("PUT", "/api/family/progress", { code: childCode, body: answer("Pencil Case", 0) })).status).toBe(204);
@@ -294,6 +294,12 @@ describe("Progress API", () => {
     await api("PUT", "/api/family/progress", { code: childCode, body: answer("cat", 1) });
     expect(await progress()).toEqual({ "pencil case": 0, cat: 1 });
     expect(await progress(childCode)).toEqual({ "pencil case": 0, cat: 1 });
+  });
+
+  it("keeps progress on a Word outside every Word List, since Mistakes are recorded on the Word", async () => {
+    const { api, childCode, progress } = await setup();
+    await api("PUT", "/api/family/progress", { code: childCode, body: answer("Dog", 0) });
+    expect(await progress()).toEqual({ dog: 0 });
   });
 
   it("needs the Child Code: a Parent Code or no code can't write progress", async () => {

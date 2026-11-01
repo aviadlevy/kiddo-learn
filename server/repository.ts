@@ -35,6 +35,8 @@ export class FamilyRepository {
   /** The `kind:key` ids of the Family's Word Bank entries. */
   private wordIndexKey = () => this.key("words");
   private wordItemKey = (id: string) => this.key("word", id);
+  /** The Words the Child has progress on: KV can't list keys cheaply, so the index names them. */
+  private progressIndexKey = (childId: string) => this.key("child", childId, "progressIndex");
   // One item per Word, so each answer is its own last-save-wins write.
   private progressKey = (childId: string, word: string) => this.key("child", childId, "progress", word);
   // Latest only: each Mock Test replaces the list's previous result.
@@ -112,17 +114,26 @@ export class FamilyRepository {
     return readRecord<number>(this.kv, this.progressKey(childId, word));
   }
 
-  writeStreak(childId: string, word: string, streak: number) {
-    return this.kv.put(this.progressKey(childId, word), JSON.stringify(streak));
+  async readProgressIndex(childId: string) {
+    return (await readRecord<string[]>(this.kv, this.progressIndexKey(childId))) ?? [];
   }
 
-  deleteStreak(childId: string, word: string) {
-    return this.kv.delete(this.progressKey(childId, word));
+  // shortcut: the index is read-modify-write; the Child Device writes progress one at a time, so only a Parent's rename at the same instant can drop an update.
+  async writeStreak(childId: string, word: string, streak: number) {
+    await this.kv.put(this.progressKey(childId, word), JSON.stringify(streak));
+    const index = await this.readProgressIndex(childId);
+    if (!index.includes(word)) await this.kv.put(this.progressIndexKey(childId), JSON.stringify([...index, word]));
   }
 
-  // KV can't list keys cheaply, so progress is read for the Words in Word Lists: the only ones a Parent or Tricky Practice sees.
-  async readProgress(childId: string, lists: WordList[]): Promise<Progress> {
-    const words = [...new Set(lists.flatMap((l) => l.words))];
+  async deleteStreak(childId: string, word: string) {
+    const index = await this.readProgressIndex(childId);
+    await this.kv.put(this.progressIndexKey(childId), JSON.stringify(index.filter((w) => w !== word)));
+    await this.kv.delete(this.progressKey(childId, word));
+  }
+
+  /** The Child's progress on every Word, in or out of a Word List: Mistakes are recorded on the Word. */
+  async readProgress(childId: string): Promise<Progress> {
+    const words = await this.readProgressIndex(childId);
     const streaks = await Promise.all(words.map((w) => this.readStreak(childId, w)));
     return Object.fromEntries(words.flatMap((w, i) => (typeof streaks[i] === "number" ? [[w, streaks[i]]] : [])));
   }

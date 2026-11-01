@@ -100,7 +100,7 @@ async function readListOf({ repo }: Caller, rawId: unknown): Promise<WordList> {
 async function familyState(caller: Caller): Promise<FamilyState> {
   const { repo } = caller;
   const [child, lists, wordBank] = await Promise.all([readChild(caller), repo.readLists(), repo.readWordBank()]);
-  const [progress, mockTests] = await Promise.all([repo.readProgress(child.id, lists), repo.readMockTests(child.id, lists)]);
+  const [progress, mockTests] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
   return { role: caller.role, child, lists, wordBank, progress, mockTests };
 }
 
