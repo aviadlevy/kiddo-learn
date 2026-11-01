@@ -5,7 +5,8 @@ import { BankWord, WordBankDelta, addWord, deleteWord, editWord, wordBank, wordK
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
 export type DeviceFamily =
-  | { role: "guest" }
+  /** `removed`: the Family rejected this device's code since the app opened (the codes were reset). */
+  | { role: "guest"; removed: boolean }
   | { role: "parent" | "child"; childNickname: string; shareCodes: Membership["shareCodes"] };
 
 interface FamilyStore {
@@ -14,6 +15,10 @@ interface FamilyStore {
   createFamily(childNickname: string): Promise<void>;
   /** Joins this Guest Device to a Family with a Parent Code or Child Code. Throws FamilyError for an unknown code, or if the device is already in a Family. */
   joinFamily(code: string): Promise<void>;
+  /** Replaces both codes, so every other device is removed; this device keeps the new ones to show. Parent Device only. */
+  resetCodes(): Promise<void>;
+  /** Forgets this device's membership, making it a Guest Device again. The server is unchanged. */
+  leaveFamily(): void;
   /** The Word Bank: built-in Words with Parent edits, plus Parent-added Words. */
   words: BankWord[];
   /** The Family's Word Lists, as last synced. Empty on a Guest Device. */
@@ -51,9 +56,25 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     setDelta(next);
   };
 
+  const [removed, setRemoved] = useState(false);
+
   const join = (next: Membership) => {
     transport.saveMembership(next);
     setMembership(next);
+    setRemoved(false);
+  };
+
+  const leave = () => {
+    transport.clearMembership();
+    setMembership(null);
+  };
+
+  /** A 401 for this device's code means the codes were reset: the device is no longer in the Family. */
+  const leaveIfRemoved = (e: unknown, code: string) => {
+    if (!(e instanceof FamilyError && e.status === 401) || transport.loadMembership()?.code !== code) return false;
+    leave();
+    setRemoved(true);
+    return true;
   };
 
   // Fetch the Family state when the app opens and whenever it becomes visible again.
@@ -67,8 +88,8 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
           // Ignore a late answer for a code this device has since replaced.
           if (current?.code === code) join({ ...current, state });
         },
-        // shortcut: a failed refresh keeps the last synced state; #6 tells removed devices instead.
-        () => {},
+        // Any other failure (e.g. offline) keeps the last synced state.
+        (e) => { leaveIfRemoved(e, code); },
       );
     };
     refresh();
@@ -90,14 +111,20 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   /** Sends a Parent write and keeps the Family state the server answers with. */
   const parentWrite = async (send: (code: string) => Promise<FamilyState>) => {
     if (membership?.state.role !== "parent") throw new FamilyError("רק מכשיר הורה יכול לשנות רשימות");
-    const state = await send(membership.code);
+    let state: FamilyState;
+    try {
+      state = await send(membership.code);
+    } catch (e) {
+      if (leaveIfRemoved(e, membership.code)) return;
+      throw e;
+    }
     const current = transport.loadMembership();
     if (current?.code === membership.code) join({ ...current, state });
   };
 
   const family: DeviceFamily = membership
     ? { role: membership.state.role, childNickname: membership.state.child.nickname, shareCodes: membership.shareCodes }
-    : { role: "guest" };
+    : { role: "guest", removed };
 
   const store: FamilyStore = {
     family,
@@ -111,6 +138,16 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       const code = typedCode.trim();
       const state = await transport.readFamily(code);
       join({ code, state, shareCodes: state.role === "parent" ? { parent: code } : {} });
+    },
+    resetCodes: () => parentWrite(async (code) => {
+      const reset = await transport.resetCodes(code);
+      // The old code is dead now, so switch to the new one before the answer is kept.
+      join({ code: reset.parentCode, state: reset.state, shareCodes: { parent: reset.parentCode, child: reset.childCode } });
+      return reset.state;
+    }),
+    leaveFamily: () => {
+      leave();
+      setRemoved(false);
     },
     words,
     wordLists,

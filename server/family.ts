@@ -254,6 +254,27 @@ export async function createFamily(request: Request, env: Env) {
   });
 }
 
+/** POST /api/family/codes: Parent Code only → 200 {parentCode, childCode, family}. New codes replace both old ones, so every device joined with them is rejected. */
+export async function resetCodes(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticateParent(request, kv);
+  const { id } = caller.family;
+  const parentSecret = randomString(SECRET_LENGTH);
+  const childSecret = randomString(SECRET_LENGTH);
+  const family: FamilyRecord = {
+    ...caller.family,
+    parentCodeHash: await hashCode(id + parentSecret),
+    childCodeHash: await hashCode(id + childSecret),
+    codeVersion: caller.family.codeVersion + 1,
+  };
+  await kv.put(familyKey(id), JSON.stringify(family));
+  return json(200, {
+    parentCode: formatCode(id, parentSecret),
+    childCode: formatCode(id, childSecret),
+    family: await familyState(kv, { family, role: "parent" }),
+  });
+}
+
 /** GET /api/family with either code → the Family state as that role sees it. */
 export async function readFamily(request: Request, env: Env) {
   const caller = await authenticate(request, env.FAMILY_KV);
