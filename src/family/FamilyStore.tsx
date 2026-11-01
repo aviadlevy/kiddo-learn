@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { FamilyError, FamilyState, FamilyTransport, Membership, WordList, WordListDraft } from "./transport";
+import { FamilyError, FamilyState, FamilyTransport, Membership, Progress, WordList, WordListDraft } from "./transport";
 import { BankWord, WordBankDelta, addWord, deleteWord, editWord, wordBank, wordKey } from "./wordBank";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
@@ -39,17 +39,30 @@ interface FamilyStore {
   editWord(previousEnglish: string, word: VocabWord): void;
   /** Deletes a Parent-added Word. Throws WordBankError for a built-in Word. */
   deleteWord(english: string): void;
+  /** Whether a Word is Tricky: it has a Mistake and hasn't since been answered correctly twice in a row. */
+  isTricky(english: string): boolean;
+  /** The Active List's Tricky Words. */
+  trickyWords: BankWord[];
+  /** Whether Match and Spelling play only the Tricky Words; ends by itself when none are left. */
+  trickyPractice: boolean;
+  setTrickyPractice(on: boolean): void;
+  /** Reports a Word Game answer about one Word: a Mistake, or a correct answer. Recorded on a Child or Guest Device only. */
+  recordAnswer(english: string, correct: boolean): void;
 }
 
 const FamilyContext = createContext<FamilyStore | null>(null);
 
 /** Fewest Words a Word List needs to be the Active List. */
 const MIN_ACTIVE_WORDS = 2;
+/** Correct answers in a row that stop a Word being Tricky. */
+const TRICKY_CLEARED = 2;
 
 export function FamilyProvider({ transport, children }: { transport: FamilyTransport; children: ReactNode }) {
   const [delta, setDelta] = useState(() => transport.loadWordBank());
   const words = useMemo(() => wordBank(builtInWords, delta), [delta]);
   const [membership, setMembership] = useState(() => transport.loadMembership());
+  const [guestProgress, setGuestProgress] = useState(() => transport.loadGuestProgress());
+  const [practising, setPractising] = useState(false);
 
   const commit = (next: WordBankDelta) => {
     transport.saveWordBank(next);
@@ -86,7 +99,10 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
         (state) => {
           const current = transport.loadMembership();
           // Ignore a late answer for a code this device has since replaced.
-          if (current?.code === code) join({ ...current, state });
+          if (current?.code !== code) return;
+          // The Child Device is the one progress writer, so its own record wins over a read that may predate its writes.
+          const progress = state.role === "child" ? { ...state.progress, ...current.state.progress } : state.progress;
+          join({ ...current, state: { ...state, progress } });
         },
         // Any other failure (e.g. offline) keeps the last synced state.
         (e) => { leaveIfRemoved(e, code); },
@@ -107,6 +123,33 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     // shortcut: a Word missing from this device's Word Bank is skipped; Word Bank sync (#8) fills the gap.
     return activeList.words.flatMap((key) => byKey.get(key) ?? []);
   }, [activeList, words]);
+
+  const progress: Progress = membership?.state.progress ?? guestProgress;
+  const isTricky = (english: string) => (progress[wordKey(english)] ?? TRICKY_CLEARED) < TRICKY_CLEARED;
+  const trickyWords = activeWords.filter((w) => isTricky(w.english));
+  const trickyPractice = practising && trickyWords.length > 0;
+  // Once none are left, a new Mistake doesn't restart Tricky Practice by itself.
+  useEffect(() => { if (practising && trickyWords.length === 0) setPractising(false); }, [practising, trickyWords.length]);
+
+  const recordAnswer = (english: string, correct: boolean) => {
+    // Read the device's latest record, so two answers in quick succession both count.
+    const current = transport.loadMembership();
+    if (current?.state.role === "parent") return;
+    const known = current ? current.state.progress : transport.loadGuestProgress();
+    const key = wordKey(english);
+    const streak = known[key];
+    // A correct answer only counts toward clearing a Word that is still Tricky.
+    if (correct && (streak === undefined || streak >= TRICKY_CLEARED)) return;
+    const next = { ...known, [key]: correct ? (streak ?? 0) + 1 : 0 };
+    if (!current) {
+      transport.saveGuestProgress(next);
+      setGuestProgress(next);
+      return;
+    }
+    join({ ...current, state: { ...current.state, progress: next } });
+    // shortcut: a failed write is dropped (kept on the device only); #12 queues it for later.
+    transport.saveProgress(current.code, key, next[key]).catch(() => {});
+  };
 
   /** Sends a Parent write and keeps the Family state the server answers with. */
   const parentWrite = async (send: (code: string) => Promise<FamilyState>) => {
@@ -163,6 +206,11 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     addWord: (word) => commit(addWord(builtInWords, delta, word)),
     editWord: (previousEnglish, word) => commit(editWord(builtInWords, delta, previousEnglish, word)),
     deleteWord: (english) => commit(deleteWord(builtInWords, delta, english)),
+    isTricky,
+    trickyWords,
+    trickyPractice,
+    setTrickyPractice: setPractising,
+    recordAnswer,
   };
 
   return <FamilyContext.Provider value={store}>{children}</FamilyContext.Provider>;
