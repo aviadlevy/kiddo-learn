@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { vocabularyWords } from "./data/learningData";
-import { fakeFetch, memoryKV } from "../server/testServer";
+import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { afterDelay, familyWithList, joinedDevice, listRow, openDevice, reopenApp } from "./test/familyApp";
+import { afterDelay, createActiveList, createFamily, familyWithList, joinedDevice, listRow, openDevice, reopenApp } from "./test/familyApp";
 
 /** Progress writes the app sent to the fake server, as JSON bodies. */
 let progressWrites: unknown[] = [];
@@ -17,7 +17,8 @@ function serverFetch(kv: KV): typeof fetch {
 }
 
 const trickyButton = () => screen.queryByRole("button", { name: /^🔁 Tricky words/ });
-const hebrewOf = (english: string) => vocabularyWords.find((w) => w.english === english)!.hebrew;
+const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
+const hebrewOf = (english: string) => [...vocabularyWords, rocket].find((w) => w.english === english)!.hebrew;
 /** Pairs an English Word with a Hebrew one in Match. */
 async function pair(english: string, hebrew: string) {
   fireEvent.click(screen.getByRole("button", { name: english }));
@@ -124,6 +125,38 @@ describe("Mistakes and Tricky Words", () => {
     expect(await within(listRow("Test")).findByText("🔁 Puppy")).toBeTruthy();
 
     await joinedDevice(serverFetch(kv), childCode, "/match");
+    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
+  });
+
+  it("merging a Tricky Word onto a cleared one keeps it Tricky on the Child Device that cleared it", async () => {
+    const kv = memoryKV();
+    const api = callApi(kv);
+    const { parentCode, childCode } = await createFamily(serverFetch(kv));
+    await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key: "rocket", word: rocket }) });
+    reopenApp(serverFetch(kv), "/settings");
+    await screen.findByRole("group", { name: "Rocket" });
+    await createActiveList(["Rocket", "Cat", "Dog"]);
+
+    // On the Child Device, Cat is cleared (2 correct in a row since its Mistake) and Rocket is still Tricky.
+    await joinedDevice(serverFetch(kv), childCode, "/match");
+    await pair("Cat", hebrewOf("Dog"));
+    await pair("Cat", hebrewOf("Cat"));
+    await pair("Rocket", hebrewOf("Dog"));
+    await pair("Rocket", hebrewOf("Rocket"));
+    await pair("Dog", hebrewOf("Dog"));
+    nextMatchRound();
+    await pair("Cat", hebrewOf("Cat"));
+    await waitFor(() => expect(progressWrites).toHaveLength(5));
+    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
+
+    // Meanwhile a Parent renames Rocket onto Cat, which merges them: as the Settings editor does it.
+    const { lists } = await (await api("GET", "/api/family", { code: parentCode })).json() as { lists: { id: string }[] };
+    await api("PUT", `/api/family/lists/${lists[0].id}`, { code: parentCode, body: JSON.stringify({ name: "Test", testDate: null, words: ["cat", "dog"] }) });
+    await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key: "rocket", word: null }) });
+    await api("PUT", "/api/family/progress/move", { code: parentCode, body: JSON.stringify({ from: "rocket", to: "cat" }) });
+
+    reopenApp(serverFetch(kv), "/match");
+    await screen.findByText("📝 Practising: Test (2 words)");
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
   });
 

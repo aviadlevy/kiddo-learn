@@ -1,5 +1,5 @@
 /** How answers change the Child's progress: pure rules the Family store applies on a Child or Guest Device. */
-import type { Progress } from "./transport";
+import type { FamilyState, Progress, ProgressWrite } from "./transport";
 import { TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
 
 /** Whether a Word is Tricky in `progress`: it has a Mistake and hasn't since been answered correctly twice in a row. */
@@ -23,4 +23,19 @@ export function renamed(progress: Progress, from: string, to: string): Progress 
   if (fromKey === toKey || moved === undefined) return null;
   const { [fromKey]: _, ...rest } = progress;
   return { ...rest, [toKey]: mergedStreak(moved, progress[toKey]) };
+}
+
+/**
+ * What a Child Device keeps after reading its Family. The server's progress wins, since a Parent's rename relabels progress there;
+ * but where a write of the device's own may be missing from the read (still queued, or accepted while the read was under way),
+ * the device's own value stands: it is the one progress writer (ADR 0001).
+ */
+export function afterRead(read: FamilyState, own: FamilyState, unconfirmed: ProgressWrite[]): FamilyState {
+  const progress = { ...read.progress };
+  const mockTests = { ...read.mockTests };
+  for (const write of unconfirmed) {
+    if (write.kind === "word" && own.progress[write.word] !== undefined) progress[write.word] = own.progress[write.word];
+    if (write.kind === "mockTest" && own.mockTests[write.listId]) mockTests[write.listId] = own.mockTests[write.listId];
+  }
+  return { ...read, progress, mockTests };
 }

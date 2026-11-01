@@ -45,6 +45,12 @@ export async function createFamily(server: Server, nickname = "Noa") {
 /** A Family whose Active List is "Test" with `words`, ticked from the Word Bank; returns its codes. */
 export async function familyWithList(server: Server, words: string[]) {
   const codes = await createFamily(server);
+  await createActiveList(words);
+  return codes;
+}
+
+/** On a Parent Device's Settings, creates the Word List "Test" with `words` from the Word Bank and makes it the Active List. */
+export async function createActiveList(words: string[]) {
   fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
   fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Test" } });
   for (const word of words) {
@@ -54,7 +60,6 @@ export async function familyWithList(server: Server, words: string[]) {
   fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
   fireEvent.click(within(await within(listsSection()).findByRole("group", { name: "Test" })).getByRole("button", { name: "הפעלה" }));
   await within(listRow("Test")).findByText("פעילה");
-  return codes;
 }
 
 /** Opens a device joined with `code` to Noa's Family, on `route`. */

@@ -3,7 +3,7 @@ import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData"
 import { FamilyError, FamilyState, FamilyTransport, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
-import { answered, isTricky as isTrickyIn, renamed } from "./progress";
+import { afterRead, answered, isTricky as isTrickyIn, renamed } from "./progress";
 import { relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
@@ -113,6 +113,9 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   };
 
   const sending = useRef(false);
+  /** Writes the server accepted while a Family read was under way, which that read may not include yet. */
+  const sentDuringRead = useRef<ProgressWrite[]>([]);
+  const readsUnderWay = useRef(0);
   /** Sends the Child Device's queued progress oldest first, one at a time, so the server keeps the order it was played in. */
   const sendQueuedProgress = async () => {
     if (sending.current) return;
@@ -123,6 +126,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
         if (current?.state.role !== "child") return;
         try {
           await sendProgressWrite(current.code, next);
+          if (readsUnderWay.current > 0) sentDuringRead.current.push(next);
           setOffline(false);
         } catch (e) {
           if (leaveIfRemoved(e, current.code)) return;
@@ -150,20 +154,23 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   useEffect(() => {
     if (!code) return;
     const refresh = () => {
+      const sentBefore = sentDuringRead.current.length;
+      readsUnderWay.current++;
       transport.readFamily(code).then(
         (state) => {
           const current = transport.loadMembership();
           // Ignore a late answer for a code this device has since replaced.
           if (current?.code !== code) return;
-          // The Child Device is the one progress writer, so its own record wins over a read that may predate its writes.
-          const own = state.role === "child" ? current.state : { progress: {}, mockTests: {} };
-          join({ ...current, state: { ...state, progress: { ...state.progress, ...own.progress }, mockTests: { ...state.mockTests, ...own.mockTests } } });
+          const unconfirmed = [...sentDuringRead.current.slice(sentBefore), ...transport.loadProgressQueue()];
+          join({ ...current, state: state.role === "child" ? afterRead(state, current.state, unconfirmed) : state });
           setOffline(false);
           void sendQueuedProgress();
         },
         // Any other failure (e.g. offline) keeps the last synced state.
         (e) => { if (!leaveIfRemoved(e, code) && unanswered(e)) setOffline(true); },
-      );
+      ).finally(() => {
+        if (--readsUnderWay.current === 0) sentDuringRead.current = [];
+      });
     };
     refresh();
     const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
