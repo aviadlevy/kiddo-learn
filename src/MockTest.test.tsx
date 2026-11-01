@@ -18,6 +18,7 @@ function serverFetch(kv: KV): typeof fetch {
 }
 
 const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "שמש" };
+const trickyButton = () => screen.queryByRole("button", { name: /^🔁 Tricky words/ });
 const mockTestTile = () => screen.queryByRole("link", { name: /Mock Test/ });
 /** A letter tile still waiting to be placed (the answer slots come first and can show the same letter). */
 const tile = (letter: string) => screen.getAllByRole("button", { name: letter }).filter((b) => !(b as HTMLButtonElement).disabled).pop()!;
@@ -78,7 +79,10 @@ describe("Mock Test", () => {
     const result = screen.getByRole("status", { name: "Mock Test Result" });
     expect(within(result).getByText("2/3")).toBeTruthy();
     expect(within(result).getByText("Dog")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^🔁 Tricky words/ }).textContent).toBe("🔁 Tricky words (1)");
+    // Tricky Practice isn't offered inside the Mock Test, only around it.
+    expect(trickyButton()).toBeNull();
+    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊 2\/3/).textContent).toMatch(/Dog/);

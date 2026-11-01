@@ -44,7 +44,8 @@ function MockTestRun({ onRestart }: { onRestart(): void }) {
   return (
     <div className="container mx-auto px-4 py-8">
       <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">📝 Mock Test</h1>
-      <ActiveListBanner />
+      {/* The Mock Test checks the whole list, so it doesn't offer Tricky Practice. */}
+      <ActiveListBanner offerTrickyPractice={false} />
 
       {finished ? (
         <div role="status" aria-label="Mock Test Result" className="mx-auto max-w-sm rounded-2xl bg-card p-6 text-center shadow-lg" dir="rtl">

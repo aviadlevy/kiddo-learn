@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { vocabularyWords } from "./data/learningData";
+import { createDeviceTransport } from "./family/transport";
 import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { afterDelay, createActiveList, createFamily, familyWithList, joinedDevice, listRow, openDevice, reopenApp } from "./test/familyApp";
@@ -16,6 +17,8 @@ function serverFetch(kv: KV): typeof fetch {
   };
 }
 
+/** The progress a Guest Device keeps, as the app reads it back from the device. */
+const guestProgress = () => createDeviceTransport(fakeFetch()).loadGuestProgress();
 const trickyButton = () => screen.queryByRole("button", { name: /^🔁 Tricky words/ });
 const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
 const hebrewOf = (english: string) => [...vocabularyWords, rocket].find((w) => w.english === english)!.hebrew;
@@ -168,8 +171,7 @@ describe("Mistakes and Tricky Words", () => {
 
     reopenApp(fetchApi, "/settings");
     await renameWord(english.english, "Renamed");
-    reopenApp(fetchApi, "/match");
-    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
+    expect(guestProgress()).toEqual({ renamed: 0 });
   });
 
   it("a Guest Device keeps its progress on the device", async () => {
@@ -177,11 +179,18 @@ describe("Mistakes and Tricky Words", () => {
     openDevice(fetchApi, "/match");
     const [english, other] = vocabularyWords.filter((w) => screen.queryByRole("button", { name: w.english }));
     await pair(english.english, other.hebrew);
-    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
 
     reopenApp(fetchApi, "/match");
-    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
+    expect(guestProgress()).toEqual({ [english.english.toLowerCase()]: 0 });
     expect(fetchApi).not.toHaveBeenCalled();
+  });
+
+  it("offers Tricky Practice only on a Word List, not on All Words", async () => {
+    const fetchApi = vi.fn(fakeFetch());
+    openDevice(fetchApi, "/match");
+    const [english, other] = vocabularyWords.filter((w) => screen.queryByRole("button", { name: w.english }));
+    await pair(english.english, other.hebrew);
+    expect(trickyButton()).toBeNull();
   });
 });
 
