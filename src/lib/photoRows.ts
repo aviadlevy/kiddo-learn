@@ -9,6 +9,7 @@ export interface OcrWord {
 
 /** A candidate review row read from photos. */
 export interface PhotoRow {
+  /** Empty for a Hebrew-only row the Word Bank doesn't know: the Parent fills it in before saving. */
   english: string;
   hebrew: string;
   /** Ticked when it looks like a real Word: it has Hebrew, or the Word Bank knows it. */
@@ -68,8 +69,8 @@ function readPhoto(words: OcrWord[], bank: VocabWord[]): PhotoRow[] {
     const [english, ...others] = phrases(row, "en");
     const hebrew = phrases(row, "he").join(" ");
     const candidates = english ? [{ english, hebrew }, ...others.map((e) => ({ english: e, hebrew: "" }))]
-      // A Hebrew-only row is kept only when the Word Bank knows that Hebrew; there's no English to key it by otherwise.
-      : byHebrew.has(hebrew) ? [{ english: byHebrew.get(hebrew)!.english, hebrew }] : [];
+      // A Hebrew-only row takes its English from the Word Bank; otherwise it's a row to fix, with the English left for the Parent.
+      : [{ english: byHebrew.get(hebrew)?.english ?? "", hebrew }];
     return candidates.map(({ english, hebrew }) => {
       const known = byEnglish.get(key(english));
       return known ? { english: known.english, hebrew: known.hebrew, ticked: true } : { english, hebrew, ticked: hebrew !== "" };
@@ -77,10 +78,13 @@ function readPhoto(words: OcrWord[], bank: VocabWord[]): PhotoRow[] {
   });
 }
 
-/** Adds `incoming` rows to `existing`; a row whose English is already there (ignoring case) fills in what's missing instead. */
+/** Whether two rows are the same Word: the same English ignoring case or, for rows to fix with no English, the same Hebrew. */
+const sameRow = (a: PhotoRow, b: PhotoRow) => (a.english || b.english ? key(a.english) === key(b.english) : a.hebrew === b.hebrew);
+
+/** Adds `incoming` rows to `existing`; a row already there (see sameRow) fills in what's missing instead. */
 export function mergeRows(existing: PhotoRow[], incoming: PhotoRow[]): PhotoRow[] {
   return incoming.reduce((rows, row) => {
-    const i = rows.findIndex((r) => key(r.english) === key(row.english));
+    const i = rows.findIndex((r) => sameRow(r, row));
     if (i < 0) return [...rows, row];
     const old = rows[i];
     return rows.map((r, j) => (j === i ? { ...old, hebrew: old.hebrew || row.hebrew, ticked: old.ticked || row.ticked } : r));

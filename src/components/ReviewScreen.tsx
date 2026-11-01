@@ -1,52 +1,54 @@
 import { useState } from "react";
 import { getCategoryLabel } from "@/data/learningData";
-
-/** One candidate Word on the review screen. Ticking, typing and photos all produce these. */
-export interface ReviewRow {
-  english: string;
-  hebrew: string;
-  emoji: string;
-  category: string;
-  ticked: boolean;
-  /** ✓ when the Word is already in the Word Bank; otherwise it's new and needs checking. */
-  inBank: boolean;
-}
+import type { ReviewRow, ShownRow } from "@/lib/reviewRows";
 
 const ALL = "All";
 const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 
-/** A new Word's row: the Parent fills in its Hebrew (required) and emoji (optional). */
-function NewWordRow({ row, onToggle, onEdit }: { row: ReviewRow; onToggle(): void; onEdit(changes: Partial<ReviewRow>): void }) {
+type RowChanges = Partial<Omit<ReviewRow, "id">>;
+
+/** One row: ticked or not, its Word Bank status, and its fields once open. A new row is always open, so its Hebrew can be filled in. */
+function Row({ row, onChange }: { row: ShownRow; onChange(changes: RowChanges): void }) {
+  // A row to fix has no English yet, so its Hebrew names it.
+  const label = row.english || row.hebrew;
+  const open = row.open || !row.inBank;
   return (
-    <li role="group" aria-label={row.english} className={`flex flex-col gap-2 rounded-xl px-4 py-2 ${row.ticked ? "bg-primary/15 ring-2 ring-primary" : "bg-accent/50"}`}>
+    <li role="group" aria-label={label} className={`flex flex-col gap-2 rounded-xl px-4 py-2 ${row.ticked ? "bg-primary/15 ring-2 ring-primary" : "bg-accent/50"}`}>
       <div className="flex min-h-10 items-center gap-3">
-        <input type="checkbox" checked={row.ticked} onChange={onToggle} aria-label={row.english} className="h-5 w-5 shrink-0 accent-primary" />
-        <span className="min-w-0 flex-1 font-display font-bold text-foreground" dir="ltr">{row.english}</span>
-        <span className="text-xs font-bold text-muted-foreground">חדשה · לבדוק</span>
+        <input type="checkbox" checked={row.ticked} onChange={() => onChange({ ticked: !row.ticked })} aria-label={label} className="h-5 w-5 shrink-0 accent-primary" />
+        {!open && <span className="text-2xl">{row.emoji}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="block font-display font-bold text-foreground" dir="ltr">{row.english || "?"}</span>
+          {!open && <span className="block text-sm text-muted-foreground">{row.hebrew}</span>}
+        </span>
+        <span className="text-xs font-bold text-muted-foreground">{row.inBank ? "✓" : "חדשה · לבדוק"}</span>
+        {!open && (
+          <button type="button" onClick={() => onChange({ open: true })} aria-label={`עריכת ${label}`} className="rounded-lg px-2 py-1 text-sm">✏️</button>
+        )}
       </div>
-      <div className="grid grid-cols-[1fr_5rem] gap-2">
-        <input value={row.hebrew} onChange={(e) => onEdit({ hebrew: e.target.value })} aria-label={`עברית ל-${row.english}`}
-          placeholder="עברית (חובה)" maxLength={60} dir="rtl" className={fieldClass} />
-        <input value={row.emoji} onChange={(e) => onEdit({ emoji: e.target.value })} aria-label={`אימוג׳י ל-${row.english}`}
-          placeholder="🙂" maxLength={16} className={`${fieldClass} text-center`} />
-      </div>
+      {open && (
+        <div className="grid grid-cols-[1fr_1fr_5rem] gap-2">
+          <input value={row.english} onChange={(e) => onChange({ english: e.target.value, open: true })} aria-label={`אנגלית ל-${label}`}
+            placeholder="English (חובה)" maxLength={60} dir="ltr" className={fieldClass} />
+          <input value={row.hebrew} onChange={(e) => onChange({ hebrew: e.target.value, open: true })} aria-label={`עברית ל-${label}`}
+            placeholder="עברית (חובה)" maxLength={60} dir="rtl" className={fieldClass} />
+          <input value={row.emoji} onChange={(e) => onChange({ emoji: e.target.value, open: true })} aria-label={`אימוג׳י ל-${label}`}
+            placeholder="🙂" maxLength={16} className={`${fieldClass} text-center`} />
+        </div>
+      )}
     </li>
   );
 }
 
-/** The one screen where a Parent ticks the Words that go into a Word List, filtered by category or search; new Words are filled in here. */
-export default function ReviewScreen({ rows, onToggle, onEdit }: {
-  rows: ReviewRow[];
-  onToggle(english: string): void;
-  onEdit(english: string, changes: Partial<ReviewRow>): void;
-}) {
+/** The one screen where a Parent ticks the Words that go into a Word List, filtered by category or search, and fixes any row before saving. */
+export default function ReviewScreen({ rows, onChange }: { rows: ShownRow[]; onChange(row: ShownRow, changes: RowChanges): void }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(ALL);
   const categories = [...new Set(rows.map((r) => r.category))];
   const query = search.trim().toLowerCase();
-  const shown = rows.filter((r) =>
-    (category === ALL || r.category === category)
-    && (!query || r.english.toLowerCase().includes(query) || r.hebrew.includes(query)));
+  // A row being edited stays shown even once its new English no longer matches the filter.
+  const shown = rows.filter((r) => r.open
+    || ((category === ALL || r.category === category) && (!query || r.english.toLowerCase().includes(query) || r.hebrew.includes(query))));
 
   return (
     <div className="flex flex-col gap-3" dir="rtl">
@@ -67,21 +69,7 @@ export default function ReviewScreen({ rows, onToggle, onEdit }: {
       <p className="text-sm text-muted-foreground">נבחרו <b className="text-primary">{rows.filter((r) => r.ticked).length}</b> מילים</p>
 
       <ul className="flex flex-col gap-2">
-        {shown.map((r) => !r.inBank ? (
-          <NewWordRow key={r.english} row={r} onToggle={() => onToggle(r.english)} onEdit={(changes) => onEdit(r.english, changes)} />
-        ) : (
-          <li key={r.english}>
-            <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-4 py-2 ${r.ticked ? "bg-primary/15 ring-2 ring-primary" : "bg-accent/50"}`}>
-              <input type="checkbox" checked={r.ticked} onChange={() => onToggle(r.english)} aria-label={r.english} className="h-5 w-5 shrink-0 accent-primary" />
-              <span className="text-2xl">{r.emoji}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-display font-bold text-foreground" dir="ltr">{r.english}</span>
-                <span className="block text-sm text-muted-foreground">{r.hebrew}</span>
-              </span>
-              <span className="text-xs font-bold text-muted-foreground">✓</span>
-            </label>
-          </li>
-        ))}
+        {shown.map((r) => <Row key={r.id} row={r} onChange={(changes) => onChange(r, changes)} />)}
       </ul>
       {shown.length === 0 && <p className="text-center text-sm text-muted-foreground">אין מילים מתאימות</p>}
     </div>

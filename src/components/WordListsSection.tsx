@@ -1,54 +1,35 @@
 import { useState } from "react";
-import type { VocabWord } from "@/data/learningData";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf, WordList } from "@/family/transport";
 import { wordKey } from "@/family/wordBank";
-import { photoRows, type PhotoRow } from "@/lib/photoRows";
-import ReviewScreen, { ReviewRow } from "./ReviewScreen";
+import { photoRows } from "@/lib/photoRows";
+import { addRows, changeRow, reviewSave, shownRows, startRows } from "@/lib/reviewRows";
+import ReviewScreen from "./ReviewScreen";
 
 const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const primaryButton = "rounded-xl bg-primary px-5 py-3 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
 const smallButton = "rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foreground disabled:opacity-50";
 
-const newWord = (english: string): VocabWord => ({ english, hebrew: "", emoji: "", category: "Custom" });
-
-/** Creates a Word List, or edits `list`, by ticking Words on the review screen or typing them one per line. */
+/** Creates a Word List, or edits `list`, by ticking Words on the review screen, typing them one per line, or reading photos. */
 function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
-  const { words, saveWordList, addWords } = useFamily();
+  const { words, saveWordList, addWords, editWord } = useFamily();
   const [name, setName] = useState(list?.name ?? "");
   const [testDate, setTestDate] = useState(list?.testDate ?? "");
-  const [ticked, setTicked] = useState(() => new Set(list?.words ?? []));
+  const [rows, setRows] = useState(() => startRows(list?.words ?? [], words));
   const [typed, setTyped] = useState("");
-  const bankKeys = new Set(words.map((w) => wordKey(w.english)));
-  // Words not in the Word Bank: typed ones, and list Words the Word Bank lost; saving adds them to it.
-  const [newWords, setNewWords] = useState(() => (list?.words ?? []).filter((key) => !bankKeys.has(key)).map(newWord));
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const bankRows: ReviewRow[] = words.map((w) => ({ ...w, ticked: ticked.has(wordKey(w.english)), inBank: true }));
-  const newRows: ReviewRow[] = newWords.map((w) => ({ ...w, ticked: ticked.has(wordKey(w.english)), inBank: false }));
-  const newToSave = newWords.filter((w) => ticked.has(wordKey(w.english)));
-  const missingHebrew = newToSave.some((w) => !w.hebrew.trim());
+  const shown = shownRows(rows, words);
+  const outcome = reviewSave(shown, words);
+  const problem = "problem" in outcome ? outcome.problem : null;
 
-  /** Ticks each typed line's Word, adding a new row for each Word the Word Bank doesn't have. */
+  /** Ticks each typed line's Word, adding a row for each one the review doesn't have yet. */
   const addTyped = () => {
-    const lines = typed.split("\n").map((l) => l.trim().replace(/\s+/g, " ")).filter(Boolean);
-    const seen = new Set([...bankKeys, ...newWords.map((w) => wordKey(w.english))]);
-    const fresh = lines.filter((english) => !seen.has(wordKey(english)) && seen.add(wordKey(english))).map(newWord);
-    setNewWords([...newWords, ...fresh]);
-    setTicked((prev) => new Set([...prev, ...lines.map(wordKey)]));
+    const lines = typed.split("\n").map((l) => l.trim()).filter(Boolean);
+    setRows((prev) => addRows(prev, lines.map((english) => ({ english, hebrew: "", ticked: true })), words));
     setTyped("");
-  };
-
-  /** Adds rows read from photos: matching rows are merged, not repeated; a new row keeps the first Hebrew read for it. */
-  const addPhotoRows = (rows: PhotoRow[]) => {
-    setNewWords((prev) => rows.filter((r) => !bankKeys.has(wordKey(r.english))).reduce((acc, r) => {
-      const same = acc.find((w) => wordKey(w.english) === wordKey(r.english));
-      if (!same) return [...acc, { ...newWord(r.english), hebrew: r.hebrew }];
-      return same.hebrew ? acc : acc.map((w) => (w === same ? { ...w, hebrew: r.hebrew } : w));
-    }, prev));
-    setTicked((prev) => new Set([...prev, ...rows.filter((r) => r.ticked).map((r) => wordKey(r.english))]));
   };
 
   /** Reads photos on the device; the OCR engine loads only now, on first use. */
@@ -60,7 +41,8 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
     setError(null);
     try {
       const { readPhotos } = await import("@/lib/ocr");
-      addPhotoRows(photoRows(await readPhotos(files), words));
+      const read = photoRows(await readPhotos(files), words);
+      setRows((prev) => addRows(prev, read, words));
     } catch {
       setError("לא הצלחנו לקרוא את התמונה. נסו שוב או הקלידו את המילים.");
     } finally {
@@ -68,23 +50,13 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
     }
   };
 
-  const editNew = (english: string, changes: Partial<VocabWord>) =>
-    setNewWords((prev) => prev.map((w) => (w.english === english ? { ...w, ...changes } : w)));
-
-  const toggle = (english: string) => {
-    const key = wordKey(english);
-    setTicked((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-  };
-
   const save = async () => {
+    if ("problem" in outcome) return;
     setBusy(true);
     const failed = await familyErrorOf(async () => {
-      if (newToSave.length) await addWords(newToSave.map((w) => ({ ...w, hebrew: w.hebrew.trim(), emoji: w.emoji.trim() })));
-      await saveWordList({ name: name.trim(), testDate: testDate || null, words: [...ticked] }, list?.id);
+      if (outcome.newWords.length) await addWords(outcome.newWords);
+      for (const word of outcome.editedWords) await editWord(word.english, word);
+      await saveWordList({ name: name.trim(), testDate: testDate || null, words: outcome.words }, list?.id);
     });
     setBusy(false);
     if (failed) setError(failed);
@@ -122,11 +94,11 @@ function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
         </label>
         {reading && <span role="status" className="text-sm font-semibold text-muted-foreground">קוראים את התמונה…</span>}
       </div>
-      <ReviewScreen rows={[...newRows, ...bankRows]} onToggle={toggle} onEdit={editNew} />
+      <ReviewScreen rows={shown} onChange={(row, changes) => setRows((prev) => changeRow(prev, row, changes, words))} />
       {/* Stays in reach of the thumb while scrolling a long Word Bank. */}
       <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-border bg-card px-5 py-3">
-        {missingHebrew && <p className="w-full text-sm font-bold text-destructive">מלאו עברית לכל מילה חדשה</p>}
-        <button onClick={save} disabled={busy || !name.trim() || ticked.size === 0 || missingHebrew} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
+        {problem && <p className="w-full text-sm font-bold text-destructive">{problem}</p>}
+        <button onClick={save} disabled={busy || !name.trim() || "problem" in outcome || outcome.words.length === 0} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
         <button onClick={onDone} disabled={busy} className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">ביטול</button>
       </div>
     </div>

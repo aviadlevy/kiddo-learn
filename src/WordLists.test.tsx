@@ -159,7 +159,8 @@ describe("Word Lists", () => {
     const box = { text: "box", confidence: 95, bbox: { x0: 0, y0: 0, x1: 100, y1: 50 } };
     const sad = { text: "sad", confidence: 95, bbox: { x0: 0, y0: 100, x1: 100, y1: 150 } };
     const sadHebrew = { text: "עצוב", confidence: 95, bbox: { x0: 400, y0: 100, x1: 500, y1: 150 } };
-    vi.mocked(readPhotos).mockResolvedValueOnce([worksheet as OcrWord[]]).mockResolvedValueOnce([[box, sad, sadHebrew]]);
+    const sharpenerHebrew = { text: "מחדד", confidence: 95, bbox: { x0: 400, y0: 200, x1: 500, y1: 250 } };
+    vi.mocked(readPhotos).mockResolvedValueOnce([worksheet as OcrWord[]]).mockResolvedValueOnce([[box, sad, sadHebrew, sharpenerHebrew]]);
     const photo = new File(["jpeg"], "page.jpg", { type: "image/jpeg" });
     const kv = memoryKV();
     await parentDevice(kv);
@@ -175,9 +176,51 @@ describe("Word Lists", () => {
     expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-sad")).value).toBe("עצוב");
     expect(screen.getAllByRole("checkbox", { name: "box" })).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    // Hebrew read with no English beside it is a row to fix: its English is needed before saving, or it's unticked.
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "שמירת הרשימה" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "נס" }));
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("אנגלית ל-מחדד"), { target: { value: "sharpener" } });
+    expect(save.disabled).toBe(false);
+
+    fireEvent.click(save);
     const saved = await within(listsSection()).findByRole("group", { name: "Classroom" }, { timeout: 3000 });
-    expect(within(saved).getByText("10 מילים")).toBeTruthy();
+    expect(within(saved).getByText("11 מילים")).toBeTruthy();
+  });
+
+  it("every review row can be edited before saving, and a changed English is matched against the Word Bank again", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+    fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Fixed" } });
+    fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "Dgo" } });
+    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+
+    // A typo fixed: the row is now the Word Bank's Dog, ✓ with its Hebrew.
+    fireEvent.change(screen.getByLabelText("אנגלית ל-Dgo"), { target: { value: "dog" } });
+    const dog = screen.getByRole("group", { name: "dog" });
+    expect(within(dog).getByText("✓")).toBeTruthy();
+    expect(within(dog).getByLabelText<HTMLInputElement>("עברית ל-dog").value).toBe("כלב");
+
+    // A ✓ row renamed to an English the Word Bank lacks becomes a new Word to check, keeping its Hebrew.
+    fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: "Cat" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cat" }));
+    fireEvent.click(screen.getByRole("button", { name: "עריכת Cat" }));
+    fireEvent.change(screen.getByLabelText("אנגלית ל-Cat"), { target: { value: "Kitty" } });
+    expect(within(screen.getByRole("group", { name: "Kitty" })).getByText("חדשה · לבדוק")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("עברית ל-Kitty").value).toBe("חתול");
+
+    // A ✓ row's Hebrew fixed here is fixed in the Word Bank.
+    fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: "Sun" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sun" }));
+    fireEvent.click(screen.getByRole("button", { name: "עריכת Sun" }));
+    fireEvent.change(screen.getByLabelText("עברית ל-Sun"), { target: { value: "שמשון" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    expect(within(await within(listsSection()).findByRole("group", { name: "Fixed" })).getByText("3 מילים")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Kitty" })).getByText("חתול")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Cat" })).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Sun" })).getByText("שמשון")).toBeTruthy();
   });
 
   it("refuses to delete a Word that would leave the Active List with 1 Word, and keeps the Word", async () => {

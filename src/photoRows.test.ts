@@ -23,7 +23,11 @@ describe("Photo reading: the worksheet photo", () => {
 
   it("leaves \"Good luck!\" and misread Hebrew unticked, and drops stray characters", () => {
     expect(rows.filter((r) => !r.ticked).map((r) => r.english)).toEqual(["NINN", "NOD", "Good luck"]);
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(13);
+  });
+
+  it("keeps Hebrew it can't pair with English as a row to fix, rather than dropping it", () => {
+    expect(rows.filter((r) => !r.english)).toEqual([{ english: "", hebrew: "נס", ticked: true }]);
   });
 });
 
@@ -42,8 +46,11 @@ describe("Photo reading: hand-made cases", () => {
     expect(photoRows([[word("a", 0, 1), word("12", 0, 2), word("blurry", 0, 3, 40), word("Привет", 0, 4), word("—", 0, 5)]], [])).toEqual([]);
   });
 
-  it("keeps a Hebrew-only row when the Word Bank knows the Hebrew, and drops it otherwise", () => {
-    expect(photoRows([[word("כדור", 400, 1), word("מחדד", 400, 2)]], bank)).toEqual([{ english: "Ball", hebrew: "כדור", ticked: true }]);
+  it("fills a Hebrew-only row's English from the Word Bank, or keeps it as a row to fix with no English", () => {
+    expect(photoRows([[word("כדור", 400, 1), word("מחדד", 400, 2)], [word("מחדד", 400, 1)]], bank)).toEqual([
+      { english: "Ball", hebrew: "כדור", ticked: true },
+      { english: "", hebrew: "מחדד", ticked: true },
+    ]);
   });
 
   it("marks a Word Bank match ticked with the Word Bank's Hebrew, ignoring case", () => {
