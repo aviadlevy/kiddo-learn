@@ -1,22 +1,64 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf, WordList } from "@/family/transport";
 import { wordKey } from "@/family/wordBank";
+import { isPlainObject } from "@/lib/isPlainObject";
 import { photoRows } from "@/lib/photoRows";
-import { addRows, changeRow, reviewSave, shownRows, startRows } from "@/lib/reviewRows";
+import { addRows, changeRow, ReviewRow, reviewSave, shownRows, startRows } from "@/lib/reviewRows";
 import ReviewScreen from "./ReviewScreen";
+
+/** A list being made or edited, kept on the device so it survives a phone reloading the page in the background. */
+interface Draft {
+  /** The list being edited, or null for a new one. */
+  listId: string | null;
+  name: string;
+  testDate: string;
+  typed: string;
+  rows: ReviewRow[];
+}
+
+const DRAFT_KEY = "word-list-draft";
+
+const isRow = (r: unknown): r is ReviewRow => isPlainObject(r)
+  && ["id", "english", "hebrew", "emoji", "category"].every((k) => typeof r[k] === "string")
+  && typeof r.ticked === "boolean" && typeof r.open === "boolean";
+
+const isDraft = (d: unknown): d is Draft => isPlainObject(d)
+  && (d.listId === null || typeof d.listId === "string")
+  && typeof d.name === "string" && typeof d.testDate === "string" && typeof d.typed === "string"
+  && Array.isArray(d.rows) && d.rows.every(isRow);
+
+function loadDraft(): Draft | null {
+  try {
+    const draft: unknown = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+    return isDraft(draft) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(draft: Draft | null) {
+  try {
+    if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Storage blocked or full: the draft just won't survive a reload.
+  }
+}
 
 const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const primaryButton = "rounded-xl bg-primary px-5 py-3 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
 const smallButton = "rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foreground disabled:opacity-50";
 
 /** Creates a Word List, or edits `list`, by ticking Words on the review screen, typing them one per line, or reading photos. */
-function WordListEditor({ list, onDone }: { list?: WordList; onDone(): void }) {
+function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draft; onDone(): void }) {
   const { words, saveWordList, addWords, editWord } = useFamily();
-  const [name, setName] = useState(list?.name ?? "");
-  const [testDate, setTestDate] = useState(list?.testDate ?? "");
-  const [rows, setRows] = useState(() => startRows(list?.words ?? [], words));
-  const [typed, setTyped] = useState("");
+  const [name, setName] = useState(draft?.name ?? list?.name ?? "");
+  const [testDate, setTestDate] = useState(draft?.testDate ?? list?.testDate ?? "");
+  const [rows, setRows] = useState(() => draft?.rows ?? startRows(list?.words ?? [], words));
+  const [typed, setTyped] = useState(draft?.typed ?? "");
+
+  useEffect(() => saveDraft({ listId: list?.id ?? null, name, testDate, typed, rows }), [list?.id, name, testDate, typed, rows]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,9 +171,22 @@ function ListRow({ label, name, detail, mockTest, tricky = [], active, busy, onA
 /** Settings → Word Lists: a Parent Device prepares lists and picks the Active List. */
 export default function WordListsSection() {
   const { family, words, wordLists, activeList, setActiveList, deleteWordList, isTricky, mockTests } = useFamily();
-  const [editing, setEditing] = useState<WordList | "new" | null>(null);
+  // Reopen a list left mid-edit, unless the list it edits is gone.
+  const [draft, setDraft] = useState(() => {
+    const saved = loadDraft();
+    return saved && (saved.listId === null || wordLists.some((l) => l.id === saved.listId)) ? saved : null;
+  });
+  const [editing, setEditing] = useState<WordList | "new" | null>(() =>
+    !draft ? null : draft.listId === null ? "new" : wordLists.find((l) => l.id === draft.listId)!);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The restored draft is used once: a later edit starts from the saved list.
+  const stopEditing = () => {
+    saveDraft(null);
+    setDraft(null);
+    setEditing(null);
+  };
 
   if (family.role === "child") return null;
 
@@ -162,7 +217,8 @@ export default function WordListsSection() {
       {family.role === "guest" && <p className="text-muted-foreground">צרו משפחה או הצטרפו עם קוד כדי להכין רשימות מילים למבחן.</p>}
 
       {family.role === "parent" && editing && (
-        <WordListEditor key={editing === "new" ? "new" : editing.id} list={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />
+        <WordListEditor key={editing === "new" ? "new" : editing.id} list={editing === "new" ? undefined : editing}
+          draft={draft && draft.listId === (editing === "new" ? null : editing.id) ? draft : undefined} onDone={stopEditing} />
       )}
 
       {family.role === "parent" && !editing && (

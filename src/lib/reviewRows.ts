@@ -37,7 +37,9 @@ export interface ReviewSave {
 const NEW_CATEGORY = "Custom";
 
 let lastId = 0;
-const newId = () => `row-${++lastId}`;
+// The page's start time keeps ids unique across reloads, since a draft review's rows are restored after one.
+const pageStart = Date.now().toString(36);
+const newId = () => `row-${pageStart}-${++lastId}`;
 
 const byKey = (bank: VocabWord[]) => new Map(bank.map((w) => [wordKey(w.english), w]));
 const cleanEnglish = (english: string) => english.trim().replace(/\s+/g, " ");
@@ -45,8 +47,11 @@ const cleanEnglish = (english: string) => english.trim().replace(/\s+/g, " ");
 const bankRow = (id: string, w: VocabWord, ticked: boolean): ReviewRow =>
   ({ id, english: w.english, hebrew: w.hebrew, emoji: w.emoji, category: w.category, ticked, open: false });
 
+// Typed and photo lines arrive lowercase; built-in Words start with a capital, so new ones should too.
+const capitalized = (english: string) => english.charAt(0).toUpperCase() + english.slice(1);
+
 const newRow = (english: string, hebrew: string, ticked: boolean): ReviewRow =>
-  ({ id: newId(), english, hebrew, emoji: "", category: NEW_CATEGORY, ticked, open: true });
+  ({ id: newId(), english: capitalized(english), hebrew, emoji: "", category: NEW_CATEGORY, ticked, open: true });
 
 /** The rows a review starts with: a list's Words, as found in the Word Bank or new (a list Word the Word Bank lost). */
 export function startRows(keys: string[], bank: VocabWord[]): ReviewRow[] {

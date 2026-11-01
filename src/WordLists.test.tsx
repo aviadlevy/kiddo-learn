@@ -53,6 +53,71 @@ const banner = () => screen.queryByRole("status", { name: "Active List" })?.text
 describe("Word Lists", () => {
   afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
+  it("a list being made survives the phone reloading the page, e.g. after switching apps, until it's saved or cancelled", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+    fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Test Nov 5" } });
+    fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "dog\npencil case" } });
+    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+    fireEvent.change(screen.getByLabelText("עברית ל-Pencil case"), { target: { value: "קלמר" } });
+
+    reopenApp(kv, "/settings");
+    expect(screen.getByLabelText<HTMLInputElement>("שם הרשימה").value).toBe("Test Nov 5");
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Dog" }).checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("עברית ל-Pencil case").value).toBe("קלמר");
+
+    // Rows added after the reload are distinct from the restored ones.
+    fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "blackboard" } });
+    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+    fireEvent.change(screen.getByLabelText("עברית ל-Blackboard"), { target: { value: "לוח" } });
+    expect(screen.getByLabelText<HTMLInputElement>("עברית ל-Pencil case").value).toBe("קלמר");
+    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    expect(within(await within(listsSection()).findByRole("group", { name: "Test Nov 5" })).getByText(/3 מילים/)).toBeTruthy();
+
+    reopenApp(kv, "/settings");
+    expect(screen.queryByLabelText("שם הרשימה")).toBeNull();
+  });
+
+  it("Words added to a list and saved are there when the list is edited again", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    await createList("Test Nov 5", ["Dog", "Cat"]);
+
+    const addAndSave = async (word: string, count: number) => {
+      fireEvent.click(within(listRow("Test Nov 5")).getByRole("button", { name: "עריכה" }));
+      fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: word } });
+      fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+      fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+      expect(within(await within(listsSection()).findByRole("group", { name: "Test Nov 5" })).getByText(new RegExp(`${count} מילים`))).toBeTruthy();
+    };
+    await addAndSave("Sun", 3);
+
+    // The page reloads mid-edit (the phone switched apps), then the edit is saved and the list opened again.
+    fireEvent.click(within(listRow("Test Nov 5")).getByRole("button", { name: "עריכה" }));
+    reopenApp(kv, "/settings");
+    fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "Moon" } });
+    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    expect(within(await within(listsSection()).findByRole("group", { name: "Test Nov 5" })).getByText(/4 מילים/)).toBeTruthy();
+
+    fireEvent.click(within(listRow("Test Nov 5")).getByRole("button", { name: "עריכה" }));
+    for (const word of ["Dog", "Cat", "Sun", "Moon"]) expect(screen.getByRole<HTMLInputElement>("checkbox", { name: word }).checked).toBe(true);
+  });
+
+  it("cancelling a list being made throws its draft away", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+    fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Scrap" } });
+    fireEvent.click(screen.getByRole("button", { name: "ביטול" }));
+
+    reopenApp(kv, "/settings");
+    expect(screen.queryByLabelText("שם הרשימה")).toBeNull();
+    fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+    expect(screen.getByLabelText<HTMLInputElement>("שם הרשימה").value).toBe("");
+  });
+
   it("a Parent ticks Words into a list and makes it active; the Child Device shows the banner and plays only those Words", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
@@ -168,13 +233,13 @@ describe("Word Lists", () => {
     fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Classroom" } });
 
     fireEvent.change(screen.getByLabelText("📷 צילום"), { target: { files: [photo] } });
-    expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-pencil case")).value).toBe("קלמר");
+    expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-Pencil case")).value).toBe("קלמר");
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Ball" }).checked).toBe(true);
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Good luck" }).checked).toBe(false);
 
     fireEvent.change(screen.getByLabelText("🖼️ מהגלריה"), { target: { files: [photo] } });
-    expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-sad")).value).toBe("עצוב");
-    expect(screen.getAllByRole("checkbox", { name: "box" })).toHaveLength(1);
+    expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-Sad")).value).toBe("עצוב");
+    expect(screen.getAllByRole("checkbox", { name: "Box" })).toHaveLength(1);
 
     // Hebrew read with no English beside it is a row to fix: its English is needed before saving, or it's unticked.
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "שמירת הרשימה" });
