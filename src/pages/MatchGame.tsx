@@ -1,0 +1,247 @@
+import { useState, useCallback, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useVocab } from "@/context/VocabContext";
+import { getCategoryLabel } from "@/data/learningData";
+import { speak } from "@/lib/speech";
+import { RotateCcw, Trophy, Volume2, Check, X } from "lucide-react";
+import DifficultySelector from "@/components/DifficultySelector";
+import CollapsibleSection from "@/components/CollapsibleSection";
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export default function MatchGame() {
+  const { activeWords } = useVocab();
+  const categories = ["All", ...new Set(activeWords.map((w) => w.category))];
+  const [category, setCategory] = useState("All");
+
+  const filteredWords = useMemo(
+    () => category === "All" ? activeWords : activeWords.filter((w) => w.category === category),
+    [category, activeWords]
+  );
+
+  const ROUND_SIZE = 5;
+
+  const buildRound = useCallback(() => {
+    const pool = shuffleArray(filteredWords);
+    const selected = pool.slice(0, Math.min(ROUND_SIZE, pool.length));
+    return {
+      words: selected,
+      shuffledHebrew: shuffleArray(selected.map((w) => ({ english: w.english, hebrew: w.hebrew }))),
+    };
+  }, [filteredWords]);
+
+  const [round, setRound] = useState(() => buildRound());
+  const [selectedEnglish, setSelectedEnglish] = useState<string | null>(null);
+  const [matched, setMatched] = useState<Set<string>>(new Set());
+  const [wrongPair, setWrongPair] = useState<{ english: string; hebrew: string } | null>(null);
+  const [score, setScore] = useState(0);
+  const [totalRounds, setTotalRounds] = useState(0);
+  const [moves, setMoves] = useState(0);
+
+  const isRoundComplete = matched.size === round.words.length;
+
+  const startNewRound = useCallback(() => {
+    const newRound = buildRound();
+    setRound(newRound);
+    setSelectedEnglish(null);
+    setMatched(new Set());
+    setWrongPair(null);
+  }, [buildRound]);
+
+  const handleRestart = () => {
+    setScore(0);
+    setTotalRounds(0);
+    setMoves(0);
+    startNewRound();
+  };
+
+  const handleNextRound = () => {
+    setTotalRounds((t) => t + 1);
+    startNewRound();
+  };
+
+  const handleEnglishClick = (english: string) => {
+    if (matched.has(english) || wrongPair) return;
+    setSelectedEnglish(english === selectedEnglish ? null : english);
+    speak(english);
+  };
+
+  const handleHebrewClick = (hebrew: string, correctEnglish: string) => {
+    if (!selectedEnglish || wrongPair) return;
+    if (matched.has(correctEnglish)) return;
+
+    setMoves((m) => m + 1);
+
+    if (selectedEnglish === correctEnglish) {
+      // Correct match
+      setMatched((prev) => new Set([...prev, correctEnglish]));
+      setScore((s) => s + 1);
+      setSelectedEnglish(null);
+    } else {
+      // Wrong match
+      setWrongPair({ english: selectedEnglish, hebrew });
+      setTimeout(() => {
+        setWrongPair(null);
+        setSelectedEnglish(null);
+      }, 800);
+    }
+  };
+
+  if (filteredWords.length < 2) {
+    return (
+      <div className="container mx-auto px-4 py-8 text-center">
+        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">🔗 Match Game</h1>
+        <p className="font-body text-lg text-muted-foreground" dir="rtl">
+          צריך לפחות 2 מילים פעילות כדי לשחק. הפעילו מילים בהגדרות.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
+        🔗 Match Game
+      </h1>
+      <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
+        התאימו את המילה באנגלית לתרגום בעברית
+      </p>
+
+      <DifficultySelector />
+
+      <CollapsibleSection storageKey="ui-category-open" label="קטגוריה">
+        <div className="flex flex-wrap justify-center gap-2">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => {
+                setCategory(cat);
+                setTimeout(() => {
+                  handleRestart();
+                }, 0);
+              }}
+              className={`rounded-full px-4 py-2 font-body text-sm font-semibold transition-colors ${
+                category === cat
+                  ? "bg-primary text-primary-foreground shadow-md"
+                  : "bg-muted text-muted-foreground hover:bg-border"
+              }`}
+            >
+              {getCategoryLabel(cat)}
+            </button>
+          ))}
+        </div>
+      </CollapsibleSection>
+
+      {/* Stats bar */}
+      <div className="mx-auto mb-6 flex max-w-xl items-center justify-between rounded-2xl bg-card p-4 shadow-md">
+        <p className="font-body text-sm text-muted-foreground" dir="rtl">
+          ניקוד: <span className="font-bold text-primary">{score}</span>
+        </p>
+        <p className="font-body text-sm text-muted-foreground" dir="rtl">
+          מהלכים: <span className="font-bold text-primary">{moves}</span>
+        </p>
+        <button
+          onClick={handleRestart}
+          className="flex items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 font-body text-sm font-bold text-muted-foreground transition-transform hover:scale-105"
+        >
+          <RotateCcw className="h-4 w-4" />
+          <span dir="rtl">התחל מחדש</span>
+        </button>
+      </div>
+
+      {/* Round complete */}
+      <AnimatePresence>
+        {isRoundComplete && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            className="mx-auto mb-8 max-w-md rounded-3xl bg-gradient-to-br from-primary to-accent p-8 text-center shadow-xl"
+          >
+            <Trophy className="mx-auto mb-3 h-12 w-12 text-secondary" />
+            <h2 className="mb-2 font-display text-2xl font-bold text-primary-foreground" dir="rtl">
+              כל הכבוד! 🎉
+            </h2>
+            <p className="mb-4 font-body text-primary-foreground/80" dir="rtl">
+              התאמתם את כל הזוגות!
+            </p>
+            <button
+              onClick={handleNextRound}
+              className="rounded-xl bg-card px-6 py-3 font-body font-bold text-primary shadow-md transition-transform hover:scale-105"
+            >
+              <span dir="rtl">▶ סיבוב הבא</span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Game board */}
+      <div className="mx-auto max-w-2xl grid grid-cols-2 gap-6">
+        {/* English column */}
+        <div className="space-y-3">
+          <h3 className="text-center font-display text-lg font-bold text-primary">English</h3>
+          {round.words.map((word) => {
+            const isMatched = matched.has(word.english);
+            const isSelected = selectedEnglish === word.english;
+            const isWrong = wrongPair?.english === word.english;
+
+            return (
+              <motion.button
+                key={word.english}
+                onClick={() => handleEnglishClick(word.english)}
+                whileTap={!isMatched ? { scale: 0.95 } : {}}
+                className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 font-display text-lg font-bold shadow-sm transition-all ${
+                  isMatched
+                    ? "bg-fun-green/20 border-2 border-fun-green text-fun-green"
+                    : isWrong
+                    ? "bg-destructive/20 border-2 border-destructive text-destructive animate-shake"
+                    : isSelected
+                    ? "bg-primary text-primary-foreground border-2 border-primary shadow-lg scale-105"
+                    : "bg-card border-2 border-border text-foreground hover:border-primary/50 hover:shadow-md cursor-pointer"
+                }`}
+              >
+                <span>{word.english}</span>
+                {isMatched && <Check className="h-5 w-5" />}
+              </motion.button>
+            );
+          })}
+        </div>
+
+        {/* Hebrew column */}
+        <div className="space-y-3">
+          <h3 className="text-center font-display text-lg font-bold text-accent" dir="rtl">עברית</h3>
+          {round.shuffledHebrew.map((item) => {
+            const isMatched = matched.has(item.english);
+            const isWrong = wrongPair?.hebrew === item.hebrew && !isMatched;
+
+            return (
+              <motion.button
+                key={item.english}
+                onClick={() => handleHebrewClick(item.hebrew, item.english)}
+                whileTap={!isMatched ? { scale: 0.95 } : {}}
+                className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 font-body text-lg font-bold shadow-sm transition-all ${
+                  isMatched
+                    ? "bg-fun-green/20 border-2 border-fun-green text-fun-green"
+                    : isWrong
+                    ? "bg-destructive/20 border-2 border-destructive text-destructive"
+                    : "bg-card border-2 border-border text-foreground hover:border-accent/50 hover:shadow-md cursor-pointer"
+                }`}
+                dir="rtl"
+              >
+                <span>{item.hebrew}</span>
+                {isMatched && <Check className="h-5 w-5" />}
+              </motion.button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

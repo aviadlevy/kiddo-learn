@@ -1,0 +1,264 @@
+import { Link, useLocation } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { useState, useRef, useEffect } from "react";
+import { Menu, X, ChevronDown } from "lucide-react";
+
+interface NavSection {
+  label: string;
+  items: { path: string; label: string }[];
+}
+
+const sections: NavSection[] = [
+  {
+    label: "📘 למידה",
+    items: [
+      { path: "/letters", label: "🔤 אותיות" },
+      { path: "/vocabulary", label: "📚 מילים" },
+      { path: "/reading", label: "📖 קריאה" },
+    ],
+  },
+  {
+    label: "🎮 משחקים",
+    items: [
+      { path: "/memory", label: "🧠 זיכרון" },
+      { path: "/match", label: "🔗 התאמה" },
+      { path: "/spelling", label: "✏️ איות" },
+    ],
+  },
+];
+
+const standaloneItems = [
+  { path: "/", label: "🏠 בית" },
+  { path: "/settings", label: "⚙️ הגדרות" },
+];
+
+function DesktopDropdown({ section, currentPath }: { section: NavSection; currentPath: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const timeout = useRef<ReturnType<typeof setTimeout>>();
+
+  const hasActive = section.items.some((i) => i.path === currentPath);
+
+  const handleEnter = () => {
+    clearTimeout(timeout.current);
+    setOpen(true);
+  };
+  const handleLeave = () => {
+    timeout.current = setTimeout(() => setOpen(false), 150);
+  };
+
+  useEffect(() => () => clearTimeout(timeout.current), []);
+
+  return (
+    <div ref={ref} className="relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className={`flex items-center gap-1 rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+          hasActive
+            ? "bg-primary text-primary-foreground"
+            : "text-foreground hover:bg-muted"
+        }`}
+      >
+        <span>{section.label}</span>
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15 }}
+            className="absolute left-0 top-full z-50 mt-1 min-w-[160px] rounded-xl border border-border bg-card p-1.5 shadow-lg"
+          >
+            {section.items.map((item) => {
+              const isActive = currentPath === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setOpen(false)}
+                  className={`block rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default function NavBar() {
+  const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
+
+  return (
+    <nav className="sticky top-0 z-50 border-b border-border bg-card/90 shadow-sm backdrop-blur-md">
+      <div className="container mx-auto flex items-center justify-between px-4 py-3">
+        <Link to="/" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
+          <motion.span
+            className="text-3xl"
+            animate={{ rotate: [0, 10, -10, 0] }}
+            transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
+          >
+            ⭐
+          </motion.span>
+          <span className="font-display text-2xl font-bold text-primary">English Fun</span>
+        </Link>
+
+        {/* Desktop nav */}
+        <div className="hidden items-center gap-1 sm:flex">
+          {standaloneItems
+            .filter((i) => i.path === "/")
+            .map((item) => {
+              const isActive = location.pathname === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                    isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+
+          {sections.map((section) => (
+            <DesktopDropdown key={section.label} section={section} currentPath={location.pathname} />
+          ))}
+
+          {standaloneItems
+            .filter((i) => i.path === "/settings")
+            .map((item) => {
+              const isActive = location.pathname === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                    isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+        </div>
+
+        {/* Mobile hamburger */}
+        <button
+          className="rounded-lg p-2 text-foreground transition-colors hover:bg-muted sm:hidden"
+          onClick={() => setMobileOpen((v) => !v)}
+          aria-label="Toggle menu"
+        >
+          {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        </button>
+      </div>
+
+      {/* Mobile menu */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden border-t border-border bg-card sm:hidden"
+          >
+            <div className="flex flex-col gap-1 px-4 py-3">
+              {/* Home */}
+              <Link
+                to="/"
+                onClick={() => setMobileOpen(false)}
+                className={`rounded-xl px-4 py-3 font-body text-base font-semibold transition-colors ${
+                  location.pathname === "/"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                🏠 בית
+              </Link>
+
+              {/* Sections */}
+              {sections.map((section) => {
+                const isExpanded = mobileExpanded === section.label;
+                const hasActive = section.items.some((i) => i.path === location.pathname);
+                return (
+                  <div key={section.label}>
+                    <button
+                      onClick={() => setMobileExpanded(isExpanded ? null : section.label)}
+                      className={`flex w-full items-center justify-between rounded-xl px-4 py-3 font-body text-base font-semibold transition-colors ${
+                        hasActive && !isExpanded
+                          ? "bg-primary/10 text-primary"
+                          : "text-foreground hover:bg-muted"
+                      }`}
+                    >
+                      <span>{section.label}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                    <AnimatePresence>
+                      {isExpanded && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="flex flex-col gap-1 py-1 pr-4 pl-6">
+                            {section.items.map((item) => {
+                              const isActive = location.pathname === item.path;
+                              return (
+                                <Link
+                                  key={item.path}
+                                  to={item.path}
+                                  onClick={() => setMobileOpen(false)}
+                                  className={`rounded-xl px-4 py-2.5 font-body text-sm font-semibold transition-colors ${
+                                    isActive
+                                      ? "bg-primary text-primary-foreground"
+                                      : "text-foreground hover:bg-muted"
+                                  }`}
+                                >
+                                  {item.label}
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+
+              {/* Settings */}
+              <Link
+                to="/settings"
+                onClick={() => setMobileOpen(false)}
+                className={`rounded-xl px-4 py-3 font-body text-base font-semibold transition-colors ${
+                  location.pathname === "/settings"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground hover:bg-muted"
+                }`}
+              >
+                ⚙️ הגדרות
+              </Link>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </nav>
+  );
+}

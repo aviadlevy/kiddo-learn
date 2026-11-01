@@ -1,0 +1,400 @@
+import { useState, useRef } from "react";
+import { motion } from "framer-motion";
+import { useVocab } from "@/context/VocabContext";
+import { vocabularyWords as defaultWords, getCategoryLabel } from "@/data/learningData";
+import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
+import { speak } from "@/lib/speech";
+
+const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "🚗", "📱", "🎨", "💡", "🧸", "🐕", "🐱", "🐦", "🌳", "⭐", "❤️", "🎵", "🏠", "🍎", "🌈", "👨", "👩", "🧒", "✋", "👁️", "🦁", "🐘", "🎯", "🔥", "💎"];
+
+const NEW_CATEGORY_VALUE = "__new__";
+
+export default function Settings() {
+  const { allWords, enabledSet, toggleWord, enableAll, disableAll, addCustomWord, removeCustomWord, editWord, customWords } = useVocab();
+
+  const addFormRef = useRef<HTMLDivElement>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [addForCategory, setAddForCategory] = useState<string | null>(null);
+  const [newEnglish, setNewEnglish] = useState("");
+  const [newHebrew, setNewHebrew] = useState("");
+  const [newEmoji, setNewEmoji] = useState("📦");
+  const [newCategory, setNewCategory] = useState("Custom");
+  const [newCustomCategory, setNewCustomCategory] = useState("");
+  const [isNewCategory, setIsNewCategory] = useState(false);
+
+  // Edit state
+  const [editingWord, setEditingWord] = useState<string | null>(null);
+  const [editEnglish, setEditEnglish] = useState("");
+  const [editHebrew, setEditHebrew] = useState("");
+  const [editEmoji, setEditEmoji] = useState("");
+
+  const categories = [...new Set(allWords.map((w) => w.category))];
+  const customWordSet = new Set(customWords.map((w) => w.english));
+
+  const openAddForm = (category?: string) => {
+    setShowAdd(true);
+    setAddForCategory(category || null);
+    if (category) {
+      setNewCategory(category);
+      setIsNewCategory(false);
+    } else {
+      setNewCategory("Custom");
+      setIsNewCategory(false);
+    }
+    setNewEnglish("");
+    setNewHebrew("");
+    setNewEmoji("📦");
+    setNewCustomCategory("");
+    // Scroll to form after state update
+    setTimeout(() => {
+      addFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+  };
+
+  const handleCategorySelect = (value: string) => {
+    if (value === NEW_CATEGORY_VALUE) {
+      setIsNewCategory(true);
+      setNewCategory("");
+    } else {
+      setIsNewCategory(false);
+      setNewCategory(value);
+    }
+  };
+
+  const effectiveCategory = isNewCategory ? newCustomCategory.trim() : newCategory;
+
+  const handleAdd = () => {
+    if (!newEnglish.trim() || !newHebrew.trim() || !effectiveCategory) return;
+    addCustomWord({
+      english: newEnglish.trim(),
+      hebrew: newHebrew.trim(),
+      emoji: newEmoji,
+      category: effectiveCategory,
+    });
+    setNewEnglish("");
+    setNewHebrew("");
+    setNewEmoji("📦");
+    setShowAdd(false);
+    setAddForCategory(null);
+    setIsNewCategory(false);
+    setNewCustomCategory("");
+  };
+
+  const startEdit = (word: { english: string; hebrew: string; emoji: string }) => {
+    setEditingWord(word.english);
+    setEditEnglish(word.english);
+    setEditHebrew(word.hebrew);
+    setEditEmoji(word.emoji);
+  };
+
+  const saveEdit = (oldEnglish: string, category: string) => {
+    if (!editEnglish.trim() || !editHebrew.trim()) return;
+    editWord(oldEnglish, {
+      english: editEnglish.trim(),
+      hebrew: editHebrew.trim(),
+      emoji: editEmoji,
+      category,
+    });
+    setEditingWord(null);
+  };
+
+  const enabledCount = allWords.filter((w) => enabledSet.has(w.english)).length;
+
+  const renderAddForm = () => (
+    <motion.div
+      ref={addFormRef}
+      initial={{ opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="rounded-2xl bg-card p-6 shadow-lg"
+    >
+      <h3 className="mb-4 font-display text-xl font-bold text-foreground" dir="rtl">
+        ➕ מילה חדשה {addForCategory && <span className="text-primary">({getCategoryLabel(addForCategory)})</span>}
+      </h3>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="mb-1 block font-body text-sm font-semibold text-muted-foreground">
+            English Word
+          </label>
+          <input
+            value={newEnglish}
+            onChange={(e) => setNewEnglish(e.target.value)}
+            placeholder="e.g. Flower"
+            className="w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block font-body text-sm font-semibold text-muted-foreground" dir="rtl">
+            תרגום לעברית
+          </label>
+          <input
+            value={newHebrew}
+            onChange={(e) => setNewHebrew(e.target.value)}
+            placeholder="לדוגמה: פרח"
+            dir="rtl"
+            className="w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <label className="mb-2 block font-body text-sm font-semibold text-muted-foreground" dir="rtl">
+          בחרו אימוג׳י
+        </label>
+        <div className="mb-2 flex items-center gap-2">
+          <span className="text-3xl">{newEmoji}</span>
+          <input
+            value={newEmoji}
+            onChange={(e) => setNewEmoji(e.target.value)}
+            placeholder="הקלידו או הדביקו אימוג׳י"
+            className="w-32 rounded-xl border border-input bg-background px-3 py-2 text-center text-xl outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {EMOJI_QUICK.map((e) => (
+            <button
+              key={e}
+              onClick={() => setNewEmoji(e)}
+              className={`rounded-lg p-1.5 text-xl transition-all ${
+                newEmoji === e ? "bg-primary/20 ring-2 ring-primary scale-110" : "bg-muted hover:bg-border"
+              }`}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <label className="mb-1 block font-body text-sm font-semibold text-muted-foreground" dir="rtl">
+          קטגוריה
+        </label>
+        {addForCategory ? (
+          <p className="font-body font-bold text-foreground">{getCategoryLabel(addForCategory)}</p>
+        ) : (
+          <>
+            <div className="relative w-full max-w-xs">
+              <select
+                value={isNewCategory ? NEW_CATEGORY_VALUE : newCategory}
+                onChange={(e) => handleCategorySelect(e.target.value)}
+                className="w-full appearance-none rounded-xl border border-input bg-background px-4 py-2.5 pr-10 font-body text-foreground outline-none focus:ring-2 focus:ring-ring"
+              >
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {getCategoryLabel(cat)}
+                  </option>
+                ))}
+                <option value={NEW_CATEGORY_VALUE}>➕ קטגוריה חדשה...</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            </div>
+            {isNewCategory && (
+              <input
+                value={newCustomCategory}
+                onChange={(e) => setNewCustomCategory(e.target.value)}
+                placeholder="שם הקטגוריה החדשה"
+                className="mt-2 w-full max-w-xs rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring"
+              />
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="mt-5 flex gap-3">
+        <button
+          onClick={handleAdd}
+          disabled={!newEnglish.trim() || !newHebrew.trim() || !effectiveCategory}
+          className="flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105 disabled:opacity-50"
+        >
+          <Check className="h-4 w-4" /> הוסף
+        </button>
+        <button
+          onClick={() => { setShowAdd(false); setAddForCategory(null); setIsNewCategory(false); }}
+          className="flex items-center gap-1.5 rounded-xl bg-muted px-5 py-2.5 font-body font-bold text-muted-foreground transition-transform hover:scale-105"
+        >
+          <X className="h-4 w-4" /> ביטול
+        </button>
+      </div>
+    </motion.div>
+  );
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
+        ⚙️ Settings
+      </h1>
+      <p className="mb-6 text-center font-body text-lg text-muted-foreground" dir="rtl">
+        בחרו אילו מילים ללמוד והוסיפו מילים חדשות
+      </p>
+
+      {/* Stats & bulk actions */}
+      <div className="mx-auto mb-6 flex max-w-2xl items-center justify-between rounded-2xl bg-card p-4 shadow-md">
+        <p className="font-body text-sm text-muted-foreground" dir="rtl">
+          <span className="font-bold text-primary">{enabledCount}</span> מילים פעילות מתוך{" "}
+          <span className="font-bold">{allWords.length}</span>
+        </p>
+        <div className="flex gap-2">
+          <button onClick={enableAll} className="rounded-lg bg-fun-green px-3 py-1.5 text-sm font-bold text-card transition-transform hover:scale-105">
+            Select All
+          </button>
+          <button onClick={disableAll} className="rounded-lg bg-muted px-3 py-1.5 text-sm font-bold text-muted-foreground transition-transform hover:scale-105">
+            Clear All
+          </button>
+        </div>
+      </div>
+
+      {/* Add custom word (global) */}
+      <div className="mx-auto mb-8 max-w-2xl">
+        {!showAdd ? (
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => openAddForm()}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/30 bg-card p-4 font-body font-bold text-primary transition-colors hover:border-primary/60"
+          >
+            <Plus className="h-5 w-5" />
+            <span dir="rtl">הוסיפו מילה חדשה</span>
+          </motion.button>
+        ) : (
+          renderAddForm()
+        )}
+      </div>
+
+      {/* Word list by category */}
+      <div className="mx-auto max-w-2xl space-y-6">
+        {categories.map((cat) => {
+          const catWords = allWords.filter((w) => w.category === cat);
+          const catEnabled = catWords.filter((w) => enabledSet.has(w.english)).length;
+
+          return (
+            <div key={cat} className="rounded-2xl bg-card p-5 shadow-md">
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-display text-xl font-bold text-foreground">
+                    {getCategoryLabel(cat)}
+                  </h3>
+                  <button
+                    onClick={() => openAddForm(cat)}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20"
+                    title={`הוסף מילה ל-${cat}`}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+                <span className="rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground">
+                  {catEnabled}/{catWords.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {catWords.map((word) => {
+                  const isEnabled = enabledSet.has(word.english);
+                  const isCustom = customWordSet.has(word.english);
+                  const isEditing = editingWord === word.english;
+
+                  if (isEditing) {
+                    return (
+                      <div key={word.english} className="flex flex-col gap-2 rounded-xl bg-accent/30 px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-2xl">{editEmoji}</span>
+                          <input
+                            value={editEmoji}
+                            onChange={(e) => setEditEmoji(e.target.value)}
+                            className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-center text-lg outline-none focus:ring-2 focus:ring-ring"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {EMOJI_QUICK.map((e) => (
+                            <button
+                              key={e}
+                              onClick={() => setEditEmoji(e)}
+                              className={`rounded p-1 text-lg ${editEmoji === e ? "bg-primary/20 ring-1 ring-primary" : "hover:bg-muted"}`}
+                            >
+                              {e}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          value={editEnglish}
+                          onChange={(e) => setEditEnglish(e.target.value)}
+                          className="rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                          placeholder="English"
+                        />
+                        <input
+                          value={editHebrew}
+                          onChange={(e) => setEditHebrew(e.target.value)}
+                          dir="rtl"
+                          className="rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                          placeholder="עברית"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => saveEdit(word.english, cat)}
+                            className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                          >
+                            <Check className="h-3 w-3" /> שמירה
+                          </button>
+                          <button
+                            onClick={() => setEditingWord(null)}
+                            className="flex items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground"
+                          >
+                            <X className="h-3 w-3" /> ביטול
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={word.english}
+                      className={`flex items-center gap-3 rounded-xl px-4 py-3 transition-colors ${
+                        isEnabled ? "bg-accent/50" : "bg-muted/50 opacity-60"
+                      }`}
+                    >
+                      <button
+                        onClick={() => toggleWord(word.english)}
+                        className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md border-2 transition-colors ${
+                          isEnabled
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background"
+                        }`}
+                      >
+                        {isEnabled && <Check className="h-4 w-4" />}
+                      </button>
+                      <span className="text-2xl">{word.emoji}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display font-bold text-foreground">{word.english}</p>
+                        <p className="text-sm text-muted-foreground" dir="rtl">{word.hebrew}</p>
+                      </div>
+                      <button
+                        onClick={() => speak(word.english)}
+                        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        title="השמע מילה"
+                      >
+                        <Volume2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => startEdit(word)}
+                        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        title="ערוך מילה"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      {isCustom && (
+                        <button
+                          onClick={() => removeCustomWord(word.english)}
+                          className="rounded-lg p-1.5 text-destructive transition-colors hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
