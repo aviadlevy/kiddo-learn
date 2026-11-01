@@ -450,6 +450,30 @@ export async function writeWordBank(request: Request, env: Env) {
   return json(200, await familyState(kv, caller));
 }
 
+/**
+ * PUT /api/family/words/rename {from, to}: Parent Code only. A rename keeps the Word's identity, so the Child's progress follows it;
+ * merging onto a Word with its own progress keeps the lower count, so a Word Tricky under either name stays Tricky.
+ */
+export async function renameWordProgress(request: Request, env: Env) {
+  const kv = env.FAMILY_KV;
+  const caller = await authenticateParent(request, kv);
+  const body = await readBody(request);
+  const [from, to] = [body.from, body.to].map((v) => {
+    const key = trimmed(v).toLowerCase();
+    if (!key || key.length > MAX_WORD) throw new HttpError(400, `from and to must be 1-${MAX_WORD} characters`);
+    return key;
+  });
+  const childId = caller.family.childIds[0];
+  if (from !== to) {
+    const [moved, kept] = await Promise.all([from, to].map((w) => readRecord<number>(kv, progressKey(caller.family.id, childId, w))));
+    if (typeof moved === "number") {
+      await kv.put(progressKey(caller.family.id, childId, to), JSON.stringify(typeof kept === "number" ? Math.min(moved, kept) : moved));
+      await kv.delete(progressKey(caller.family.id, childId, from));
+    }
+  }
+  return json(200, await familyState(kv, caller));
+}
+
 /** PUT /api/family/progress {word, correctStreak}: Child Code only (ADR 0001: the Child Device is the one progress writer). */
 export async function saveProgress(request: Request, env: Env) {
   const kv = env.FAMILY_KV;

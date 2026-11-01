@@ -240,6 +240,38 @@ describe("Word Bank API", () => {
     expect((await api("PUT", "/api/family/words", { code: parentCode, body: write(kind, key, word) })).status).toBe(400);
     expect(await read()).toEqual({ added: {}, edits: {} });
   });
+
+  describe("renaming carries the Child's progress over", () => {
+    async function withProgress(streaks: Record<string, number>) {
+      const s = await setup();
+      await s.api("POST", "/api/family/lists", { code: s.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["puppy", "doggy"] }) });
+      for (const [word, correctStreak] of Object.entries(streaks)) {
+        await s.api("PUT", "/api/family/progress", { code: s.childCode, body: JSON.stringify({ word, correctStreak }) });
+      }
+      const rename = (from: string, to: string, code = s.parentCode) =>
+        s.api("PUT", "/api/family/words/rename", { code, body: JSON.stringify({ from, to }) });
+      const progress = async () => ((await (await s.api("GET", "/api/family", { code: s.parentCode })).json()) as { progress: unknown }).progress;
+      return { rename, progress, childCode: s.childCode };
+    }
+
+    it("moves a Word's progress to its new name", async () => {
+      const { rename, progress } = await withProgress({ dog: 1 });
+      expect((await rename("dog", "Puppy")).status).toBe(200);
+      expect(await progress()).toEqual({ puppy: 1 });
+    });
+
+    it("a merge keeps the lower count, so a Word Tricky under either name stays Tricky", async () => {
+      const { rename, progress } = await withProgress({ dog: 0, puppy: 2 });
+      await rename("dog", "puppy");
+      expect(await progress()).toEqual({ puppy: 0 });
+    });
+
+    it("needs the Parent Code", async () => {
+      const { rename, progress, childCode } = await withProgress({ dog: 1 });
+      expect((await rename("dog", "puppy", childCode)).status).toBe(403);
+      expect(await progress()).toEqual({});
+    });
+  });
 });
 
 describe("Progress API", () => {

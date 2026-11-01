@@ -63,6 +63,8 @@ export interface FamilyTransport {
   setActiveList(code: string, id: string | null): Promise<FamilyState>;
   /** Saves or deletes one synced Word Bank entry. */
   writeWord(code: string, write: WordWrite): Promise<FamilyState>;
+  /** Moves the Child's progress on a renamed Word to its new name. Parent Device only. */
+  renameProgress(code: string, from: string, to: string): Promise<FamilyState>;
   /** Records a Word's correct answers in a row since its last Mistake. Child Device only. */
   saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
   /** A Guest Device's progress, kept on the device. */
@@ -219,6 +221,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
     setActiveList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id } })),
     writeWord: async (code, write) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words", { code, body: write })),
+    renameProgress: async (code, from, to) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words/rename", { code, body: { from, to } })),
     saveProgress: async (code, word, correctStreak) => {
       await requestApi(fetchApi, "PUT", "/api/family/progress", { code, body: { word, correctStreak } });
     },

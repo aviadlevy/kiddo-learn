@@ -231,6 +231,15 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     editWord: async (previousEnglish, word) => {
       const [from, to] = [wordKey(previousEnglish), wordKey(word.english)];
       await changeWordBank(editWord(builtInWords, delta, previousEnglish, word), (keys) => keys.map((k) => (k === from ? to : k)));
+      if (from === to) return;
+      // A rename keeps the Word's progress; on a merge the lower count wins, so a Word Tricky under either name stays Tricky.
+      if (membership) return parentWrite((code) => transport.renameProgress(code, from, to));
+      const known = transport.loadGuestProgress();
+      if (known[from] === undefined) return;
+      const { [from]: moved, ...rest } = known;
+      const next = { ...rest, [to]: Math.min(moved, known[to] ?? moved) };
+      transport.saveGuestProgress(next);
+      setGuestProgress(next);
     },
     deleteWord: async (english) => {
       const key = wordKey(english);
