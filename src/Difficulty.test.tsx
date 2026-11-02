@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { vocabularyWords } from "./data/learningData";
 import { createDeviceTransport } from "./family/transport";
@@ -157,7 +157,7 @@ function revealAll() {
 }
 
 describe("Memory pairs English Words with their Hebrew", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; });
+  afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; vi.restoreAllMocks(); });
 
   it("on All Words at Easy shows no medium or hard Word", () => {
     guestAt("easy", "/memory");
@@ -176,15 +176,12 @@ describe("Memory pairs English Words with their Hebrew", () => {
   });
 
   it("an English card pairs only with its Hebrew card, and the game records no progress", async () => {
+    // A fixed shuffle deals the first two cards from different pairs; with only 2 pairs, a deal where they paired leaves nothing to miss.
+    vi.spyOn(Math, "random").mockReturnValue(0);
     await childAt("easy", "/memory", serverFetch(memoryKV()));
     const partner: Record<string, string> = { Dog: "כלב", Cat: "חתול", "כלב": "Dog", "חתול": "Cat" };
-    // Learn every face from a deal where the first two cards turned back (a deal where they paired leaves nothing to miss).
-    let faces = revealAll();
-    while (!faceDown(cards()[0])) {
-      fireEvent.click(screen.getByRole("button", { name: "התחל מחדש" }));
-      faces = revealAll();
-    }
-    faces = faces.map((f) => lettersOf(f) || f);
+    const faces = revealAll().map((f) => lettersOf(f) || f);
+    expect(faceDown(cards()[0])).toBe(true);
     const pairOf0 = faces.indexOf(partner[faces[0]]);
     const miss = [1, 2, 3].find((j) => j !== pairOf0)!;
 
