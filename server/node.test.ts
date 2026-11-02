@@ -41,6 +41,7 @@ describe("self-hosted server", () => {
     const asset = await fetch(`${base}/assets/app.js`);
     expect(asset.headers.get("content-type")).toContain("text/javascript");
     expect(await asset.text()).toBe("run()");
+    expect(asset.headers.get("cache-control")).toContain("immutable");
     expect(await (await fetch(`${base}/settings`)).text()).toBe("<p>app</p>");
   });
 
@@ -61,9 +62,19 @@ describe("self-hosted server", () => {
     expect((await read.json()).child.nickname).toBe("Noa");
   });
 
-  it("rejects an oversized body before reading it all", async () => {
+  it("rejects an oversized body before reading it all, with the API's JSON error", async () => {
     const response = await fetch(`${base}/api/family`, { method: "POST", body: "x".repeat(100_000) });
     expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: "Body too large" });
+  });
+
+  it("stores a key far longer than a file name allows, and deletes it", async () => {
+    const kv = fileKV(dataDir);
+    const key = `family:abc:child:def:progress:${"ש".repeat(60)}`;
+    await kv.put(key, "1");
+    expect(await kv.get(key)).toBe("1");
+    await kv.delete(key);
+    expect(await kv.get(key)).toBeNull();
   });
 
   it("answers 404 for an unknown API route", async () => {

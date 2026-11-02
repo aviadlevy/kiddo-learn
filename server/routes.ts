@@ -1,3 +1,4 @@
+/** The Pages Functions route table, shared by the tests and the self-hosted server. */
 import type { Context } from "./family";
 import * as family from "../functions/api/family/index";
 import * as child from "../functions/api/family/child";
