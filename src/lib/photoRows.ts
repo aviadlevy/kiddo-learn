@@ -25,6 +25,33 @@ type Script = "en" | "he";
 interface Token { text: string; script: Script; x0: number; x1: number; y0: number; y1: number }
 
 const key = (english: string) => english.trim().toLowerCase();
+
+/** Levenshtein distance: the fewest single-letter insertions, deletions or substitutions that turn `a` into `b`. */
+function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** Misread letters allowed, as a share of the longer word's length. */
+const MAX_MISREAD = 0.2;
+
+/** The Word whose `field` is `text`, or else the one nearest it, if close enough and not tied with another. */
+function nearest(bank: VocabWord[], text: string, field: (w: VocabWord) => string): VocabWord | undefined {
+  const exact = bank.find((w) => field(w) === text);
+  if (exact) return exact;
+  const close = bank
+    .map((w) => ({ w, d: distance(text, field(w)) }))
+    .filter(({ w, d }) => d <= MAX_MISREAD * Math.max(text.length, field(w).length))
+    .sort((a, b) => a.d - b.d);
+  // A tie means the misread could be either Word, so it's neither.
+  return close.length === 1 || close[0]?.d < close[1]?.d ? close[0].w : undefined;
+}
+
 const middle = (t: { y0: number; y1: number }) => (t.y0 + t.y1) / 2;
 
 /** Keeps a word only if it's at least two Latin or two Hebrew letters, read with enough confidence. */
@@ -62,17 +89,17 @@ function phrases(row: Token[], script: Script): string[] {
 
 /** Rows of one photo: each row's first English phrase takes the row's Hebrew; other English phrases stand alone. */
 function readPhoto(words: OcrWord[], bank: VocabWord[]): PhotoRow[] {
-  const byEnglish = new Map(bank.map((w) => [key(w.english), w]));
-  const byHebrew = new Map(bank.map((w) => [w.hebrew, w]));
   const tokens = words.map(toToken).filter((t): t is Token => t !== null);
   return groupRows(tokens).flatMap((row) => {
     const [english, ...others] = phrases(row, "en");
     const hebrew = phrases(row, "he").join(" ");
     const candidates = english ? [{ english, hebrew }, ...others.map((e) => ({ english: e, hebrew: "" }))]
       // A Hebrew-only row takes its English from the Word Bank; otherwise it's a row to fix, with the English left for the Parent.
-      : [{ english: byHebrew.get(hebrew)?.english ?? "", hebrew }];
+      : [{ english: nearest(bank, hebrew, (w) => w.hebrew)?.english ?? "", hebrew }];
     return candidates.map(({ english, hebrew }) => {
-      const known = byEnglish.get(key(english));
+      const near = english ? nearest(bank, key(english), (w) => key(w.english)) : undefined;
+      // A near-miss English snaps only if the row's Hebrew doesn't say it's a different Word (half or more of its letters differ).
+      const known = near && (key(near.english) === key(english) || !hebrew || distance(hebrew, near.hebrew) < Math.max(hebrew.length, near.hebrew.length) / 2) ? near : undefined;
       return known ? { english: known.english, hebrew: known.hebrew, ticked: true } : { english, hebrew, ticked: hebrew !== "" };
     });
   });

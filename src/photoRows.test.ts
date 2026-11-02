@@ -57,6 +57,23 @@ describe("Photo reading: hand-made cases", () => {
     expect(photoRows([[word("BOOK", 0, 1)]], bank)).toEqual([{ english: "Book", hebrew: "ספר", ticked: true }]);
   });
 
+  it("snaps a misread English to the nearest Word Bank Word", () => {
+    expect(photoRows([[word("teacker", 0, 1), word("מורח", 400, 1)]], bank)).toEqual([{ english: "Teacher", hebrew: "מורה", ticked: true }]);
+  });
+
+  it("doesn't snap a new Word to a different Word Bank Word one letter away when its Hebrew disagrees", () => {
+    const withoutHorse = bank.filter((w) => w.english !== "Horse");
+    expect(photoRows([[word("horse", 0, 1), word("סוס", 400, 1)]], withoutHorse)).toEqual([{ english: "horse", hebrew: "סוס", ticked: true }]);
+  });
+
+  it("snaps a Hebrew-only row's misread Hebrew to the nearest Word Bank Word", () => {
+    expect(photoRows([[word("תינוס", 400, 1)]], bank)).toEqual([{ english: "Baby", hebrew: "תינוק", ticked: true }]);
+  });
+
+  it("doesn't snap a misread equally near two Word Bank Words", () => {
+    expect(photoRows([[word("Hoase", 0, 1)]], bank)).toEqual([{ english: "Hoase", hebrew: "", ticked: false }]);
+  });
+
   it("merges a Word that appears in two photos into one row", () => {
     const rows = photoRows([[word("ruler", 0, 1)], [word("Ruler", 0, 3), word("סרגל", 400, 3), word("eraser", 0, 4), word("מחק", 400, 4)]], []);
     expect(rows).toEqual([
