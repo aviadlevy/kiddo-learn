@@ -13,6 +13,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    setupFiles: ["src/test/setup.ts"],
+    // A family test takes about 1s alone but several times that when the machine is busy; the 5s default made them flaky.
+    testTimeout: 30_000,
     // Agent worktrees live under .claude/worktrees; don't run their copies of the tests.
     exclude: [...configDefaults.exclude, ".claude/**"],
   },
