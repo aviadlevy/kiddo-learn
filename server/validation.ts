@@ -10,7 +10,7 @@ export class HttpError extends Error {
   }
 }
 
-const MAX_BODY_BYTES = 4096;
+export const MAX_BODY_BYTES = 4096;
 const MAX_NICKNAME = 30;
 const MAX_LIST_NAME = 40;
 const MAX_WORD = 60;
