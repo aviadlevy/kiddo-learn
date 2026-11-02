@@ -39,3 +39,13 @@ Cloudflare Pages builds and deploys every push to `main`, through its GitHub int
 5. Open the `.pages.dev` address on a Parent phone, create a Family, and join from the Child phone by scanning the Child Code's QR.
 
 There is no `wrangler.toml` on purpose: the KV binding lives in the Pages project settings, so no account or namespace id sits in the repo. Nothing secret is needed at build time.
+
+## Self-host with Docker
+
+Every push to `main` also publishes `ghcr.io/aviadlevy/kiddo-english-trainer` (`latest` and `sha-<commit>`, amd64 and arm64) through `.github/workflows/docker.yml`. The image runs the same Pages Functions under Cloudflare's local runtime (`wrangler pages dev`), with the `FAMILY_KV` store saved to `/data`.
+
+```sh
+docker run -d --name english-fun --restart unless-stopped -p 8788:8788 -v english-fun-data:/data ghcr.io/aviadlevy/kiddo-english-trainer:latest
+```
+
+Open `http://<host-LAN-IP>:8788` on each phone. Keep the `/data` volume: it holds every Family. A bind-mounted directory must be writable by uid 1000 (`node`). Over plain http, sync works only on the same network, and features that need https (Add to Home Screen as an app) need a reverse proxy with TLS in front. To build the image locally: `docker build -t english-fun .`.
