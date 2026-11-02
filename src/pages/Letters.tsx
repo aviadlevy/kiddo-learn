@@ -5,20 +5,12 @@ import { speak, speakLetterAndWord } from "@/lib/speech";
 import { Volume2 } from "lucide-react";
 import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
+import { shuffleArray } from "@/lib/shuffle";
 
 const funColors = [
   "bg-fun-pink", "bg-fun-blue", "bg-fun-orange", "bg-fun-green",
   "bg-primary", "bg-secondary",
 ];
-
-function shuffleArray<T>(arr: T[], seed?: number): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 export default function Letters() {
   const { difficulty } = useDifficulty();

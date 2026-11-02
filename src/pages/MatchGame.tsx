@@ -9,15 +9,7 @@ import { RotateCcw, Trophy, Volume2, Check, X } from "lucide-react";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
-
-function shuffleArray<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+import { shuffleArray } from "@/lib/shuffle";
 
 export default function MatchGame() {
   const { trickyPractice } = useFamily();
