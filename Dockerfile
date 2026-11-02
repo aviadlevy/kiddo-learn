@@ -1,29 +1,20 @@
-# Self-hosted English Fun: the static app plus the Family sync Functions with a KV store on disk.
+# Self-hosted English Fun: the built app and the Family sync API in one small Node server, Families kept as files in /data.
 
-# dist is the same on every CPU, so build it once on the build host's own arch.
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
+# The output is the same on every CPU, so build once on the build host's own arch.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && npm run build:server
 
-# shortcut: runs `wrangler pages dev` (Cloudflare's own local runtime, workerd) so the Functions run unchanged; write a Node adapter over server/ if it proves unstable.
-FROM node:22-bookworm-slim
-ENV CI=true WRANGLER_SEND_METRICS=false
+FROM node:22-alpine
+ENV NODE_ENV=production PORT=8788 DATA_DIR=/data DIST_DIR=/app/dist
 WORKDIR /app
-# workerd refuses to start without system CA certificates, which the slim image lacks.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY package-lock.json ./
-# Pin wrangler to the version in the lockfile, without the rest of the dev dependencies.
-RUN npm install --global "wrangler@$(node -p "require('./package-lock.json').packages['node_modules/wrangler'].version")" \
- && npm cache clean --force \
- && mkdir /data && chown node:node /app /data
+RUN mkdir /data && chown node:node /data
+COPY --from=build /app/dist dist
+COPY --from=build /app/dist-server/serve.mjs serve.mjs
 USER node
-COPY --chown=node:node functions functions
-COPY --chown=node:node server server
-COPY --chown=node:node src src
-COPY --from=build --chown=node:node /app/dist dist
 VOLUME /data
 EXPOSE 8788
-CMD ["wrangler", "pages", "dev", "dist", "--ip", "0.0.0.0", "--port", "8788", "--kv", "FAMILY_KV", "--persist-to", "/data", "--show-interactive-dev-session=false"]
+CMD ["node", "serve.mjs"]

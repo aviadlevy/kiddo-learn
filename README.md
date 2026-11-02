@@ -26,7 +26,7 @@ npm run build
 
 - `src/`: the app. `src/family/` is the Family store; the UI talks only to it.
 - `functions/api/`: Pages Functions routes (`/api/family`, `/api/family/child`).
-- `server/`: the sync logic those routes call: roles, codes, validation.
+- `server/`: the sync logic those routes call: roles, codes, validation. `server/node.ts` runs them outside Cloudflare, for self-hosting.
 
 ## Deploy
 
@@ -42,7 +42,7 @@ There is no `wrangler.toml` on purpose: the KV binding lives in the Pages projec
 
 ## Self-host with Docker
 
-Every push to `main` also publishes `ghcr.io/aviadlevy/kiddo-english-trainer` (`latest` and `sha-<commit>`, amd64 and arm64) through `.github/workflows/docker.yml`. The image runs the same Pages Functions under Cloudflare's local runtime (`wrangler pages dev`), with the `FAMILY_KV` store saved to `/data`.
+Every push to `main` also publishes `ghcr.io/aviadlevy/kiddo-english-trainer` (`latest` and `sha-<commit>`, amd64 and arm64) through `.github/workflows/docker.yml`. The image is a small Node server (`server/serve.ts`, bundled by `npm run build:server`) that serves `dist` and calls the same Pages Functions handlers, with `FAMILY_KV` kept as one file per key in `/data`.
 
 ```sh
 docker run -d --name english-fun --restart unless-stopped -p 8788:8788 -v english-fun-data:/data ghcr.io/aviadlevy/kiddo-english-trainer:latest
