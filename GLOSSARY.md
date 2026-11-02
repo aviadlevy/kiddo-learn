@@ -24,6 +24,10 @@ _Avoid_: password, pin, admin code
 The secret that joins a device to a Family as a Child Device.
 _Avoid_: password, pin, invite
 
+**Join Link**:
+The link that joins a device with a code: the app's address, then `/join#` and the Parent Code or Child Code. A Parent Device shows it as a QR and can share it.
+_Avoid_: share link, invite link
+
 **Parent Device**:
 A device joined with the Parent Code; it prepares Word Lists. A Family may have several.
 _Avoid_: admin phone, parent phone

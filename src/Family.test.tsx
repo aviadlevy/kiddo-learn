@@ -177,6 +177,125 @@ describe("Family sync", () => {
     expect(await screen.findByText(/מכשיר הורה/)).toBeTruthy();
   });
 
+  describe("Join Link", () => {
+    const joinLinkOf = (code: string) => `${window.location.origin}/join#${code}`;
+    const shareButton = (name: "Parent Code" | "Child Code") =>
+      within(screen.getByRole("figure", { name })).getByRole("button", { name: "שתפו קישור" });
+
+
+    /** Over plain http: no share sheet, no Clipboard API; `copies` is what `document.execCommand("copy")` returns. */
+    function overHttp(copies: boolean) {
+      vi.stubGlobal("navigator", { ...navigator, share: undefined, clipboard: undefined });
+      const copied: string[] = [];
+      Object.defineProperty(document, "execCommand", {
+        configurable: true,
+        value: vi.fn((command: string) => {
+          if (command === "copy" && copies) copied.push((document.body.lastElementChild as HTMLTextAreaElement).value);
+          return copies;
+        }),
+      });
+      return copied;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      delete (document as { execCommand?: unknown }).execCommand;
+    });
+
+    it("opens the share sheet with the Child Code's join link, without a warning", async () => {
+      const kv = memoryKV();
+      const { childCode } = await createFamily(kv);
+      const share = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal("navigator", { ...navigator, share });
+      const confirm = vi.spyOn(window, "confirm");
+
+      fireEvent.click(shareButton("Child Code"));
+
+      await waitFor(() => expect(share).toHaveBeenCalledWith({ url: joinLinkOf(childCode) }));
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("over http, copies the join link and says so", async () => {
+      const kv = memoryKV();
+      const { childCode } = await createFamily(kv);
+      const copied = overHttp(true);
+
+      fireEvent.click(shareButton("Child Code"));
+
+      expect(await within(screen.getByRole("figure", { name: "Child Code" })).findByText("הקישור הועתק")).toBeTruthy();
+      expect(copied).toEqual([joinLinkOf(childCode)]);
+    });
+
+    it("falls back to copying when the share sheet fails for another reason", async () => {
+      const kv = memoryKV();
+      const { childCode } = await createFamily(kv);
+      const copied = overHttp(true);
+      vi.stubGlobal("navigator", { ...navigator, share: vi.fn().mockRejectedValue(new DOMException("no activation", "NotAllowedError")) });
+
+      fireEvent.click(shareButton("Child Code"));
+
+      expect(await within(screen.getByRole("figure", { name: "Child Code" })).findByText("הקישור הועתק")).toBeTruthy();
+      expect(copied).toEqual([joinLinkOf(childCode)]);
+    });
+
+    it("after a code reset, the card drops the old link and its copied message", async () => {
+      const kv = memoryKV();
+      const { childCode } = await createFamily(kv);
+      overHttp(true);
+      fireEvent.click(shareButton("Child Code"));
+      await screen.findByText("הקישור הועתק");
+
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
+      await waitFor(() => expect(shownCode("Child Code")).not.toBe(childCode));
+
+      expect(screen.queryByText("הקישור הועתק")).toBeNull();
+      expect(screen.queryByText(joinLinkOf(childCode))).toBeNull();
+    });
+
+    it("over http, when copying fails too, shows the join link as text to copy by hand", async () => {
+      const kv = memoryKV();
+      const { childCode } = await createFamily(kv);
+      overHttp(false);
+
+      fireEvent.click(shareButton("Child Code"));
+
+      expect(await within(screen.getByRole("figure", { name: "Child Code" })).findByText(joinLinkOf(childCode))).toBeTruthy();
+      expect(screen.queryByText("הקישור הועתק")).toBeNull();
+    });
+
+    it("warns before sharing the Parent Code, and shares nothing when the Parent declines", async () => {
+      const kv = memoryKV();
+      const { parentCode } = await createFamily(kv);
+      const share = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal("navigator", { ...navigator, share });
+      const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+
+      fireEvent.click(shareButton("Parent Code"));
+      expect(confirm.mock.calls[0][0]).toContain("רשימות המילים");
+      expect(share).not.toHaveBeenCalled();
+
+      confirm.mockReturnValueOnce(true);
+      fireEvent.click(shareButton("Parent Code"));
+      await waitFor(() => expect(share).toHaveBeenCalledWith({ url: joinLinkOf(parentCode) }));
+    });
+
+    it("cancelling the share sheet shows nothing", async () => {
+      const kv = memoryKV();
+      await createFamily(kv);
+      const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
+      vi.stubGlobal("navigator", { ...navigator, share });
+
+      fireEvent.click(shareButton("Child Code"));
+
+      await waitFor(() => expect(share).toHaveBeenCalled());
+      const card = within(screen.getByRole("figure", { name: "Child Code" }));
+      expect(card.queryByText("הקישור הועתק")).toBeNull();
+      expect(card.queryByText(/\/join#/)).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
   it("a Guest Device keeps working with no Family and no server", async () => {
     window.history.pushState({}, "", "/settings");
     const offline: typeof fetch = () => Promise.reject(new TypeError("offline"));
