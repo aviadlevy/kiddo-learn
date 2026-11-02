@@ -6,11 +6,50 @@ import { familyErrorOf } from "@/family/transport";
 const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
 
-/** The link a phone camera opens to join with `code`. The code sits after # so it never reaches a server log. */
+/** The Join Link a phone camera opens to join with `code`. The code sits after # so it never reaches a server log. */
 const joinLink = (code: string) => `${window.location.origin}/join#${code}`;
 
-function CodeCard({ name, label, code }: { name: "Parent Code" | "Child Code"; label: string; code: string }) {
+/** Copies `text` with the old selection command: `navigator.clipboard` is missing over plain http on the LAN. */
+function copyText(text: string) {
+  const focused = document.activeElement;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.top = "0"; // at the top, so iOS doesn't scroll to it when it's selected
+  field.style.opacity = "0";
+  document.body.append(field);
+  field.select();
+  field.setSelectionRange(0, text.length); // iOS Safari doesn't select a readonly field with select() alone
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+    if (focused instanceof HTMLElement) focused.focus();
+  }
+}
+
+/** How a Join Link left the device: the share sheet took it (or the Parent cancelled), it was copied, or neither and it must be copied by hand. */
+type Shared = "sheet" | "copied" | "by-hand";
+
+/** Hands `link` to the share sheet when the browser has one (https), else copies it. */
+async function shareJoinLink(link: string): Promise<Shared> {
+  if (navigator.share) {
+    try {
+      await navigator.share({ url: link });
+      return "sheet";
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return "sheet";
+    }
+  }
+  return copyText(link) ? "copied" : "by-hand";
+}
+
+function CodeCard({ name, label, code, warning }: { name: "Parent Code" | "Child Code"; label: string; code: string; warning?: string }) {
   const [qr, setQr] = useState<string | null>(null);
+  const [shared, setShared] = useState<Shared | null>(null);
   useEffect(() => {
     let live = true;
     QRCode.toString(joinLink(code), { type: "svg", margin: 1 }).then((svg) => {
@@ -24,6 +63,21 @@ function CodeCard({ name, label, code }: { name: "Parent Code" | "Child Code"; l
       <figcaption className="font-display font-bold text-foreground" dir="rtl">{label}</figcaption>
       {qr ? <img src={qr} alt={`QR ${name}`} className="h-44 w-44 rounded-lg bg-white" /> : <div role="img" aria-label={`QR ${name}`} className="h-44 w-44" />}
       <code dir="ltr" className="select-all break-all text-center font-mono text-sm text-foreground">{code}</code>
+      <button
+        type="button"
+        onClick={async () => {
+          if (warning && !window.confirm(warning)) return;
+          setShared(await shareJoinLink(joinLink(code)));
+        }}
+        className={buttonClass}
+      >
+        שתפו קישור
+      </button>
+      {shared === "copied" && <p role="status" className="text-sm font-bold text-foreground">הקישור הועתק</p>}
+      {/* Shown after a copy too: an iOS copy can report success with nothing copied. */}
+      {(shared === "copied" || shared === "by-hand") && (
+        <p dir="ltr" className="select-all break-all text-center font-mono text-xs text-foreground">{joinLink(code)}</p>
+      )}
     </figure>
   );
 }
@@ -69,9 +123,9 @@ export default function FamilySection() {
           <p className="mb-3 text-sm text-muted-foreground">סרקו את הקוד במצלמה של הטלפון השני, או הקלידו אותו בהגדרות שם.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {family.shareCodes.child
-              ? <CodeCard name="Child Code" label="🧒 קוד ילד/ה" code={family.shareCodes.child} />
+              ? <CodeCard key={family.shareCodes.child} name="Child Code" label="🧒 קוד ילד/ה" code={family.shareCodes.child} />
               : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד הילד/ה מוצג רק במכשיר שיצר את המשפחה</p>}
-            {family.shareCodes.parent && <CodeCard name="Parent Code" label="👩 קוד הורה" code={family.shareCodes.parent} />}
+            {family.shareCodes.parent && <CodeCard key={family.shareCodes.parent} name="Parent Code" label="👩 קוד הורה" code={family.shareCodes.parent} warning="כל מי שיקבל את הקישור הזה יוכל לשנות את רשימות המילים. לשתף?" />}
           </div>
           <button
             disabled={busy}
