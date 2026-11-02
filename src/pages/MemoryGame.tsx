@@ -6,7 +6,7 @@ import { useDifficulty } from "@/context/DifficultyContext";
 import { useLevelWords } from "@/family/levels";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
-import { shuffleArray } from "@/components/SpellingRound";
+import { shuffleArray } from "@/lib/shuffle";
 
 interface MemoryCard {
   id: string;

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { vocabularyWords } from "./data/learningData";
 import { createDeviceTransport } from "./family/transport";
@@ -63,9 +63,9 @@ describe("Difficulty filters All Words", () => {
   });
 });
 
-/** A Child Device of a Family whose Active List is Dog and Cat, at `level`, opened on `route`. */
-async function childAt(level: string, route: string, server: KV | typeof fetch = memoryKV()) {
-  const { childCode } = await familyWithList(server, ["Dog", "Cat"]);
+/** A Child Device of a Family whose Active List is `words` (Dog and Cat by default), at `level`, opened on `route`. */
+async function childAt(level: string, route: string, server: KV | typeof fetch = memoryKV(), words = ["Dog", "Cat"]) {
+  const { childCode } = await familyWithList(server, words);
   await joinedDevice(server, childCode, "/");
   localStorage.setItem("difficulty-level", level);
   reopenApp(server, route);
@@ -97,6 +97,29 @@ describe("Spelling at Expert", () => {
     type(word);
     expect(screen.getByText("מצוין!")).toBeTruthy();
     await waitFor(() => expect(progressWrites).toContainEqual({ word: word.toLowerCase(), correctStreak: 1 }));
+  });
+
+  it("a phrase is typed with its space, and the input keeps what was typed", async () => {
+    // An Active List needs 2 Words; the Food category leaves only Ice cream to spell.
+    await childAt("expert", "/spelling", memoryKV(), ["Ice cream", "Dog"]);
+    fireEvent.click(screen.getByRole("button", { name: /קטגוריה/ }));
+    fireEvent.click(screen.getByRole("button", { name: /אוכל/ }));
+    type("ice ");
+    expect((keyboard() as HTMLInputElement).value).toBe("ice ");
+    type("ice cream");
+    expect((keyboard() as HTMLInputElement).value).toBe("ice cream");
+    expect(screen.getByText("מצוין!")).toBeTruthy();
+  });
+
+  it("a wrong letter is corrected by editing the middle of the text", async () => {
+    await childAt("expert", "/spelling", serverFetch(memoryKV()));
+    const word = screen.queryByText("כלב") ? "dog" : "cat";
+    type(word[0] + word[2]);
+    expect((keyboard() as HTMLInputElement).value).toBe(word[0] + word[2]);
+    type(word);
+    expect(screen.getByText("מצוין!")).toBeTruthy();
+    // The wrong letter was a Mistake, so the Word isn't a clean answer.
+    await waitFor(() => expect(progressWrites).toEqual([{ word, correctStreak: 0 }]));
   });
 
   it("Hard still spells with letter tiles", async () => {
@@ -134,7 +157,7 @@ function revealAll() {
 }
 
 describe("Memory pairs English Words with their Hebrew", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; });
+  afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; vi.restoreAllMocks(); });
 
   it("on All Words at Easy shows no medium or hard Word", () => {
     guestAt("easy", "/memory");
@@ -153,15 +176,12 @@ describe("Memory pairs English Words with their Hebrew", () => {
   });
 
   it("an English card pairs only with its Hebrew card, and the game records no progress", async () => {
+    // A fixed shuffle deals the first two cards from different pairs; with only 2 pairs, a deal where they paired leaves nothing to miss.
+    vi.spyOn(Math, "random").mockReturnValue(0);
     await childAt("easy", "/memory", serverFetch(memoryKV()));
     const partner: Record<string, string> = { Dog: "כלב", Cat: "חתול", "כלב": "Dog", "חתול": "Cat" };
-    // Learn every face from a deal where the first two cards turned back (a deal where they paired leaves nothing to miss).
-    let faces = revealAll();
-    while (!faceDown(cards()[0])) {
-      fireEvent.click(screen.getByRole("button", { name: "התחל מחדש" }));
-      faces = revealAll();
-    }
-    faces = faces.map((f) => lettersOf(f) || f);
+    const faces = revealAll().map((f) => lettersOf(f) || f);
+    expect(faceDown(cards()[0])).toBe(true);
     const pairOf0 = faces.indexOf(partner[faces[0]]);
     const miss = [1, 2, 3].find((j) => j !== pairOf0)!;
 

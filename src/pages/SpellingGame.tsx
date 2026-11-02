@@ -6,7 +6,8 @@ import { RotateCcw } from "lucide-react";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
-import SpellingRound, { shuffleArray } from "@/components/SpellingRound";
+import SpellingRound from "@/components/SpellingRound";
+import { shuffleArray } from "@/lib/shuffle";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();

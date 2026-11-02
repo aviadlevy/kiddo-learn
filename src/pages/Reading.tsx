@@ -5,18 +5,10 @@ import { speak } from "@/lib/speech";
 import { Volume2 } from "lucide-react";
 import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
+import { shuffleArray } from "@/lib/shuffle";
 
 // Generate extra distractors
 const allWords = [...new Set(readingSentences.flatMap((s) => s.options))];
-
-function shuffleArray<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 function getOptions(sentence: typeof readingSentences[0], count: number): string[] {
   const correct = sentence.missingWord;

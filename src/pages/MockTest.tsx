@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
-import SpellingRound, { shuffleArray } from "@/components/SpellingRound";
+import SpellingRound from "@/components/SpellingRound";
+import { shuffleArray } from "@/lib/shuffle";
 
 /** One pass over every Word in the Active List, shuffled and with no help, ending in a score. */
 export default function MockTest() {

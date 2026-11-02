@@ -4,15 +4,7 @@ import { Volume2 } from "lucide-react";
 import type { VocabWord } from "@/data/learningData";
 import { speak } from "@/lib/speech";
 import Clue from "./Clue";
-
-export function shuffleArray<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+import { shuffleArray } from "@/lib/shuffle";
 
 /** A phrase's space is a fixed gap; every other slot starts empty. */
 const GAP = " ";
@@ -38,6 +30,8 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
   const [answer] = useState(() => word.english.toUpperCase().split(""));
   const [scrambled] = useState(() => shuffleArray(answer.filter((l) => l !== GAP)));
   const [placed, setPlaced] = useState<(string | null)[]>(() => answer.map((l) => (l === GAP ? GAP : null)));
+  // The keyboard input keeps exactly what was typed; the slots are derived from it.
+  const [typed, setTyped] = useState("");
   const [placedSrc, setPlacedSrc] = useState<(number | null)[]>(() => new Array(answer.length).fill(null));
   const [usedIndices, setUsedIndices] = useState<Set<number>>(new Set());
   const [showResult, setShowResult] = useState<"correct" | "wrong" | null>(null);
@@ -61,9 +55,10 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
     if (correct) speak(word.english);
   };
 
-  // Fill the slots with the typed letters in order; a phrase's space stays a fixed gap.
+  // Fill the slots with the typed letters in order; a phrase's space stays a fixed gap, so typed spaces are skipped.
   const handleTyped = (text: string) => {
     if (showResult) return;
+    setTyped(text);
     const letters = text.toUpperCase().replace(/\s/g, "").split("");
     let k = 0;
     const next = answer.map((l) => (l === GAP ? GAP : letters[k++] ?? null));
@@ -220,11 +215,13 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
         <input
           aria-label="Type the word"
           autoFocus
-          autoCapitalize="characters"
+          autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
-          value={placed.filter((l) => l !== null && l !== GAP).join("")}
+          lang="en"
+          dir="ltr"
+          value={typed}
           onChange={(e) => handleTyped(e.target.value)}
           readOnly={!!showResult}
           className="mx-auto mb-8 block w-full max-w-xs rounded-xl border-2 border-accent bg-card px-4 py-3 text-center font-display text-2xl font-bold uppercase tracking-widest text-foreground shadow-sm focus:border-primary focus:outline-none"
