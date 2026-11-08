@@ -229,3 +229,80 @@ describe("Daily Activity", () => {
     expect(within(await screen.findByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
   });
 });
+
+/** In Settings, renames a Word in the Word Bank editor and waits for the change to settle. */
+async function renameWord(english: string, newEnglish: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
+  fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: newEnglish } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /שמירה/ })); });
+  await screen.findByRole("group", { name: newEnglish });
+}
+const problemWords = () => screen.getByRole("region", { name: "Problem Words" });
+const problemRows = () => within(problemWords()).getAllByRole("listitem").map((li) => li.textContent);
+const home = () => fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+
+describe("Problem Words", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 8, 10, 0));
+  });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
+
+  it("lists the Words with the most Mistakes in the last 30 days, in English and Hebrew, marking those Tricky now", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
+    // 30 days before the Parent looks, so a day past the window: Sun wrong, which has aged out.
+    await joinedDevice(countingFetch(kv), childCode, "/");
+    await takeMockTest(["Sun"]);
+    await settled();
+
+    for (let i = 0; i < 30; i++) nextDay();
+    reopenApp(countingFetch(kv), "/");
+    await takeMockTest(["Dog", "Cat"]);
+    home();
+    await takeMockTest(["Dog"]);
+    home();
+    // Cat is now right twice in a row, so no longer Tricky; Dog has been right once since its last Mistake.
+    await takeMockTest();
+    await settled();
+
+    await joinedDevice(countingFetch(kv), parentCode, "/progress");
+    await screen.findByRole("region", { name: "Problem Words" });
+    expect(problemRows()).toEqual(["Dog · כלב×2🔁", "Cat · חתול×1"]);
+    expect(within(problemWords()).getAllByRole("img", { name: "מאתגרת עכשיו" })).toHaveLength(1);
+  });
+
+  it("counts Mistakes in Match and Spelling, and a renamed Word's past Mistakes show under its old key", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(countingFetch(kv), childCode, "/match");
+    fireEvent.click(screen.getByRole("button", { name: "Dog" }));
+    fireEvent.click(screen.getByRole("button", { name: "חתול" }));
+    await pause(850);
+    // At Hard there's no letter-by-letter help, so a misspelled Word finishes as one wrong answer.
+    localStorage.setItem("difficulty-level", "hard");
+    reopenApp(countingFetch(kv), "/spelling");
+    const misspelled = askedWord();
+    spell(true);
+    await settled();
+
+    await joinedDevice(countingFetch(kv), parentCode, "/settings");
+    await renameWord("Dog", "Puppy");
+    reopenApp(countingFetch(kv), "/progress");
+    await screen.findByRole("region", { name: "Problem Words" });
+    // Renamed, Dog's Mistakes moved to Puppy's Tricky status but stay in the day's tally under "dog".
+    const hebrew: Record<string, string> = { Cat: "חתול", Sun: "שמש" };
+    const expected = misspelled === "Dog" ? ["dog×2"] : ["dog×1", `${misspelled} · ${hebrew[misspelled]}×1🔁`];
+    expect(problemRows().sort()).toEqual(expected.sort());
+  });
+
+  it("with no Mistakes in the last 30 days, says so", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(countingFetch(kv), childCode, "/match");
+    playMatchRound();
+    await settled();
+    await joinedDevice(countingFetch(kv), parentCode, "/progress");
+    expect(within(await screen.findByRole("region", { name: "Problem Words" })).getByText(/אין טעויות ב-30 הימים האחרונים/)).toBeTruthy();
+  });
+});

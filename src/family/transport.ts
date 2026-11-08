@@ -162,12 +162,14 @@ function parseDailyActivity(v: unknown): DailyActivity {
   const raw = isPlainObject(v) ? v : {};
   const levels = isPlainObject(raw.levels) ? raw.levels : {};
   const rounds = isPlainObject(raw.rounds) ? raw.rounds : {};
+  const mistakes = isPlainObject(raw.mistakes) ? raw.mistakes : {};
   return {
     levels: Object.fromEntries(LEVELS.flatMap((level) => {
       const counts = levels[level];
       return isPlainObject(counts) && isCount(counts.answers) && isCount(counts.correct) ? [[level, { answers: counts.answers, correct: counts.correct }]] : [];
     })),
     rounds: Object.fromEntries(GAMES.flatMap((game) => (isCount(rounds[game]) ? [[game, rounds[game]]] : []))),
+    mistakes: Object.fromEntries(Object.entries(mistakes).filter((e): e is [string, number] => isCount(e[1]))),
   };
 }
 

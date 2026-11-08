@@ -243,7 +243,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     const next = answered(current ? current.state.progress : transport.loadGuestProgress(), english, correct);
     if (!current) return next && saveGuestProgress(next);
     // Every answer counts in Daily Activity, even a correct one that leaves the Word's progress as it was.
-    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyAnswer(tally, date, difficulty, correct));
+    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyAnswer(tally, date, difficulty, english, correct));
     if (!next) return enqueue(counted, tallyWrite);
     const key = wordKey(english);
     enqueue({ ...counted, state: { ...counted.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] }, tallyWrite);

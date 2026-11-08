@@ -1,7 +1,7 @@
 import { DIFFICULTIES } from "@/context/DifficultyContext";
 import { useFamily } from "@/family/FamilyStore";
 import { wordKey } from "@/family/rules";
-import { Trend, daysUntil, lastDays, localDate, nextTestList, playedOn, summaryOf, trendOf } from "@/family/stats";
+import { Trend, daysUntil, lastDays, localDate, nextTestList, playedOn, problemWords, summaryOf, trendOf } from "@/family/stats";
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
 
 const card = "mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-5 shadow-md";
@@ -69,6 +69,35 @@ function ActivitySection({ activity, today }: { activity: Record<string, DailyAc
             </ul>
           )}
         </>
+      )}
+    </section>
+  );
+}
+
+/** The 10 Words with the most Mistakes in the last 30 days, each marked when Tricky now. */
+function ProblemWordsSection({ activity, today }: { activity: Record<string, DailyActivity>; today: string }) {
+  const { words, isTricky } = useFamily();
+  const problems = problemWords(activity, lastDays(today, 30));
+  // A Word renamed or deleted since shows under the key its Mistakes were counted by.
+  const byKey = new Map(words.map((w) => [wordKey(w.english), w]));
+  return (
+    <section aria-label="Problem Words" className={card}>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground">⚠️ מילים בעייתיות</h2>
+      {problems.length === 0 ? (
+        <p className="text-muted-foreground">אין טעויות ב-30 הימים האחרונים 🎉</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {problems.map(([key, mistakes]) => {
+            const word = byKey.get(key);
+            return (
+              <li key={key} className="flex items-center gap-3 rounded-xl bg-accent/50 px-4 py-2">
+                <span className="min-w-0 flex-1 font-semibold" dir="ltr">{word ? `${word.english} · ${word.hebrew}` : key}</span>
+                <span className="font-semibold" dir="ltr" title="טעויות">{`×${mistakes}`}</span>
+                {isTricky(key) && <span role="img" aria-label="מאתגרת עכשיו" title="מאתגרת עכשיו">🔁</span>}
+              </li>
+            );
+          })}
+        </ol>
       )}
     </section>
   );
@@ -157,6 +186,7 @@ export default function Progress() {
         </section>
       )}
 
+      {!empty && <ProblemWordsSection activity={activity} today={today} />}
       {!empty && <ActivitySection activity={activity} today={today} />}
     </div>
   );

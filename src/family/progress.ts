@@ -1,6 +1,6 @@
 /** How answers change the Child's progress: pure rules the Family store applies on a Child or Guest Device. */
 import type { DayTally, FamilyState, Game, Level, Progress, ProgressWrite } from "./transport";
-import { TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
+import { MAX_DAY_MISTAKES, TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
 
 /** Whether a Word is Tricky in `progress`: it has a Mistake and hasn't since been answered correctly twice in a row. */
 export const isTricky = (progress: Progress, english: string) => isTrickyStreak(progress[wordKey(english)]);
@@ -41,13 +41,16 @@ export function afterRead(read: FamilyState, own: FamilyState, unconfirmed: Prog
 }
 
 /** Today's tally so far: `tally` if it is for `date`, else a fresh day. */
-const dayOf = (tally: DayTally | undefined, date: string): DayTally => (tally?.date === date ? tally : { date, levels: {}, rounds: {} });
+const dayOf = (tally: DayTally | undefined, date: string): DayTally => (tally?.date === date ? tally : { date, levels: {}, rounds: {}, mistakes: {} });
 
-/** The day's tally after one answer at `level`. */
-export function tallyAnswer(tally: DayTally | undefined, date: string, level: Level, correct: boolean): DayTally {
+/** The day's tally after one answer about `english` at `level`; a wrong one is a Mistake on that Word. */
+export function tallyAnswer(tally: DayTally | undefined, date: string, level: Level, english: string, correct: boolean): DayTally {
   const day = dayOf(tally, date);
   const { answers = 0, correct: right = 0 } = day.levels[level] ?? {};
-  return { ...day, levels: { ...day.levels, [level]: { answers: answers + 1, correct: right + (correct ? 1 : 0) } } };
+  const counted = { ...day, levels: { ...day.levels, [level]: { answers: answers + 1, correct: right + (correct ? 1 : 0) } } };
+  const key = wordKey(english);
+  const room = key in day.mistakes || Object.keys(day.mistakes).length < MAX_DAY_MISTAKES;
+  return correct || !room ? counted : { ...counted, mistakes: { ...day.mistakes, [key]: (day.mistakes[key] ?? 0) + 1 } };
 }
 
 /** The day's tally after a finished round of `game`. */
