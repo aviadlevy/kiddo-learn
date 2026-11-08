@@ -31,14 +31,14 @@ describe("Mock Test", () => {
     expect(screen.getAllByRole("button", { name: first[1] }).filter((b) => (b as HTMLButtonElement).disabled)).toHaveLength(1);
     // Leaving and coming back starts the Mock Test afresh.
     fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
-    expect((await takeMockTest()).sort()).toEqual(["Cat", "Dog", "Sun"]);
+    expect((await takeMockTest(kv)).sort()).toEqual(["Cat", "Dog", "Sun"]);
   });
 
   it("scores the test, makes the wrong Words Tricky, and the Parent Device sees the latest result", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
     await joinedDevice(serverFetch(kv), childCode, "/");
-    await takeMockTest(["Dog"]);
+    await takeMockTest(kv, ["Dog"]);
 
     const result = screen.getByRole("status", { name: "Mock Test Result" });
     expect(within(result).getByText("2/3")).toBeTruthy();
@@ -52,7 +52,7 @@ describe("Mock Test", () => {
     expect(within(listRow("Test")).getByText(/📊 2\/3/).textContent).toMatch(/Dog/);
 
     await joinedDevice(serverFetch(kv), childCode, "/");
-    await takeMockTest();
+    await takeMockTest(kv);
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
   });
@@ -63,7 +63,7 @@ describe("Mock Test", () => {
     await createList("Pets", ["Dog", "Cat"]);
     await joinedDevice(serverFetch(kv), childCode, "/");
     await pickList("Pets");
-    await takeMockTest(["Dog"]);
+    await takeMockTest(kv, ["Dog"]);
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Pets")).getByText(/📊 1\/2/)).toBeTruthy();
@@ -80,14 +80,14 @@ describe("Mock Test", () => {
     const server = serverFetch(kv);
     const flakyFetch: typeof fetch = (input, init) => online ? server(input, init) : Promise.reject(new TypeError("Failed to fetch"));
     reopenApp(flakyFetch, "/");
-    const saved = savedMockTestCount();
-    await takeMockTest(["Sun"], { online: false });
+    const saved = savedMockTestCount(kv);
+    await takeMockTest(kv, ["Sun"], { online: false });
     reopenApp(flakyFetch, "/");
-    expect(savedMockTestCount()).toBe(saved);
+    expect(savedMockTestCount(kv)).toBe(saved);
 
     online = true;
     act(() => { window.dispatchEvent(new Event("online")); });
-    await waitFor(() => expect(savedMockTestCount()).toBe(saved + 1));
+    await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);

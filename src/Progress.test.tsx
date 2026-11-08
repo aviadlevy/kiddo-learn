@@ -44,14 +44,14 @@ describe("Progress page", () => {
     await createList("Later", ["Cat", "Sun"], "2026-12-01");
 
     await joinedDevice(countingFetch(kv), childCode, "/");
-    await takeMockTest(["Dog", "Cat"]);
+    await takeMockTest(kv, ["Dog", "Cat"]);
     nextDay();
     fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
-    await takeMockTest();
+    await takeMockTest(kv);
     nextDay();
     fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
     // Dog and Cat are now answered right twice in a row, so only Sun stays Tricky.
-    await takeMockTest(["Sun"]);
+    await takeMockTest(kv, ["Sun"]);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     const next = (await screen.findByRole("region", { name: "Next test" }));
@@ -73,9 +73,9 @@ describe("Progress page", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
     await joinedDevice(countingFetch(kv), childCode, "/");
-    await takeMockTest(["Dog"]);
+    await takeMockTest(kv, ["Dog"]);
     fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
-    await takeMockTest();
+    await takeMockTest(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "Every Word List" });
@@ -84,7 +84,7 @@ describe("Progress page", () => {
     expect(nextTest()).toBeNull();
 
     await joinedDevice(countingFetch(kv), childCode, "/");
-    await takeMockTest();
+    await takeMockTest(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "Every Word List" });
     expect(within(listRow("Test")).getByLabelText("ללא שינוי")).toBeTruthy();
@@ -153,8 +153,8 @@ describe("Daily Activity", () => {
     await joinedDevice(countingFetch(kv), childCode, "/match");
     playMatchRound();
     fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
-    await takeMockTest(["Dog"]);
-    await settled();
+    await takeMockTest(kv, ["Dog"]);
+    await settled(kv);
 
     // The 9th, at Hard: a Memory game, then two Spelling Words, the first misspelled.
     nextDay();
@@ -164,7 +164,7 @@ describe("Daily Activity", () => {
     reopenApp(countingFetch(kv), "/spelling");
     spell(true);
     spell(false);
-    await settled();
+    await settled(kv);
 
     nextDay();
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
@@ -200,12 +200,12 @@ describe("Daily Activity", () => {
 
     server.state.now = true;
     act(() => { window.dispatchEvent(new Event("online")); });
-    await settled();
+    await settled(kv);
     // Two rounds of answers offline, yet one tally for the day reaches the server.
     expect(server.state.activitySaves).toBe(1);
     // After a read, more play adds to the day's tally rather than starting over.
     playMatchRound();
-    await settled();
+    await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "Activity" });
@@ -222,7 +222,7 @@ describe("Daily Activity", () => {
     await createActiveList(["Dog", "Cat", "Sun"]);
     reopenApp(server.fetchFn, "/match");
     playMatchRound();
-    await settled();
+    await settled(kv);
     expect(server.state.activitySaves).toBe(0);
 
     reopenApp(server.fetchFn, "/progress");
@@ -253,18 +253,18 @@ describe("Problem Words", () => {
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
     // 30 days before the Parent looks, so a day past the window: Sun wrong, which has aged out.
     await joinedDevice(countingFetch(kv), childCode, "/");
-    await takeMockTest(["Sun"]);
-    await settled();
+    await takeMockTest(kv, ["Sun"]);
+    await settled(kv);
 
     for (let i = 0; i < 30; i++) nextDay();
     reopenApp(countingFetch(kv), "/");
-    await takeMockTest(["Dog", "Cat"]);
+    await takeMockTest(kv, ["Dog", "Cat"]);
     home();
-    await takeMockTest(["Dog"]);
+    await takeMockTest(kv, ["Dog"]);
     home();
     // Cat is now right twice in a row, so no longer Tricky; Dog has been right once since its last Mistake.
-    await takeMockTest();
-    await settled();
+    await takeMockTest(kv);
+    await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "Problem Words" });
@@ -284,7 +284,7 @@ describe("Problem Words", () => {
     reopenApp(countingFetch(kv), "/spelling");
     const misspelled = askedWord();
     spell(true);
-    await settled();
+    await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/settings");
     await renameWord("Dog", "Puppy");
@@ -315,7 +315,7 @@ describe("Problem Words", () => {
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
     await joinedDevice(countingFetch(kv), childCode, "/match");
     playMatchRound();
-    await settled();
+    await settled(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     expect(within(await screen.findByRole("region", { name: "Problem Words" })).getByText(/אין טעויות ב-30 הימים האחרונים/)).toBeTruthy();
   });

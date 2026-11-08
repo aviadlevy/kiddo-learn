@@ -99,29 +99,33 @@ export function afterDelay(ms: number, step: () => void) {
   }
 }
 
-/** Mock Test Results the fake server has saved, through any `countingFetch`. */
-let savedMockTests = 0;
-export const savedMockTestCount = () => savedMockTests;
-/** Requests any `countingFetch` has sent that the fake server hasn't answered yet. */
-let unanswered = 0;
+/** Per fake server (a test's own KV), what every `countingFetch` to it has seen, so no count leaks from one test to the next. */
+const counts = new WeakMap<KV, { savedMockTests: number; unanswered: number }>();
+const countsOf = (kv: KV) => {
+  if (!counts.has(kv)) counts.set(kv, { savedMockTests: 0, unanswered: 0 });
+  return counts.get(kv)!;
+};
+/** Mock Test Results the fake server `kv` has saved, through any `countingFetch`. */
+export const savedMockTestCount = (kv: KV) => countsOf(kv).savedMockTests;
 
-/** The fake server, counting the Mock Test Results it saves. */
+/** The fake server, counting the Mock Test Results it saves and the requests it hasn't answered yet. */
 export function countingFetch(kv: KV): typeof fetch {
   const fetchApi = fakeFetch(kv);
+  const count = countsOf(kv);
   return async (input, init) => {
-    unanswered++;
+    count.unanswered++;
     try {
       const res = await fetchApi(input, init);
-      if (String(input) === "/api/family/mock-test" && res.ok) savedMockTests++;
+      if (String(input) === "/api/family/mock-test" && res.ok) count.savedMockTests++;
       return res;
     } finally {
-      unanswered--;
+      count.unanswered--;
     }
   };
 }
 
-/** Waits until a device talking through `countingFetch` has nothing left on its way to the server, e.g. before switching phones. */
-export const settled = () => waitFor(() => expect(unanswered).toBe(0));
+/** Waits until a device talking to `kv` through `countingFetch` has nothing left on its way to the server, e.g. before switching phones. */
+export const settled = (kv: KV) => waitFor(() => expect(countsOf(kv).unanswered).toBe(0));
 
 /** The Hebrew of the Words Mock Tests in tests are taken on. */
 const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "שמש" };
@@ -132,11 +136,11 @@ export const askedWord = () => Object.keys(HEBREW).find((english) => screen.quer
 
 /**
  * On a Child Device's Home, runs a whole Mock Test on Words among Dog, Cat and Sun, spelling the Words in `misspell` backwards;
- * returns the Words in the order asked. Online, waits until the server saved the result (the device talks through `countingFetch`).
+ * returns the Words in the order asked. Online, waits until the server `kv` saved the result (the device talks through `countingFetch`).
  */
-export async function takeMockTest(misspell: string[] = [], { online = true } = {}) {
+export async function takeMockTest(kv: KV, misspell: string[] = [], { online = true } = {}) {
   fireEvent.click(mockTestTile()!);
-  const saved = savedMockTests;
+  const saved = savedMockTestCount(kv);
   const asked: string[] = [];
   while (!screen.queryByRole("status", { name: "Mock Test Result" })) {
     const english = askedWord();
@@ -146,6 +150,6 @@ export async function takeMockTest(misspell: string[] = [], { online = true } = 
     fireEvent.click(screen.getByRole("button", { name: /הבא|סיום/ }));
   }
   // The result reaches the server through the Child Device's progress queue.
-  if (online) await waitFor(() => expect(savedMockTests).toBe(saved + 1));
+  if (online) await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
   return asked;
 }
