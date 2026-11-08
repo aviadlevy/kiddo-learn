@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { memoryKV } from "../server/testServer";
+import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
 import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, reopenApp, settled, takeMockTest, tile } from "./test/familyApp";
@@ -294,6 +294,20 @@ describe("Problem Words", () => {
     const hebrew: Record<string, string> = { Cat: "חתול", Sun: "שמש" };
     const expected = misspelled === "Dog" ? ["dog×2"] : ["dog×1", `${misspelled} · ${hebrew[misspelled]}×1🔁`];
     expect(problemRows().sort()).toEqual(expected.sort());
+  });
+
+  it("shows only the 10 Words with the most Mistakes", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
+    // 12 Words with Mistakes, w1 once up to w12 twelve times, as a Child Device would send the day.
+    const mistakes = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`w${i + 1}`, i + 1]));
+    const body = JSON.stringify({ date: "2026-11-08", levels: {}, rounds: {}, mistakes });
+    expect((await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body })).status).toBe(204);
+
+    reopenApp(countingFetch(kv), "/progress");
+    await screen.findByRole("region", { name: "Problem Words" });
+    // The page shows once the device reads the Family, the day included.
+    await waitFor(() => expect(problemRows()).toEqual(Array.from({ length: 10 }, (_, i) => `w${12 - i}×${12 - i}`)));
   });
 
   it("with no Mistakes in the last 30 days, says so", async () => {
