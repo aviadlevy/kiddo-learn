@@ -1,11 +1,11 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
-import type { DailyActivity, FamilyState, Game, Level, MockTestResult, Progress, WordList } from "../../server/types";
+import type { DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
 import { isDate } from "./dates";
 import { GAMES, LEVELS, MIN_ACTIVE_WORDS } from "./rules";
 
-export type { DailyActivity, FamilyState, Game, Level, MockTestResult, Progress, WordList };
+export type { DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList };
 
 /** One local day's Daily Activity on the Child Device, with its date (YYYY-MM-DD). */
 export type DayTally = { date: string } & DailyActivity;

@@ -75,10 +75,16 @@ export interface MockTestResult {
 
 export type Game = "letters" | "vocabulary" | "reading" | "memory" | "match" | "spelling" | "mockTest";
 
+/** Answers and correct answers at one Difficulty level. */
+export interface LevelTally {
+  answers: number;
+  correct: number;
+}
+
 /** The Child's tally of one local day on the Child Device: always the day's whole totals, never an increment. */
 export interface DailyActivity {
   /** Answers and correct answers at each Difficulty level the Child played. */
-  levels: Partial<Record<Level, { answers: number; correct: number }>>;
+  levels: Partial<Record<Level, LevelTally>>;
   /** Rounds finished in each game played. */
   rounds: Partial<Record<Game, number>>;
   /** Mistakes on each Word, keyed by its lowercased English. */

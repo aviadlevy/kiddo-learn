@@ -1,5 +1,5 @@
 /** Stats the Progress page derives on a Parent Device from the Family's read. */
-import type { DailyActivity, Game, Level, MockTestResult, WordList } from "./transport";
+import type { DailyActivity, Game, Level, LevelTally, MockTestResult, WordList } from "./transport";
 import { localDate } from "./dates";
 import { GAMES, LEVELS } from "./rules";
 
@@ -49,7 +49,7 @@ export interface ActivitySummary {
   answers: number;
   correct: number;
   /** Answers and correct answers per level played, easiest first. */
-  levels: [Level, { answers: number; correct: number }][];
+  levels: [Level, LevelTally][];
   /** The level with the most answers, or null with none. */
   mainLevel: Level | null;
   /** The 3 games with the most rounds, most first. */
@@ -59,7 +59,7 @@ export interface ActivitySummary {
 /** The Daily Activity of `days` added up. */
 export function summaryOf(activity: Record<string, DailyActivity>, days: string[]): ActivitySummary {
   const sum = (pick: (day: DailyActivity) => number | undefined) => days.reduce((n, d) => n + (activity[d] ? pick(activity[d]) ?? 0 : 0), 0);
-  const levels = LEVELS.map((level): [Level, { answers: number; correct: number }] =>
+  const levels = LEVELS.map((level): [Level, LevelTally] =>
     [level, { answers: sum((d) => d.levels[level]?.answers), correct: sum((d) => d.levels[level]?.correct) }]).filter(([, l]) => l.answers > 0);
   // A stable sort, so tied games keep their fixed order.
   const topGames = GAMES.map((game): [Game, number] => [game, sum((d) => d.rounds[game])]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
