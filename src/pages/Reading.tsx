@@ -6,6 +6,7 @@ import { Volume2 } from "lucide-react";
 import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { shuffleArray } from "@/lib/shuffle";
+import { useFamily } from "@/family/FamilyStore";
 
 // Generate extra distractors
 const allWords = [...new Set(readingSentences.flatMap((s) => s.options))];
@@ -22,6 +23,7 @@ function getOptions(sentence: typeof readingSentences[0], count: number): string
 
 export default function Reading() {
   const { difficulty } = useDifficulty();
+  const { recordRound } = useFamily();
   const [shuffledSentences, setShuffledSentences] = useState(() => shuffleArray(readingSentences));
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export default function Reading() {
     if (selected) return;
     setSelected(option);
     setShowResult(true);
+    recordRound("reading");
     if (checkAnswer(option)) setScore((s) => s + 1);
   };
 
@@ -61,6 +64,7 @@ export default function Reading() {
     if (!typed.trim()) return;
     setSelected(typed.trim());
     setShowResult(true);
+    recordRound("reading");
     if (checkAnswer(typed)) setScore((s) => s + 1);
   };
 

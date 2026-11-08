@@ -102,16 +102,26 @@ export function afterDelay(ms: number, step: () => void) {
 /** Mock Test Results the fake server has saved, through any `countingFetch`. */
 let savedMockTests = 0;
 export const savedMockTestCount = () => savedMockTests;
+/** Requests any `countingFetch` has sent that the fake server hasn't answered yet. */
+let unanswered = 0;
 
 /** The fake server, counting the Mock Test Results it saves. */
 export function countingFetch(kv: KV): typeof fetch {
   const fetchApi = fakeFetch(kv);
   return async (input, init) => {
-    const res = await fetchApi(input, init);
-    if (String(input) === "/api/family/mock-test" && res.ok) savedMockTests++;
-    return res;
+    unanswered++;
+    try {
+      const res = await fetchApi(input, init);
+      if (String(input) === "/api/family/mock-test" && res.ok) savedMockTests++;
+      return res;
+    } finally {
+      unanswered--;
+    }
   };
 }
+
+/** Waits until a device talking through `countingFetch` has nothing left on its way to the server, e.g. before switching phones. */
+export const settled = () => waitFor(() => expect(unanswered).toBe(0));
 
 /** The Hebrew of the Words Mock Tests in tests are taken on. */
 const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "שמש" };

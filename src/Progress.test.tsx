@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { cleanup, screen, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
-import { countingFetch, createList, createFamily, familyWithList, joinedDevice, openDevice, takeMockTest } from "./test/familyApp";
+import type { KV } from "../server/family";
+import { vocabularyWords } from "./data/learningData";
+import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, reopenApp, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "Next test" });
@@ -86,5 +88,144 @@ describe("Progress page", () => {
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "Every Word List" });
     expect(within(listRow("Test")).getByLabelText("ללא שינוי")).toBeTruthy();
+  });
+});
+
+/** Plays a whole Match round right: every Word on the board paired with its Hebrew. */
+function playMatchRound() {
+  for (const { english, hebrew } of vocabularyWords.filter((w) => screen.queryByRole("button", { name: w.english }))) {
+    fireEvent.click(screen.getByRole("button", { name: english }));
+    fireEvent.click(screen.getByRole("button", { name: hebrew }));
+  }
+  expect(screen.getByText("▶ סיבוב הבא")).toBeTruthy();
+}
+/** Lets the app's own short delays pass in real time (only Date is faked). */
+const pause = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+/** Plays a whole Memory game by turning pairs of cards until every card is matched. */
+async function playMemory() {
+  const cards = () => within(screen.getByRole("group", { name: "Cards" })).getAllByRole("button");
+  const hidden = () => cards().filter((c) => c.textContent === "❓");
+  for (let tries = 0; hidden().length > 0; tries++) {
+    if (tries > 10) throw new Error(cards().map((c) => c.textContent).join("|"));
+    const [first, ...rest] = hidden();
+    for (const second of rest) {
+      fireEvent.click(first);
+      fireEvent.click(second);
+      await pause(950);
+      if (first.textContent !== "❓") break;
+    }
+  }
+  await screen.findByText("!כל הכבוד");
+}
+/** In the Spelling game, spells the Word asked, backwards when `misspell`, then moves to the next Word. */
+function spell(misspell: boolean) {
+  const letters = askedWord().toUpperCase().split("");
+  for (const letter of misspell ? letters.reverse() : letters) fireEvent.click(tile(letter));
+  fireEvent.click(screen.getByRole("button", { name: /מילה הבאה/ }));
+}
+const activity = () => screen.getByRole("region", { name: "Activity" });
+const strip = () => within(activity()).getByRole("list", { name: "14 הימים האחרונים" });
+const daysPlayed = () => within(strip()).getAllByRole("listitem").filter((d) => d.getAttribute("aria-label")!.endsWith("שיחקו ✅")).map((d) => d.getAttribute("aria-label"));
+/** A fake server the device reaches only while `online.now`, counting the Daily Activity it saves. */
+function flakyServer(kv: KV) {
+  const fetchApi = countingFetch(kv);
+  const state = { now: true, activitySaves: 0 };
+  const fetchFn: typeof fetch = async (input, init) => {
+    if (!state.now) throw new TypeError("Failed to fetch");
+    const res = await fetchApi(input, init);
+    if (String(input) === "/api/family/activity" && res.ok) state.activitySaves++;
+    return res;
+  };
+  return { fetchFn, state };
+}
+
+describe("Daily Activity", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 8, 10, 0));
+  });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
+
+  it("shows the Child's days played, this week's answers and accuracy, the top games, and accuracy per level", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
+    // The 8th, at Easy: a Match round all right, then a Mock Test with Dog wrong.
+    await joinedDevice(countingFetch(kv), childCode, "/match");
+    playMatchRound();
+    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    await takeMockTest(["Dog"]);
+    await settled();
+
+    // The 9th, at Hard: a Memory game, then two Spelling Words, the first misspelled.
+    nextDay();
+    localStorage.setItem("difficulty-level", "hard");
+    reopenApp(countingFetch(kv), "/memory");
+    await playMemory();
+    reopenApp(countingFetch(kv), "/spelling");
+    spell(true);
+    spell(false);
+    await settled();
+
+    nextDay();
+    await joinedDevice(countingFetch(kv), parentCode, "/progress");
+    await screen.findByRole("region", { name: "Activity" });
+    expect(within(strip()).getAllByRole("listitem")).toHaveLength(14);
+    expect(daysPlayed()).toEqual(["8/11 שיחקו ✅", "9/11 שיחקו ✅"]);
+    // Easy: Match 3 of 3 and the Mock Test 2 of 3; Hard: Spelling 1 of 2.
+    expect(within(activity()).getByText("השבוע: 8 תשובות · 75% נכונות")).toBeTruthy();
+    expect(within(activity()).getByText("רמה עיקרית: 🌱 קל")).toBeTruthy();
+    expect(within(activity()).getByRole("list", { name: "דיוק לפי רמה" }).textContent).toBe("🌱 קל: 83% (5/6)🔥 קשה: 50% (1/2)");
+    expect(within(activity()).getByText("משחקים מובילים: ✏️ איות ×2 · 🧠 זיכרון ×1 · 🔗 התאמה ×1")).toBeTruthy();
+  });
+
+  it("before the Child plays, the Activity section says so", async () => {
+    const kv = memoryKV();
+    await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
+    fireEvent.click(screen.getAllByRole("link", { name: "📈 התקדמות" })[0]);
+    expect(within(await screen.findByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
+  });
+
+  it("practice offline reaches the Parent once back online, as one tally for the day that keeps counting", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
+    const server = flakyServer(kv);
+    await joinedDevice(server.fetchFn, childCode, "/match");
+    server.state.now = false;
+    playMatchRound();
+    fireEvent.click(screen.getByText("▶ סיבוב הבא"));
+    playMatchRound();
+    // Reopened while still offline: the day's tally stays on the device.
+    reopenApp(server.fetchFn, "/match");
+    await screen.findByRole("status", { name: "Offline" });
+
+    server.state.now = true;
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await settled();
+    // Two rounds of answers offline, yet one tally for the day reaches the server.
+    expect(server.state.activitySaves).toBe(1);
+    // After a read, more play adds to the day's tally rather than starting over.
+    playMatchRound();
+    await settled();
+
+    await joinedDevice(countingFetch(kv), parentCode, "/progress");
+    await screen.findByRole("region", { name: "Activity" });
+    expect(within(activity()).getByText("השבוע: 9 תשובות · 100% נכונות")).toBeTruthy();
+    expect(within(activity()).getByText("משחקים מובילים: 🔗 התאמה ×3")).toBeTruthy();
+  });
+
+  it("a Parent Device and a Guest Device record no Daily Activity", async () => {
+    const kv = memoryKV();
+    const server = flakyServer(kv);
+    openDevice(server.fetchFn, "/match");
+    playMatchRound();
+    await createFamily(server.fetchFn);
+    await createActiveList(["Dog", "Cat", "Sun"]);
+    reopenApp(server.fetchFn, "/match");
+    playMatchRound();
+    await settled();
+    expect(server.state.activitySaves).toBe(0);
+
+    reopenApp(server.fetchFn, "/progress");
+    expect(within(await screen.findByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
   });
 });

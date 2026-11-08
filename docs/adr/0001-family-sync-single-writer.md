@@ -7,6 +7,8 @@ One accepted exception: when a Parent renames a Word (or merges it into another)
 
 Progress history is Child-written and Parent-read: every Mock Test Result is kept per Word List (the newest 20), and only a Parent's Family read carries that history, so the Child Device's sync stays as small as before.
 
+Daily Activity follows the same rule: the Child Device alone writes each local day's whole tally (`PUT /api/family/activity`, the newest 90 days kept in one item), and only a Parent's Family read carries it. Since every write is the day's full totals rather than an increment, a retried send can't double-count, and the Child Device's own tally never needs a server read.
+
 Picking the Active List is not an exception: the Parent writes the Active List and whether it is a Locked List; while it is unlocked, the Child's own pick is kept only on the Child Device and never sent, so the Parent Devices see the Parent's choice (and the Mock Test Results of every list), not the Child's pick.
 
 ## Considered Options

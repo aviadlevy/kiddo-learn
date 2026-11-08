@@ -4,6 +4,7 @@ import { speak } from "@/lib/speech";
 import { RotateCcw, Trophy } from "lucide-react";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { useLevelWords } from "@/family/levels";
+import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import { shuffleArray } from "@/lib/shuffle";
@@ -37,6 +38,8 @@ function MemoryBoard() {
   const [moves, setMoves] = useState(0);
   const [gameComplete, setGameComplete] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  const { recordRound } = useFamily();
+  useEffect(() => { if (gameComplete) recordRound("memory"); }, [gameComplete]);
 
   const buildCards = useCallback((pairs: number) => {
     const cardPairs = shuffleArray(words).slice(0, pairs).flatMap((w): MemoryCard[] => [

@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { FamilyError, FamilyState, FamilyTransport, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
+import { useDifficulty } from "@/context/DifficultyContext";
+import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
-import { afterRead, answered, isTricky as isTrickyIn, renamed } from "./progress";
+import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
+import { localDate } from "./stats";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
@@ -58,13 +60,17 @@ interface FamilyStore {
   /** Whether Match and Spelling play only the Tricky Words; ends by itself when none are left. */
   trickyPractice: boolean;
   setTrickyPractice(on: boolean): void;
-  /** Reports a Word Game answer about one Word: a Mistake, or a correct answer. Recorded on a Child or Guest Device only. */
+  /** Reports a Word Game answer about one Word: a Mistake, or a correct answer. Recorded on a Child or Guest Device only; a Child Device also counts it in Daily Activity. */
   recordAnswer(english: string, correct: boolean): void;
+  /** Reports a finished round of `game`, counted in Daily Activity on a Child Device only. */
+  recordRound(game: Game): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
   /** Each Word List's kept Mock Test Results, oldest first, keyed by list id. Parent Device only; empty elsewhere. */
   mockTestHistory: Record<string, MockTestResult[]>;
-  /** Saves the Mock Test Result of the Word List `listId`, as its latest. Kept on a Child Device only. */
+  /** The Child's Daily Activity of the kept days, keyed by local date. Parent Device only; empty elsewhere. */
+  activity: Record<string, DailyActivity>;
+  /** Saves the Mock Test Result of the Word List `listId`, as its latest, and counts a Mock Test round. Kept on a Child Device only. */
   saveMockTestResult(listId: string, total: number, wrong: string[]): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
@@ -117,6 +123,10 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
         const { listId, ...result } = write;
         return transport.saveMockTestResult(code, listId, result);
       }
+      case "activity": {
+        const { kind: _, ...tally } = write;
+        return transport.saveActivity(code, tally);
+      }
     }
   };
 
@@ -141,8 +151,9 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
           if (unanswered(e)) { setOffline(true); return; }
           // Any other refusal would repeat on every retry, so drop that write rather than block the rest.
         }
-        // Only appends happen meanwhile, so the head is still the write just sent.
-        transport.saveProgressQueue(transport.loadProgressQueue().slice(1));
+        // Meanwhile writes are only appended, or a newer day's tally replaces its queued one in place: drop the head only if it is still the write just sent.
+        const queue = transport.loadProgressQueue();
+        if (JSON.stringify(queue[0]) === JSON.stringify(next)) transport.saveProgressQueue(queue.slice(1));
       }
     } finally {
       sending.current = false;
@@ -161,14 +172,15 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   const code = membership?.code;
   useEffect(() => {
     if (!code) return;
+    let closed = false;
     const refresh = () => {
       const sentBefore = sentDuringRead.current.length;
       readsUnderWay.current++;
       transport.readFamily(code).then(
         (state) => {
           const current = transport.loadMembership();
-          // Ignore a late answer for a code this device has since replaced.
-          if (current?.code !== code) return;
+          // Ignore a late answer once the app closed, or for a code this device has since replaced.
+          if (closed || current?.code !== code) return;
           const unconfirmed = [...sentDuringRead.current.slice(sentBefore), ...transport.loadProgressQueue()];
           join({ ...current, state: state.role === "child" ? afterRead(state, current.state, unconfirmed) : state });
           setOffline(false);
@@ -185,6 +197,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", refresh);
     return () => {
+      closed = true;
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", refresh);
     };
@@ -209,11 +222,18 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     setGuestProgress(next);
   };
 
-  /** Keeps the Child Device's own progress, queues the write that records it on the server, and starts sending. */
-  const enqueue = (next: Membership, write: ProgressWrite) => {
+  /** Keeps the Child Device's own progress, queues the writes that record it on the server, and starts sending. */
+  const enqueue = (next: Membership, ...writes: ProgressWrite[]) => {
     join(next);
-    transport.saveProgressQueue([...transport.loadProgressQueue(), write]);
+    transport.saveProgressQueue(writes.reduce(queued, transport.loadProgressQueue()));
     void sendQueuedProgress();
+  };
+
+  const { difficulty } = useDifficulty();
+  /** The Child Device's membership with today's tally counted by `count`, and the write that sends the day's whole tally. */
+  const tallied = (current: Membership, count: (tally: DayTally | undefined, date: string) => DayTally) => {
+    const activity = count(current.activity, localDate());
+    return [{ ...current, activity }, { kind: "activity" as const, ...activity }] as const;
   };
 
   const recordAnswer = (english: string, correct: boolean) => {
@@ -221,18 +241,28 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     const current = transport.loadMembership();
     if (current?.state.role === "parent") return;
     const next = answered(current ? current.state.progress : transport.loadGuestProgress(), english, correct);
-    if (!next) return;
-    if (!current) return saveGuestProgress(next);
+    if (!current) return next && saveGuestProgress(next);
+    // Every answer counts in Daily Activity, even a correct one that leaves the Word's progress as it was.
+    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyAnswer(tally, date, difficulty, correct));
+    if (!next) return enqueue(counted, tallyWrite);
     const key = wordKey(english);
-    enqueue({ ...current, state: { ...current.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] });
+    enqueue({ ...counted, state: { ...counted.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] }, tallyWrite);
+  };
+
+  const recordRound = (game: Game) => {
+    const current = transport.loadMembership();
+    if (current?.state.role !== "child") return;
+    enqueue(...tallied(current, (tally, date) => tallyRound(tally, date, game)));
   };
 
   const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
     const current = transport.loadMembership();
     if (current?.state.role !== "child") return;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
+    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyRound(tally, date, "mockTest"));
     enqueue(
-      { ...current, state: { ...current.state, mockTests: { ...current.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } },
+      { ...counted, state: { ...counted.state, mockTests: { ...counted.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } },
+      tallyWrite,
       { kind: "mockTest", listId, ...result },
     );
   };
@@ -327,8 +357,10 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     trickyPractice,
     setTrickyPractice: setPractising,
     recordAnswer,
+    recordRound,
     mockTests: membership?.state.mockTests ?? {},
     mockTestHistory: membership?.state.mockTestHistory ?? {},
+    activity: membership?.state.activity ?? {},
     saveMockTestResult,
     offline,
   };

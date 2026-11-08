@@ -1,7 +1,7 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
-import { wordKey } from "../src/family/rules";
+import { GAMES, LEVELS, wordKey } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
-import type { DailyActivity, Game, Level, Word, WordKind } from "./types";
+import type { DailyActivity, Word, WordKind } from "./types";
 
 /** A request the API refuses, with the HTTP status and message to answer with. */
 export class HttpError extends Error {
@@ -37,8 +37,7 @@ export function requireRoom(count: number, max: number, what: string) {
 }
 
 const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
-const DIFFICULTIES: readonly string[] = ["easy", "medium", "hard", "expert"] satisfies Level[];
-const GAMES: readonly string[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"] satisfies Game[];
+const DIFFICULTIES: readonly string[] = LEVELS;
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -140,7 +139,7 @@ export function readDailyActivity(body: Record<string, unknown>): { date: string
     const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
     return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
   }));
-  const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES, "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
+  const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES as readonly string[], "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
   return { date, activity: { levels, rounds } };
 }
 

@@ -19,7 +19,7 @@ export default function MatchGame() {
 }
 
 function MatchBoard() {
-  const { trickyWords, trickyPractice, recordAnswer } = useFamily();
+  const { trickyWords, trickyPractice, recordAnswer, recordRound } = useFamily();
   const levelWords = useLevelWords();
   const words = trickyPractice ? trickyWords : levelWords;
   const categories = ["All", ...new Set(words.map((w) => w.category))];
@@ -85,6 +85,7 @@ function MatchBoard() {
 
     if (selectedEnglish === correctEnglish) {
       recordAnswer(correctEnglish, true);
+      if (matched.size + 1 === round.words.length) recordRound("match");
       setMatched((prev) => new Set([...prev, correctEnglish]));
       setScore((s) => s + 1);
       setSelectedEnglish(null);

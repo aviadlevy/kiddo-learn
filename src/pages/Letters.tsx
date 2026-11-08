@@ -6,6 +6,7 @@ import { Volume2 } from "lucide-react";
 import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { shuffleArray } from "@/lib/shuffle";
+import { useFamily } from "@/family/FamilyStore";
 
 const funColors = [
   "bg-fun-pink", "bg-fun-blue", "bg-fun-orange", "bg-fun-green",
@@ -14,6 +15,7 @@ const funColors = [
 
 export default function Letters() {
   const { difficulty } = useDifficulty();
+  const { recordRound } = useFamily();
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
   // Expert: shuffle letters
@@ -61,7 +63,7 @@ export default function Letters() {
             key={`${letter.upper}-${i}`}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => setSelectedIdx(i)}
+            onClick={() => { setSelectedIdx(i); recordRound("letters"); }}
             className={`flex aspect-square flex-col items-center justify-center rounded-xl ${
               funColors[i % funColors.length]
             } font-display text-3xl font-bold text-card shadow-md transition-shadow hover:shadow-lg sm:text-4xl`}

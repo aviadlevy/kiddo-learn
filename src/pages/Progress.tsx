@@ -1,7 +1,8 @@
+import { DIFFICULTIES } from "@/context/DifficultyContext";
 import { useFamily } from "@/family/FamilyStore";
 import { wordKey } from "@/family/rules";
-import { Trend, daysUntil, localDate, nextTestList, trendOf } from "@/family/stats";
-import type { MockTestResult, WordList } from "@/family/transport";
+import { Trend, daysUntil, lastDays, localDate, nextTestList, playedOn, summaryOf, trendOf } from "@/family/stats";
+import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
 
 const card = "mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-5 shadow-md";
 const TREND: Record<Trend, { arrow: string; label: string }> = {
@@ -12,6 +13,66 @@ const TREND: Record<Trend, { arrow: string; label: string }> = {
 const NO_MOCK_TEST = "עוד אין מבחן תרגול";
 
 const scoreOf = (r: MockTestResult) => `${r.score}/${r.total}`;
+const percent = (correct: number, answers: number) => `${Math.round((100 * correct) / answers)}%`;
+
+const GAME_NAMES: Record<Game, string> = {
+  letters: "🔤 אותיות",
+  vocabulary: "📚 אוצר מילים",
+  reading: "📖 קריאה",
+  memory: "🧠 זיכרון",
+  match: "🔗 התאמה",
+  spelling: "✏️ איות",
+  mockTest: "📝 מבחן תרגול",
+};
+const levelName = (level: Level) => {
+  const info = DIFFICULTIES.find((d) => d.key === level)!;
+  return `${info.emoji} ${info.labelHe}`;
+};
+
+/** The last 14 days played, and this week's (the last 7 days') answers, games and levels. */
+function ActivitySection({ activity, today }: { activity: Record<string, DailyActivity>; today: string }) {
+  const days = lastDays(today, 14);
+  const week = summaryOf(activity, days.slice(-7));
+  return (
+    <section aria-label="Activity" className={card}>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground">📅 פעילות</h2>
+      {!days.some((d) => playedOn(activity[d])) ? (
+        <p className="text-muted-foreground">עוד לא שיחקו ב-14 הימים האחרונים.</p>
+      ) : (
+        <>
+          <ol aria-label="14 הימים האחרונים" className="mb-3 grid grid-cols-7 gap-1 sm:grid-cols-14" dir="ltr">
+            {days.map((d) => {
+              const played = playedOn(activity[d]);
+              const label = `${Number(d.slice(8))}/${Number(d.slice(5, 7))} ${played ? "שיחקו ✅" : "לא שיחקו"}`;
+              return (
+                <li key={d} aria-label={label} title={label}
+                  className={`rounded-md py-1 text-center text-xs font-semibold ${played ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                  {Number(d.slice(8))}
+                </li>
+              );
+            })}
+          </ol>
+          <p className="font-semibold text-foreground">
+            {week.answers > 0 ? `השבוע: ${week.answers} תשובות · ${percent(week.correct, week.answers)} נכונות` : "השבוע: אין תשובות"}
+          </p>
+          {week.topGames.length > 0 && (
+            <p className="text-foreground">{`משחקים מובילים: ${week.topGames.map(([game, n]) => `${GAME_NAMES[game]} ×${n}`).join(" · ")}`}</p>
+          )}
+          {week.mainLevel && <p className="text-foreground">{`רמה עיקרית: ${levelName(week.mainLevel)}`}</p>}
+          {week.levels.length > 0 && (
+            <ul aria-label="דיוק לפי רמה" className="mt-1 flex flex-wrap gap-2">
+              {week.levels.map(([level, l]) => (
+                <li key={level} className="rounded-full bg-accent px-3 py-1 text-sm font-semibold">
+                  {`${levelName(level)}: ${percent(l.correct, l.answers)} (${l.correct}/${l.answers})`}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 
 function daysLeft(days: number) {
   if (days === 0) return "המבחן היום!";
@@ -39,7 +100,7 @@ function ScoreChart({ history }: { history: MockTestResult[] }) {
 
 /** Parent Device only: how the Child is doing, led by the nearest test. */
 export default function Progress() {
-  const { family, words, wordLists, isTricky, mockTestHistory } = useFamily();
+  const { family, words, wordLists, isTricky, mockTestHistory, activity } = useFamily();
 
   if (family.role !== "parent") {
     return <p className="p-10 text-center font-display text-xl text-muted-foreground" dir="rtl">ההתקדמות מוצגת במכשיר הורה.</p>;
@@ -50,12 +111,13 @@ export default function Progress() {
   const historyOf = (list: WordList) => mockTestHistory[list.id] ?? [];
   const today = localDate();
   const next = nextTestList(wordLists, today);
+  const empty = wordLists.length === 0 && Object.keys(activity).length === 0;
 
   return (
     <div className="container mx-auto px-4 py-8" dir="rtl">
       <h1 className="mb-6 text-center font-display text-4xl font-bold text-foreground">📈 התקדמות</h1>
 
-      {wordLists.length === 0 && (
+      {empty && (
         <p className={`${card} text-center text-muted-foreground`}>
           עוד אין נתונים. הכינו רשימת מילים בהגדרות, וכאן תופיע ההתקדמות של {family.childNickname}. 🌱
         </p>
@@ -94,6 +156,8 @@ export default function Progress() {
           </div>
         </section>
       )}
+
+      {!empty && <ActivitySection activity={activity} today={today} />}
     </div>
   );
 }

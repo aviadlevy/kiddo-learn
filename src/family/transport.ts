@@ -1,10 +1,13 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
-import type { FamilyState, MockTestResult, Progress, WordList } from "../../server/types";
+import type { DailyActivity, FamilyState, Game, Level, MockTestResult, Progress, WordList } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
-import { MIN_ACTIVE_WORDS } from "./rules";
+import { GAMES, LEVELS, MIN_ACTIVE_WORDS } from "./rules";
 
-export type { FamilyState, MockTestResult, Progress, WordList };
+export type { DailyActivity, FamilyState, Game, Level, MockTestResult, Progress, WordList };
+
+/** One local day's Daily Activity on the Child Device, with its date (YYYY-MM-DD). */
+export type DayTally = { date: string } & DailyActivity;
 
 /** What a Parent saves for a Word List; the server sets the id of a new list and the updated-at time. */
 export interface WordListDraft {
@@ -22,12 +25,16 @@ export interface Membership {
   shareCodes: { parent?: string; child?: string };
   /** On a Child Device, the Active List the Child picked (`listId` null for All Words); absent until the Child picks one. */
   listPick?: { listId: string | null };
+  /** On a Child Device, today's Daily Activity so far; the server never sends it back to the Child. */
+  activity?: DayTally;
 }
 
 /** Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant. */
 export type ProgressWrite =
   | { kind: "word"; word: string; correctStreak: number }
-  | ({ kind: "mockTest"; listId: string } & Omit<MockTestResult, "date">);
+  | ({ kind: "mockTest"; listId: string } & Omit<MockTestResult, "date">)
+  /** A day's whole tally, so the queue keeps only the newest per date. */
+  | ({ kind: "activity" } & DayTally);
 
 export interface CreatedFamily {
   parentCode: string;
@@ -78,6 +85,8 @@ export interface FamilyTransport {
   saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
   /** Replaces a Word List's Mock Test Result; the server sets its date. Child Device only. */
   saveMockTestResult(code: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
+  /** Sets one local day's whole Daily Activity. Child Device only. */
+  saveActivity(code: string, tally: DayTally): Promise<void>;
   /** Child Device progress waiting to reach the server, oldest first, kept on the device. */
   loadProgressQueue(): ProgressWrite[];
   saveProgressQueue(queue: ProgressWrite[]): void;
@@ -145,6 +154,27 @@ function parseMockTestHistory(v: unknown): Record<string, MockTestResult[]> {
     Array.isArray(results) ? [[id, results.filter(isMockTestResult).map(toMockTestResult)]] : []));
 }
 
+const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** A day's Daily Activity read from the server or device storage, keeping only well-formed counts. */
+function parseDailyActivity(v: unknown): DailyActivity {
+  const raw = isPlainObject(v) ? v : {};
+  const levels = isPlainObject(raw.levels) ? raw.levels : {};
+  const rounds = isPlainObject(raw.rounds) ? raw.rounds : {};
+  return {
+    levels: Object.fromEntries(LEVELS.flatMap((level) => {
+      const counts = levels[level];
+      return isPlainObject(counts) && isCount(counts.answers) && isCount(counts.correct) ? [[level, { answers: counts.answers, correct: counts.correct }]] : [];
+    })),
+    rounds: Object.fromEntries(GAMES.flatMap((game) => (isCount(rounds[game]) ? [[game, rounds[game]]] : []))),
+  };
+}
+
+/** Daily Activity keyed by date, read from the server or device storage. */
+const parseActivity = (v: unknown): Record<string, DailyActivity> =>
+  isPlainObject(v) ? Object.fromEntries(Object.entries(v).filter(([date]) => isDate(date)).map(([date, day]) => [date, parseDailyActivity(day)])) : {};
+
 /** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
 function parseFamilyState(v: unknown): FamilyState | null {
   const s = v as Partial<FamilyState> | null;
@@ -163,7 +193,7 @@ function parseFamilyState(v: unknown): FamilyState | null {
     progress: parseProgress(s.progress),
     mockTests: parseMockTests(s.mockTests),
     // Only a Parent's read carries history.
-    ...(s.role === "parent" && { mockTestHistory: parseMockTestHistory(s.mockTestHistory) }),
+    ...(s.role === "parent" && { mockTestHistory: parseMockTestHistory(s.mockTestHistory), activity: parseActivity(s.activity) }),
   };
 }
 
@@ -171,6 +201,7 @@ const isProgressWrite = (v: unknown): v is ProgressWrite => {
   const w = v as { kind?: unknown; word?: unknown; correctStreak?: number; listId?: unknown } | null;
   // The server sets a result's date, so a queued one has none yet.
   if (w?.kind === "mockTest") return typeof w.listId === "string" && isMockTestResult({ ...w, date: "" });
+  if (w?.kind === "activity") return isDate((w as { date?: unknown }).date);
   return w?.kind === "word" && typeof w.word === "string" && Number.isInteger(w.correctStreak) && (w.correctStreak ?? -1) >= 0;
 };
 
@@ -180,7 +211,8 @@ function parseMembership(v: unknown): Membership | null {
   if (typeof m?.code !== "string" || !state || !isPlainObject(m.shareCodes)) return null;
   const listId = isPlainObject(m.listPick) ? m.listPick.listId : undefined;
   const listPickField = listId === null || typeof listId === "string" ? { listPick: { listId } } : {};
-  return { code: m.code, state, shareCodes: m.shareCodes, ...listPickField };
+  const activityField = isPlainObject(m.activity) && isDate(m.activity.date) ? { activity: { date: m.activity.date, ...parseDailyActivity(m.activity) } } : {};
+  return { code: m.code, state, shareCodes: m.shareCodes, ...listPickField, ...activityField };
 }
 
 // Drop malformed entries one by one, so a single bad entry can't wipe the rest on the next save.
@@ -200,7 +232,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   413: "יותר מדי פריטים, או פרטים ארוכים מדי",
 };
 
-type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/words" | "/api/family/progress/move" | "/api/family/lists" | `/api/family/lists/${string}`;
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/activity" | "/api/family/words" | "/api/family/progress/move" | "/api/family/lists" | `/api/family/lists/${string}`;
 
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
 async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
@@ -274,11 +306,14 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     saveMockTestResult: async (code, listId, result) => {
       await requestApi(fetchApi, "PUT", "/api/family/mock-test", { code, body: { listId, ...result } });
     },
+    saveActivity: async (code, tally) => {
+      await requestApi(fetchApi, "PUT", "/api/family/activity", { code, body: tally });
+    },
     loadGuestProgress: () => parseProgress(readJson(GUEST_PROGRESS_KEY)),
     saveGuestProgress: (progress) => localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress)),
     loadProgressQueue: () => {
       const raw = readJson(PROGRESS_QUEUE_KEY);
-      return Array.isArray(raw) ? raw.filter(isProgressWrite) : [];
+      return Array.isArray(raw) ? raw.filter(isProgressWrite).map((w) => (w.kind === "activity" ? { kind: w.kind, date: w.date, ...parseDailyActivity(w) } : w)) : [];
     },
     saveProgressQueue: (queue) => localStorage.setItem(PROGRESS_QUEUE_KEY, JSON.stringify(queue)),
   };
