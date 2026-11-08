@@ -1,5 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { expect, vi } from "vitest";
 import App from "@/App";
 import { createDeviceTransport } from "@/family/transport";
 import { fakeFetch } from "../../server/testServer";
@@ -49,17 +49,35 @@ export async function familyWithList(server: Server, words: string[]) {
   return codes;
 }
 
-/** On a Parent Device's Settings, creates the Word List "Test" with `words` from the Word Bank and makes it the Active List. */
-export async function createActiveList(words: string[]) {
+/** On a Parent Device's Settings, creates a Word List by ticking `words` from the Word Bank. */
+export async function createList(name: string, words: string[]) {
   fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
-  fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Test" } });
+  fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: name } });
   for (const word of words) {
     fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: word } });
     fireEvent.click(screen.getByRole("checkbox", { name: word }));
   }
   fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
-  fireEvent.click(within(await within(listsSection()).findByRole("group", { name: "Test" })).getByRole("button", { name: "הפעלה" }));
+  await within(listsSection()).findByRole("group", { name });
+}
+
+/** On a Parent Device's Settings, creates the Word List "Test" with `words` from the Word Bank and makes it the Active List. */
+export async function createActiveList(words: string[]) {
+  await createList("Test", words);
+  fireEvent.click(within(listRow("Test")).getByRole("button", { name: "הפעלה" }));
   await within(listRow("Test")).findByText("פעילה");
+}
+
+/** On a Child Device's Home, picks the Active List by its button's name. */
+export async function pickList(name: string) {
+  fireEvent.click(within(await screen.findByRole("group", { name: "Pick a list" })).getByRole("button", { name }));
+}
+
+/** On a Parent Device's Settings, locks or unlocks the Active List. */
+export async function lockActiveList() {
+  const lock = within(listsSection()).getByRole<HTMLInputElement>("checkbox", { name: /נעילת הרשימה הפעילה/ });
+  fireEvent.click(lock);
+  await waitFor(() => expect(lock.checked).toBe(true));
 }
 
 /** Opens a device joined with `code` to Noa's Family, on `route`. */

@@ -126,7 +126,7 @@ export async function createFamily(request: Request, env: Env) {
   const id = randomString(FAMILY_ID_LENGTH);
   const parentSecret = randomString(SECRET_LENGTH);
   const childSecret = randomString(SECRET_LENGTH);
-  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, activeListId: null };
+  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, activeListId: null, listLocked: false };
   const family: FamilyRecord = {
     id,
     parentCodeHash: await hashCode(id + parentSecret),
@@ -216,18 +216,20 @@ export async function deleteWordList(request: Request, env: Env, rawId: unknown)
   return json(200, await familyState(caller));
 }
 
-/** PUT /api/family/active {listId}: Parent Code only; null means All Words. */
+/** PUT /api/family/active {listId, locked?}: Parent Code only; null means All Words. Without `locked`, the lock stays as it was. */
 export async function setActiveList(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
-  const { listId } = await readBody(request);
+  const { listId, locked } = await readBody(request);
   if (listId === undefined) throw new HttpError(400, "listId must be a list id or null");
+  if (locked !== undefined && typeof locked !== "boolean") throw new HttpError(400, "locked must be true or false");
   let activeListId: string | null = null;
   if (listId !== null) {
     const list = await readListOf(caller, listId);
     if (list.words.length < MIN_ACTIVE_WORDS) throw tooFewForActive();
     activeListId = list.id;
   }
-  await caller.repo.writeChild({ ...(await readChild(caller)), activeListId });
+  const child = await readChild(caller);
+  await caller.repo.writeChild({ ...child, activeListId, listLocked: locked ?? child.listLocked });
   return json(200, await familyState(caller));
 }
 

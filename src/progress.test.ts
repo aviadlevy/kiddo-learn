@@ -3,7 +3,7 @@ import { afterRead } from "./family/progress";
 import type { FamilyState } from "./family/transport";
 
 const state = (progress: FamilyState["progress"], mockTests: FamilyState["mockTests"] = {}): FamilyState => ({
-  role: "child", child: { id: "c", nickname: "Noa", activeListId: null }, lists: [], wordBank: { added: {}, edits: {} }, progress, mockTests,
+  role: "child", child: { id: "c", nickname: "Noa", activeListId: null, listLocked: false }, lists: [], wordBank: { added: {}, edits: {} }, progress, mockTests,
 });
 const result = (score: number) => ({ score, total: 3, date: "2026-11-01T00:00:00Z", wrong: [] });
 

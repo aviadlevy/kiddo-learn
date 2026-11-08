@@ -5,7 +5,7 @@ An English trainer for a Hebrew-speaking child. A parent prepares what to practi
 ## People
 
 **Parent**:
-The adult who prepares Word Lists and chooses the Active List.
+The adult who prepares Word Lists, chooses the Active List and may lock it.
 _Avoid_: admin, teacher, user
 
 **Child**:
@@ -61,8 +61,12 @@ A named selection of Words from the Word Bank, optionally with a Test Date. It r
 _Avoid_: test list, set, deck, lesson
 
 **Active List**:
-The one Word List the Word Games currently draw from.
+The one Word List the Word Games currently draw from. The Parent chooses it; while it isn't a Locked List, the Child may pick another Word List (or All Words) on the Child Device, and that pick is the Active List there.
 _Avoid_: current list, selected list, enabled words
+
+**Locked List**:
+An Active List the Parent locked, so the Child plays it and can't pick another. A new Family's Active List is unlocked.
+_Avoid_: forced list, fixed list
 
 **All Words**:
 The built-in Word List that always holds the entire Word Bank and cannot be deleted.
@@ -97,7 +101,7 @@ A Word with a Mistake that has not since been answered correctly twice in a row.
 _Avoid_: weak word, hard word, mistake word
 
 **Tricky Practice**:
-Playing Word Games on only the Tricky Words of the Active List; the one choice the Child can make.
+Playing Word Games on only the Tricky Words of the Active List; a choice the Child can make, besides picking the Active List when it isn't a Locked List.
 _Avoid_: review mode, practise mistakes
 
 **Mock Test**:

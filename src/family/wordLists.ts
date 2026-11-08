@@ -1,5 +1,5 @@
 /** Word List rules the Family store applies before talking to the server. Pure functions only. */
-import type { WordList } from "./transport";
+import type { FamilyState, Membership, WordList } from "./transport";
 import type { BankWord } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 
@@ -13,6 +13,22 @@ export function wordsOf(list: WordList | null, words: BankWord[]): BankWord[] {
 
 /** Whether a list has too few Words to be the Active List. */
 export const tooFewToActivate = (list: WordList) => list.words.length < MIN_ACTIVE_WORDS;
+
+/** The Word Lists with enough Words to be the Active List. */
+export const playableLists = (lists: WordList[]) => lists.filter((l) => !tooFewToActivate(l));
+
+/** Whether this device may pick its own Active List: a Child Device whose Active List isn't a Locked List. */
+export const canPickList = ({ role, child }: FamilyState) => role === "child" && !child.listLocked;
+
+/**
+ * The id of the Active List on this device (null for All Words): the Child's pick on a device that may pick,
+ * while that list is still playable; otherwise the one the Parent chose.
+ */
+export function activeListIdOf({ state, listPick }: Membership): string | null {
+  if (!canPickList(state) || !listPick) return state.child.activeListId;
+  const { listId } = listPick;
+  return listId === null || playableLists(state.lists).some((l) => l.id === listId) ? listId : state.child.activeListId;
+}
 
 /** The lists whose Words `relist` changes, each with its new Words (duplicates merged, as a rename onto an existing Word makes them). */
 export function relisted(lists: WordList[], relist: (keys: string[]) => string[]): { list: WordList; words: string[] }[] {

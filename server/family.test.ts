@@ -95,7 +95,7 @@ describe("Word Lists API", () => {
     const api = callApi(memoryKV());
     const codes = await createFamily(api);
     const read = async (code = codes.childCode) => (await (await api("GET", "/api/family", { code })).json()) as {
-      child: { activeListId: string | null };
+      child: { activeListId: string | null; listLocked: boolean };
       lists: { id: string; name: string; testDate: string | null; words: string[]; updatedAt: string }[];
     };
     const create = async (body: string) => {
@@ -189,6 +189,23 @@ describe("Word Lists API", () => {
   it("rejects making a list active without saying which", async () => {
     const { api, parentCode } = await setup();
     expect((await api("PUT", "/api/family/active", { code: parentCode, body: "{}" })).status).toBe(400);
+  });
+
+  it("a new Family's Active List is unlocked; the Parent locks it, and a later pick without `locked` keeps the lock", async () => {
+    const { api, parentCode, read, create } = await setup();
+    expect((await read()).child.listLocked).toBe(false);
+    const id = await create(list("Two", ["cat", "dog"]));
+    expect((await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: id, locked: true }) })).status).toBe(200);
+    expect((await read()).child).toMatchObject({ activeListId: id, listLocked: true });
+    await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: null }) });
+    expect((await read()).child).toMatchObject({ activeListId: null, listLocked: true });
+    await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: null, locked: false }) });
+    expect((await read()).child.listLocked).toBe(false);
+  });
+
+  it("rejects a lock that is not true or false", async () => {
+    const { api, parentCode } = await setup();
+    expect((await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: null, locked: "yes" }) })).status).toBe(400);
   });
 });
 

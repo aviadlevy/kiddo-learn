@@ -4,7 +4,7 @@ import { vocabularyWords } from "./data/learningData";
 import { createDeviceTransport } from "./family/transport";
 import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { afterDelay, createActiveList, createFamily, familyWithList, joinedDevice, listRow, openDevice, reopenApp } from "./test/familyApp";
+import { afterDelay, createActiveList, createFamily, createList, familyWithList, joinedDevice, listRow, openDevice, pickList, reopenApp } from "./test/familyApp";
 
 /** Progress writes the app sent to the fake server, as JSON bodies. */
 let progressWrites: unknown[] = [];
@@ -115,6 +115,22 @@ describe("Mistakes and Tricky Words", () => {
 
     fireEvent.click(trickyButton()!);
     expect(screen.getAllByText(/^(Dog|Cat|Sun)$/).map((b) => b.textContent).sort()).toEqual(["Cat", "Dog"]);
+  });
+
+  it("picking another list ends Tricky Practice", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await createList("Pets", ["Dog", "Cat"]);
+    await joinedDevice(serverFetch(kv), childCode, "/match");
+    await pair("Dog", "חתול");
+    await pair("Cat", "שמש");
+    fireEvent.click(trickyButton()!);
+    expect(trickyButton()?.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    expect(trickyButton()?.getAttribute("aria-pressed")).toBe("true");
+    await pickList("Pets");
+    expect(trickyButton()?.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("Tricky Practice in Spelling plays only the Tricky Words, and ends once none are left", async () => {

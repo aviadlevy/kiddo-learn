@@ -1,0 +1,23 @@
+import { useFamily } from "@/family/FamilyStore";
+import { playableLists } from "@/family/wordLists";
+
+/** Lets a Child Device pick its Active List: All Words or any Word List with enough Words. Hidden while the Active List is locked. */
+export default function ListPicker() {
+  const { canPickList, wordLists, activeList, pickList } = useFamily();
+  const lists = playableLists(wordLists);
+  if (!canPickList || lists.length === 0) return null;
+
+  return (
+    <div role="group" aria-label="Pick a list" className="mx-auto mb-4 flex max-w-md flex-wrap justify-center gap-2">
+      {[{ id: null, name: "🌍 All Words" }, ...lists].map(({ id, name }) => {
+        const picked = (activeList?.id ?? null) === id;
+        return (
+          <button key={id ?? ""} onClick={() => pickList(id)} aria-pressed={picked}
+            className={`rounded-full px-4 py-2 font-display font-bold shadow-sm ${picked ? "bg-primary text-primary-foreground" : "bg-card text-foreground"}`}>
+            {name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

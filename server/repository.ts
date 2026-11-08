@@ -45,7 +45,7 @@ export class FamilyRepository {
   async readChild(childId: string): Promise<Child> {
     const child = await readRecord<Partial<Child>>(this.kv, this.childKey(childId));
     if (!child?.id || !child.nickname) throw new Error("Family has no Child record");
-    return { id: child.id, nickname: child.nickname, activeListId: child.activeListId ?? null };
+    return { id: child.id, nickname: child.nickname, activeListId: child.activeListId ?? null, listLocked: child.listLocked === true };
   }
 
   writeChild(child: Child) {
