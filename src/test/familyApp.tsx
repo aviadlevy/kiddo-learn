@@ -97,3 +97,44 @@ export function afterDelay(ms: number, step: () => void) {
     vi.useRealTimers();
   }
 }
+
+/** Mock Test Results the fake server has saved, through any `countingFetch`. */
+let savedMockTests = 0;
+export const savedMockTestCount = () => savedMockTests;
+
+/** The fake server, counting the Mock Test Results it saves. */
+export function countingFetch(kv: KV): typeof fetch {
+  const fetchApi = fakeFetch(kv);
+  return async (input, init) => {
+    const res = await fetchApi(input, init);
+    if (String(input) === "/api/family/mock-test" && res.ok) savedMockTests++;
+    return res;
+  };
+}
+
+/** The Hebrew of the Words Mock Tests in tests are taken on. */
+const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "שמש" };
+export const mockTestTile = () => screen.queryByRole("link", { name: /Mock Test/ });
+/** A letter tile still waiting to be placed (the answer slots come first and can show the same letter). */
+export const tile = (letter: string) => screen.getAllByRole("button", { name: letter }).filter((b) => !(b as HTMLButtonElement).disabled).pop()!;
+export const askedWord = () => Object.keys(HEBREW).find((english) => screen.queryByText(HEBREW[english]))!;
+
+/**
+ * On a Child Device's Home, runs a whole Mock Test on Words among Dog, Cat and Sun, spelling the Words in `misspell` backwards;
+ * returns the Words in the order asked. Online, waits until the server saved the result (the device talks through `countingFetch`).
+ */
+export async function takeMockTest(misspell: string[] = [], { online = true } = {}) {
+  fireEvent.click(mockTestTile()!);
+  const saved = savedMockTests;
+  const asked: string[] = [];
+  while (!screen.queryByRole("status", { name: "Mock Test Result" })) {
+    const english = askedWord();
+    asked.push(english);
+    const letters = english.toUpperCase().split("");
+    for (const letter of misspell.includes(english) ? letters.reverse() : letters) fireEvent.click(tile(letter));
+    fireEvent.click(screen.getByRole("button", { name: /הבא|סיום/ }));
+  }
+  // The result reaches the server through the Child Device's progress queue.
+  if (online) await waitFor(() => expect(savedMockTests).toBe(saved + 1));
+  return asked;
+}

@@ -1,48 +1,12 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
-import { fakeFetch, memoryKV } from "../server/testServer";
-import type { KV } from "../server/family";
-import { afterDelay, createList, familyWithList, joinedDevice, listRow, openDevice, pickList, reopenApp } from "./test/familyApp";
+import { memoryKV } from "../server/testServer";
+import { afterDelay, askedWord, countingFetch as serverFetch, createList, familyWithList, joinedDevice, listRow, mockTestTile, openDevice, pickList, reopenApp, savedMockTestCount, takeMockTest, tile } from "./test/familyApp";
 
-/** Mock Test Results the fake server has saved. */
-let savedResults = 0;
-
-/** The fake server, counting the Mock Test Results it saves. */
-function serverFetch(kv: KV): typeof fetch {
-  const fetchApi = fakeFetch(kv);
-  return async (input, init) => {
-    const res = await fetchApi(input, init);
-    if (String(input) === "/api/family/mock-test" && res.ok) savedResults++;
-    return res;
-  };
-}
-
-const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "שמש" };
 const trickyButton = () => screen.queryByRole("button", { name: /^🔁 Tricky words/ });
-const mockTestTile = () => screen.queryByRole("link", { name: /Mock Test/ });
-/** A letter tile still waiting to be placed (the answer slots come first and can show the same letter). */
-const tile = (letter: string) => screen.getAllByRole("button", { name: letter }).filter((b) => !(b as HTMLButtonElement).disabled).pop()!;
-const askedWord = () => Object.keys(HEBREW).find((english) => screen.queryByText(HEBREW[english]))!;
-
-/** Runs a whole Mock Test, spelling the Words in `misspell` backwards; returns the Words in the order asked. */
-async function takeMockTest(misspell: string[] = [], { online = true } = {}) {
-  fireEvent.click(mockTestTile()!);
-  const saved = savedResults;
-  const asked: string[] = [];
-  while (!screen.queryByRole("status", { name: "Mock Test Result" })) {
-    const english = askedWord();
-    asked.push(english);
-    const letters = english.toUpperCase().split("");
-    for (const letter of misspell.includes(english) ? letters.reverse() : letters) fireEvent.click(tile(letter));
-    fireEvent.click(screen.getByRole("button", { name: /הבא|סיום/ }));
-  }
-  // The result reaches the server through the Child Device's progress queue.
-  if (online) await waitFor(() => expect(savedResults).toBe(saved + 1));
-  return asked;
-}
 
 describe("Mock Test", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); savedResults = 0; });
+  afterEach(() => { cleanup(); localStorage.clear(); });
 
   it("the tile is hidden for All Words and shown for a Word List", async () => {
     const kv = memoryKV();
@@ -116,13 +80,14 @@ describe("Mock Test", () => {
     const server = serverFetch(kv);
     const flakyFetch: typeof fetch = (input, init) => online ? server(input, init) : Promise.reject(new TypeError("Failed to fetch"));
     reopenApp(flakyFetch, "/");
+    const saved = savedMockTestCount();
     await takeMockTest(["Sun"], { online: false });
     reopenApp(flakyFetch, "/");
-    expect(savedResults).toBe(0);
+    expect(savedMockTestCount()).toBe(saved);
 
     online = true;
     act(() => { window.dispatchEvent(new Event("online")); });
-    await waitFor(() => expect(savedResults).toBe(1));
+    await waitFor(() => expect(savedMockTestCount()).toBe(saved + 1));
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
