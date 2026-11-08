@@ -7,6 +7,12 @@ export const LEVELS: readonly Level[] = ["easy", "medium", "hard", "expert"];
 /** Every game whose finished rounds Daily Activity counts. */
 export const GAMES: readonly Game[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"];
 
+/**
+ * Most Words a day's Mistakes count; past it, Mistakes on further Words that day aren't counted.
+ * Keeps the day's whole tally inside the API's 4 KB request body, even at 40 Words of the longest English.
+ */
+export const MAX_DAY_MISTAKES = 40;
+
 /** Fewest Words a Word List needs to be the Active List. */
 export const MIN_ACTIVE_WORDS = 2;
 

@@ -79,6 +79,8 @@ export interface DailyActivity {
   levels: Partial<Record<Level, { answers: number; correct: number }>>;
   /** Rounds finished in each game played. */
   rounds: Partial<Record<Game, number>>;
+  /** Mistakes on each Word, keyed by its lowercased English. */
+  mistakes: Record<string, number>;
 }
 
 /** What a device sees when it reads its Family. */

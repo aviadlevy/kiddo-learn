@@ -1,5 +1,5 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
-import { GAMES, LEVELS, wordKey } from "../src/family/rules";
+import { GAMES, LEVELS, MAX_DAY_MISTAKES, wordKey } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
 import type { DailyActivity, Word, WordKind } from "./types";
 
@@ -131,7 +131,7 @@ function readKeyed(raw: unknown, known: readonly string[], field: string): Recor
   return raw;
 }
 
-/** Reads `{date, levels, rounds}`: one local day's whole Daily Activity. */
+/** Reads `{date, levels, rounds, mistakes}`: one local day's whole Daily Activity. */
 export function readDailyActivity(body: Record<string, unknown>): { date: string; activity: DailyActivity } {
   const date = readDate(body.date, "date");
   const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, DIFFICULTIES, "levels")).map(([level, raw]) => {
@@ -140,7 +140,13 @@ export function readDailyActivity(body: Record<string, unknown>): { date: string
     return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
   }));
   const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES as readonly string[], "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
-  return { date, activity: { levels, rounds } };
+  // A tally from before Mistakes were counted has none.
+  const rawMistakes = body.mistakes ?? {};
+  if (!isPlainObject(rawMistakes)) throw new HttpError(400, "mistakes must be an object");
+  const entries = Object.entries(rawMistakes);
+  if (entries.length > MAX_DAY_MISTAKES) throw new HttpError(400, `mistakes can count at most ${MAX_DAY_MISTAKES} Words`);
+  const mistakes = Object.fromEntries(entries.map(([word, n]) => [readWordKey(word, "each Mistake's Word"), readInt(n, 0, MAX_DAILY_COUNT, "mistakes")]));
+  return { date, activity: { levels, rounds, mistakes } };
 }
 
 /** A list id from the URL; anything that isn't one of ours can't name a list. */

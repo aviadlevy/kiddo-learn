@@ -465,7 +465,7 @@ describe("Mock Test Result API", () => {
 });
 
 describe("Daily Activity API", () => {
-  const tally = { levels: { easy: { answers: 5, correct: 4 }, hard: { answers: 2, correct: 0 } }, rounds: { match: 1, memory: 2 } };
+  const tally = { levels: { easy: { answers: 5, correct: 4 }, hard: { answers: 2, correct: 0 } }, rounds: { match: 1, memory: 2 }, mistakes: { dog: 2, "ice cream": 1 } };
   const save = (api: ReturnType<typeof callApi>, code: string, body: unknown) =>
     api("PUT", "/api/family/activity", { code, body: JSON.stringify(body) });
   const read = async (api: ReturnType<typeof callApi>, code: string) => (await (await api("GET", "/api/family", { code })).json()) as Record<string, unknown>;
@@ -485,7 +485,7 @@ describe("Daily Activity API", () => {
     const { parentCode, childCode } = await createFamily(api);
     await save(api, childCode, { date: "2026-11-08", ...tally });
     await save(api, childCode, { date: "2026-11-08", ...tally });
-    const later = { levels: { easy: { answers: 6, correct: 5 } }, rounds: { match: 2 } };
+    const later = { levels: { easy: { answers: 6, correct: 5 } }, rounds: { match: 2 }, mistakes: { dog: 3 } };
     await save(api, childCode, { date: "2026-11-08", ...later });
     await save(api, childCode, { date: "2026-11-09", ...tally });
     expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": later, "2026-11-09": tally });
@@ -520,10 +520,30 @@ describe("Daily Activity API", () => {
     ["a fractional count", { date: "2026-11-08", levels: { easy: { answers: 1.5, correct: 1 } }, rounds: {} }],
     ["more correct answers than answers", { date: "2026-11-08", levels: { easy: { answers: 1, correct: 2 } }, rounds: {} }],
     ["levels that aren't an object", { date: "2026-11-08", levels: [], rounds: {} }],
+    ["Mistakes that aren't an object", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: ["dog"] }],
+    ["a Mistake on no Word", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: { " ": 1 } }],
+    ["a Mistake on a Word too long", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: { ["a".repeat(61)]: 1 } }],
+    ["a negative Mistake count", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: { dog: -1 } }],
+    ["Mistakes on more than 40 Words", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`w${i}`, 1])) }],
   ])("rejects a tally with %s", async (_, body) => {
     const api = callApi(memoryKV());
     const { childCode } = await createFamily(api);
     expect((await save(api, childCode, body)).status).toBe(400);
+  });
+
+  it("the largest tally a Child Device sends fits the request size limit", async () => {
+    const api = callApi(memoryKV());
+    const { childCode } = await createFamily(api);
+    const most = 100_000;
+    const body = {
+      kind: "activity",
+      date: "2026-11-08",
+      levels: Object.fromEntries(["easy", "medium", "hard", "expert"].map((l) => [l, { answers: most, correct: most }])),
+      rounds: Object.fromEntries(["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"].map((g) => [g, most])),
+      // 40 Words of the longest English a Word can have.
+      mistakes: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${i}`.padStart(60, "a"), most])),
+    };
+    expect((await save(api, childCode, body)).status).toBe(204);
   });
 });
 
