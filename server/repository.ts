@@ -1,5 +1,5 @@
 /** Where a Family's records live in Workers KV, and the only code that reads or writes them. */
-import type { Child, FamilyWordBank, KV, MockTestResult, Progress, Word, WordKind, WordList } from "./types";
+import type { Child, DailyActivity, FamilyWordBank, KV, MockTestResult, Progress, Word, WordKind, WordList } from "./types";
 
 /** A Family's own record: its code hashes and its Children. Never sent to a device. */
 export interface FamilyRecord {
@@ -39,8 +39,10 @@ export class FamilyRepository {
   private progressIndexKey = (childId: string) => this.key("child", childId, "progressIndex");
   // One item per Word, so each answer is its own last-save-wins write.
   private progressKey = (childId: string, word: string) => this.key("child", childId, "progress", word);
-  // Latest only: each Mock Test replaces the list's previous result.
+  // One item per list holding its Mock Test history, so a Family read costs one operation per list as before.
   private mockTestKey = (childId: string, listId: string) => this.key("child", childId, "mocktest", listId);
+  // One item for all kept days, so a Family read costs one operation for them.
+  private activityKey = (childId: string) => this.key("child", childId, "activity");
 
   async readChild(childId: string): Promise<Child> {
     const child = await readRecord<Partial<Child>>(this.kv, this.childKey(childId));
@@ -142,16 +144,39 @@ export class FamilyRepository {
     return Object.fromEntries(words.flatMap((w, i) => (typeof streaks[i] === "number" ? [[w, streaks[i]]] : [])));
   }
 
-  writeMockTest(childId: string, listId: string, result: MockTestResult) {
-    return this.kv.put(this.mockTestKey(childId, listId), JSON.stringify(result));
+  /** The list's kept results, oldest first. An item saved before history began holds one result rather than a list. */
+  private async readMockTestHistory(childId: string, listId: string): Promise<MockTestResult[]> {
+    const saved = await readRecord<MockTestResult | MockTestResult[]>(this.kv, this.mockTestKey(childId, listId));
+    return saved === null ? [] : Array.isArray(saved) ? saved : [saved];
+  }
+
+  // Read-modify-write is safe: the Child Device is the one writer and sends one write at a time.
+  /** Appends a result to the list's history, keeping the newest `keep`. */
+  async writeMockTest(childId: string, listId: string, result: MockTestResult, keep: number) {
+    const history = await this.readMockTestHistory(childId, listId);
+    await this.kv.put(this.mockTestKey(childId, listId), JSON.stringify([...history, result].slice(-keep)));
   }
 
   deleteMockTest(childId: string, listId: string) {
     return this.kv.delete(this.mockTestKey(childId, listId));
   }
 
-  async readMockTests(childId: string, lists: WordList[]): Promise<Record<string, MockTestResult>> {
-    const results = await Promise.all(lists.map((l) => readRecord<MockTestResult>(this.kv, this.mockTestKey(childId, l.id))));
-    return Object.fromEntries(lists.flatMap((l, i) => (results[i] ? [[l.id, results[i]]] : [])));
+  /** The Child's kept Daily Activity, keyed by local date. */
+  async readActivity(childId: string): Promise<Record<string, DailyActivity>> {
+    return (await readRecord<Record<string, DailyActivity>>(this.kv, this.activityKey(childId))) ?? {};
+  }
+
+  // Read-modify-write is safe: the Child Device is the one writer and sends one write at a time.
+  /** Sets one day's Daily Activity, keeping the newest `keep` days by date. */
+  async writeActivity(childId: string, date: string, activity: DailyActivity, keep: number) {
+    const days = Object.entries({ ...(await this.readActivity(childId)), [date]: activity });
+    const kept = days.sort(([a], [b]) => a.localeCompare(b)).slice(-keep);
+    await this.kv.put(this.activityKey(childId), JSON.stringify(Object.fromEntries(kept)));
+  }
+
+  /** Each list's kept Mock Test Results, oldest first, for the lists that have any. */
+  async readMockTests(childId: string, lists: WordList[]): Promise<Record<string, MockTestResult[]>> {
+    const histories = await Promise.all(lists.map((l) => this.readMockTestHistory(childId, l.id)));
+    return Object.fromEntries(lists.flatMap((l, i) => (histories[i].length ? [[l.id, histories[i]]] : [])));
   }
 }

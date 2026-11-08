@@ -24,6 +24,7 @@ function memoryTransport(initial: WordBankDelta = { added: [], edits: {} }) {
     moveProgress: () => Promise.reject(new Error("no server in these tests")),
     saveProgress: () => Promise.reject(new Error("no server in these tests")),
     saveMockTestResult: () => Promise.reject(new Error("no server in these tests")),
+    saveActivity: () => Promise.reject(new Error("no server in these tests")),
     loadGuestProgress: () => ({}),
     saveGuestProgress: () => {},
     loadProgressQueue: () => [],

@@ -1,7 +1,8 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
-import { wordKey } from "../src/family/rules";
+import { isDate } from "../src/family/dates";
+import { GAMES, LEVELS, MAX_DAY_MISTAKES, wordKey } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
-import type { Word, WordKind } from "./types";
+import type { DailyActivity, Word, WordKind } from "./types";
 
 /** A request the API refuses, with the HTTP status and message to answer with. */
 export class HttpError extends Error {
@@ -18,12 +19,20 @@ export const MAX_LIST_WORDS = 100;
 const MAX_HEBREW = 60;
 const MAX_EMOJI = 16;
 const MAX_CATEGORY = 30;
-// A Family read touches every list, Word Bank entry and progress item (plus one Mock Test Result per list), so these keep it
-// well under Workers KV's 1000 operations per request: 2 × 100 + 300 + 400 + a handful. 400 progress Words also covers
+// A Family read touches every list, Word Bank entry and progress item (plus one Mock Test history per list), so these keep it
+// under Workers KV's 1000 operations per request: 2 × 100 + 300 + 400 + a handful. 400 progress Words also covers
 // every Word a full Word Bank can hold (the built-in Words plus up to 300 Parent entries).
 export const MAX_LISTS = 100;
 export const MAX_WORD_BANK_ENTRIES = 300;
 export const MAX_PROGRESS_WORDS = 400;
+/** Mock Test Results kept per Word List, in one KV item. */
+export const MAX_MOCK_TEST_HISTORY = 20;
+/** Days of Daily Activity kept, all in one KV item, so a Family read costs one more operation. */
+export const MAX_ACTIVITY_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_DAYS_AHEAD = 2;
+// Far past any real day's play; only there so a count is bounded.
+const MAX_DAILY_COUNT = 100_000;
 
 /** Refuses adding one more item to `count` existing ones past `max`. */
 export function requireRoom(count: number, max: number, what: string) {
@@ -31,7 +40,6 @@ export function requireRoom(count: number, max: number, what: string) {
 }
 
 const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
-const DIFFICULTIES: readonly string[] = ["easy", "medium", "hard", "expert"];
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -76,7 +84,7 @@ export function readWordListBody(body: Record<string, unknown>) {
   const name = trimmed(body.name);
   if (!name || name.length > MAX_LIST_NAME) throw new HttpError(400, `name must be 1-${MAX_LIST_NAME} characters`);
   const testDate = body.testDate ?? null;
-  if (testDate !== null && (typeof testDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(testDate))) {
+  if (testDate !== null && !isDate(testDate)) {
     throw new HttpError(400, "testDate must be YYYY-MM-DD or null");
   }
   if (!Array.isArray(body.words) || body.words.length > MAX_LIST_WORDS) throw new HttpError(400, `words must be a list of up to ${MAX_LIST_WORDS}`);
@@ -94,7 +102,7 @@ function readWord(v: unknown): Word {
   if (!hebrew || hebrew.length > MAX_HEBREW) throw new HttpError(400, `hebrew must be 1-${MAX_HEBREW} characters`);
   if (typeof w.emoji !== "string" || w.emoji.length > MAX_EMOJI) throw new HttpError(400, `emoji must be text of up to ${MAX_EMOJI} characters`);
   if (!category || category.length > MAX_CATEGORY) throw new HttpError(400, `category must be 1-${MAX_CATEGORY} characters`);
-  if (w.difficulty !== undefined && !DIFFICULTIES.includes(w.difficulty as string)) throw new HttpError(400, "unknown difficulty");
+  if (w.difficulty !== undefined && !(LEVELS as readonly string[]).includes(w.difficulty as string)) throw new HttpError(400, "unknown difficulty");
   const word: Word = { english, hebrew, emoji: w.emoji.trim(), category };
   if (w.difficulty !== undefined) word.difficulty = w.difficulty as Word["difficulty"];
   return word;
@@ -108,6 +116,37 @@ export function readWordBankWrite(body: Record<string, unknown>) {
   const word = body.word === null ? null : readWord(body.word);
   if (word && body.kind === "added" && wordKey(word.english) !== key) throw new HttpError(400, "an added Word is keyed by its English");
   return { kind: body.kind as WordKind, key, word };
+}
+
+/** A real calendar date as YYYY-MM-DD, or 400. */
+function readDate(raw: unknown, field: string): string {
+  if (!isDate(raw)) throw new HttpError(400, `${field} must be a date as YYYY-MM-DD`);
+  return raw;
+}
+
+/** An object whose keys are all among `known`, or 400. */
+function readKeyed(raw: unknown, known: readonly string[], field: string): Record<string, unknown> {
+  if (!isPlainObject(raw)) throw new HttpError(400, `${field} must be an object`);
+  if (!Object.keys(raw).every((k) => known.includes(k))) throw new HttpError(400, `${field} has an unknown key`);
+  return raw;
+}
+
+/** Reads `{date, levels, rounds, mistakes}`: one local day's whole Daily Activity. */
+export function readDailyActivity(body: Record<string, unknown>): { date: string; activity: DailyActivity } {
+  const date = readDate(body.date, "date");
+  // Two days' slack covers every timezone; a device whose clock is far ahead would leave a day that sorts newest forever.
+  if (Date.parse(date) > Date.now() + MAX_DAYS_AHEAD * DAY_MS) throw new HttpError(400, `date must be at most ${MAX_DAYS_AHEAD} days ahead`);
+  const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, LEVELS, "levels")).map(([level, raw]) => {
+    const counts = isPlainObject(raw) ? raw : {};
+    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
+    return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
+  }));
+  const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES as readonly string[], "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
+  if (!isPlainObject(body.mistakes)) throw new HttpError(400, "mistakes must be an object");
+  const entries = Object.entries(body.mistakes);
+  if (entries.length > MAX_DAY_MISTAKES) throw new HttpError(400, `mistakes can count at most ${MAX_DAY_MISTAKES} Words`);
+  const mistakes = Object.fromEntries(entries.map(([word, n]) => [readWordKey(word, "each Mistake's Word"), readInt(n, 0, MAX_DAILY_COUNT, "mistakes")]));
+  return { date, activity: { levels, rounds, mistakes } };
 }
 
 /** A list id from the URL; anything that isn't one of ours can't name a list. */

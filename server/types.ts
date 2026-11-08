@@ -1,4 +1,7 @@
 /** The Family sync data shapes, shared by the server and the app (ADR 0001). */
+import type { Level } from "../src/family/rules";
+
+export type { Level };
 
 /** The subset of Workers KV the backend uses. */
 export interface KV {
@@ -42,7 +45,7 @@ export interface Word {
   /** Empty when the Word has no emoji; its Hebrew is then the Clue. */
   emoji: string;
   category: string;
-  difficulty?: "easy" | "medium" | "hard" | "expert";
+  difficulty?: Level;
 }
 
 /** Which part of the Word Bank delta a Word belongs to: a Parent-added Word, or a Parent edit to a built-in Word. */
@@ -70,6 +73,24 @@ export interface MockTestResult {
   wrong: string[];
 }
 
+export type Game = "letters" | "vocabulary" | "reading" | "memory" | "match" | "spelling" | "mockTest";
+
+/** Answers and correct answers at one Difficulty level. */
+export interface LevelTally {
+  answers: number;
+  correct: number;
+}
+
+/** The Child's tally of one local day on the Child Device: always the day's whole totals, never an increment. */
+export interface DailyActivity {
+  /** Answers and correct answers at each Difficulty level the Child played. */
+  levels: Partial<Record<Level, LevelTally>>;
+  /** Rounds finished in each game played. */
+  rounds: Partial<Record<Game, number>>;
+  /** Mistakes on each Word, keyed by its lowercased English. */
+  mistakes: Record<string, number>;
+}
+
 /** What a device sees when it reads its Family. */
 export interface FamilyState {
   role: Role;
@@ -80,4 +101,8 @@ export interface FamilyState {
   progress: Progress;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
+  /** Parent read only: each Word List's kept Mock Test Results, oldest first, keyed by list id. */
+  mockTestHistory?: Record<string, MockTestResult[]>;
+  /** Parent read only: the Child's Daily Activity of the kept days, keyed by local date (YYYY-MM-DD). */
+  activity?: Record<string, DailyActivity>;
 }

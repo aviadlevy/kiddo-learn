@@ -1,6 +1,6 @@
 /** How answers change the Child's progress: pure rules the Family store applies on a Child or Guest Device. */
-import type { FamilyState, Progress, ProgressWrite } from "./transport";
-import { TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
+import type { DayTally, FamilyState, Game, Level, Progress, ProgressWrite } from "./transport";
+import { MAX_DAY_MISTAKES, TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
 
 /** Whether a Word is Tricky in `progress`: it has a Mistake and hasn't since been answered correctly twice in a row. */
 export const isTricky = (progress: Progress, english: string) => isTrickyStreak(progress[wordKey(english)]);
@@ -38,4 +38,29 @@ export function afterRead(read: FamilyState, own: FamilyState, unconfirmed: Prog
     if (write.kind === "mockTest" && own.mockTests[write.listId]) mockTests[write.listId] = own.mockTests[write.listId];
   }
   return { ...read, progress, mockTests };
+}
+
+/** Today's tally so far: `tally` if it is for `date`, else a fresh day. */
+const dayOf = (tally: DayTally | undefined, date: string): DayTally => (tally?.date === date ? tally : { date, levels: {}, rounds: {}, mistakes: {} });
+
+/** The day's tally after one answer about `english` at `level`; a wrong one is a Mistake on that Word. */
+export function tallyAnswer(tally: DayTally | undefined, date: string, level: Level, english: string, correct: boolean): DayTally {
+  const day = dayOf(tally, date);
+  const { answers = 0, correct: right = 0 } = day.levels[level] ?? {};
+  const counted = { ...day, levels: { ...day.levels, [level]: { answers: answers + 1, correct: right + (correct ? 1 : 0) } } };
+  const key = wordKey(english);
+  const room = key in day.mistakes || Object.keys(day.mistakes).length < MAX_DAY_MISTAKES;
+  return correct || !room ? counted : { ...counted, mistakes: { ...day.mistakes, [key]: (day.mistakes[key] ?? 0) + 1 } };
+}
+
+/** The day's tally after a finished round of `game`. */
+export function tallyRound(tally: DayTally | undefined, date: string, game: Game): DayTally {
+  const day = dayOf(tally, date);
+  return { ...day, rounds: { ...day.rounds, [game]: (day.rounds[game] ?? 0) + 1 } };
+}
+
+/** The progress queue with `write` added: a day's tally replaces one still queued for that date, in its place, so the queue holds one per date. */
+export function queued(queue: ProgressWrite[], write: ProgressWrite): ProgressWrite[] {
+  const at = write.kind === "activity" ? queue.findIndex((w) => w.kind === "activity" && w.date === write.date) : -1;
+  return at < 0 ? [...queue, write] : queue.map((w, i) => (i === at ? write : w));
 }

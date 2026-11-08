@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { letters } from "@/data/learningData";
 import { speak, speakLetterAndWord } from "@/lib/speech";
@@ -6,6 +6,7 @@ import { Volume2 } from "lucide-react";
 import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { shuffleArray } from "@/lib/shuffle";
+import { useFamily } from "@/family/FamilyStore";
 
 const funColors = [
   "bg-fun-pink", "bg-fun-blue", "bg-fun-orange", "bg-fun-green",
@@ -14,6 +15,7 @@ const funColors = [
 
 export default function Letters() {
   const { difficulty } = useDifficulty();
+  const { recordRound } = useFamily();
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
   // Expert: shuffle letters
@@ -23,6 +25,16 @@ export default function Letters() {
   );
 
   const selected = selectedIdx !== null ? displayLetters[selectedIdx] : null;
+
+  // A letter counts as one round per visit, so tapping it again doesn't swamp Daily Activity.
+  const opened = useRef(new Set<string>());
+  const open = (i: number) => {
+    setSelectedIdx(i);
+    const { upper } = displayLetters[i];
+    if (opened.current.has(upper)) return;
+    opened.current.add(upper);
+    recordRound("letters");
+  };
 
   // Difficulty affects what's shown:
   // easy: letter + emoji + word
@@ -61,7 +73,7 @@ export default function Letters() {
             key={`${letter.upper}-${i}`}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => setSelectedIdx(i)}
+            onClick={() => open(i)}
             className={`flex aspect-square flex-col items-center justify-center rounded-xl ${
               funColors[i % funColors.length]
             } font-display text-3xl font-bold text-card shadow-md transition-shadow hover:shadow-lg sm:text-4xl`}

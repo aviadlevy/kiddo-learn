@@ -170,6 +170,7 @@ describe("Word Lists API", () => {
     ["a blank name", list("  ", ["a", "b"])],
     ["an over-long name", list("x".repeat(41), ["a", "b"])],
     ["a bad Test Date", list("T", ["a", "b"], "Nov 5")],
+    ["a Test Date that doesn't exist", list("T", ["a", "b"], "2026-02-30")],
     ["words that are not a list", JSON.stringify({ name: "T", words: "cat" })],
     ["a blank Word", list("T", ["cat", " "])],
     ["a Word that is not text", JSON.stringify({ name: "T", words: ["cat", 7] })],
@@ -376,6 +377,65 @@ describe("Mock Test Result API", () => {
     expect(await mockTests(childCode)).toEqual({ [listId]: expect.objectContaining({ score: 3, total: 3, wrong: [] }) });
   });
 
+  it("keeps every result as the Word List's history, oldest first, which only the Parent Code reads", async () => {
+    const { api, childCode, parentCode, listId } = await setup();
+    const read = async (code: string) => (await (await api("GET", "/api/family", { code })).json()) as Record<string, unknown>;
+    expect((await read(parentCode)).mockTestHistory).toEqual({});
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 1, 3, ["cat", "dog"]) });
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 3, 3, []) });
+
+    const history = (await read(parentCode)).mockTestHistory as Record<string, { score: number }[]>;
+    expect(history[listId].map((r) => r.score)).toEqual([1, 3]);
+    expect(history[listId][0]).toEqual({ score: 1, total: 3, wrong: ["cat", "dog"], date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) });
+    expect(await read(childCode)).not.toHaveProperty("mockTestHistory");
+  });
+
+  it("keeps only the newest 20 results of a Word List", async () => {
+    const { api, childCode, parentCode, listId } = await setup();
+    for (let wrong = 0; wrong <= 3; wrong++) {
+      for (let i = 0; i < 6; i++) {
+        await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 3 - wrong, 3, ["cat", "dog", "sun"].slice(0, wrong)) });
+      }
+    }
+    const { mockTestHistory } = (await (await api("GET", "/api/family", { code: parentCode })).json()) as { mockTestHistory: Record<string, { score: number }[]> };
+    // 24 saved: the 4 oldest (score 3) dropped.
+    expect(mockTestHistory[listId].map((r) => r.score)).toEqual([3, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("a result saved before history began reads as the latest and starts the history", async () => {
+    const kv = memoryKV();
+    const api = callApi(kv);
+    const { parentCode, childCode } = await createFamily(api);
+    const created = await api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog"] }) });
+    const listId = ((await created.json()) as { list: { id: string } }).list.id;
+    const read = async (code: string) => (await (await api("GET", "/api/family", { code })).json()) as {
+      child: { id: string }; mockTests: Record<string, { score: number }>; mockTestHistory?: Record<string, { score: number }[]>;
+    };
+    const familyId = parentCode.replace(/-/g, "").slice(0, 8);
+    const old = { score: 1, total: 2, date: "2026-10-01T10:00:00.000Z", wrong: ["cat"] };
+    await kv.put(`family:${familyId}:child:${(await read(childCode)).child.id}:mocktest:${listId}`, JSON.stringify(old));
+
+    expect((await read(childCode)).mockTests).toEqual({ [listId]: old });
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 2, 2, []) });
+    expect((await read(parentCode)).mockTestHistory![listId].map((r) => r.score)).toEqual([1, 2]);
+  });
+
+  it("deleting a Word List leaves nothing of it behind, Mock Test history included", async () => {
+    // A read only looks up existing lists, so check the store itself for orphans.
+    const kv = memoryKV();
+    const keys = new Set<string>();
+    const watched = { ...kv, put: async (k: string, v: string) => { keys.add(k); await kv.put(k, v); }, delete: async (k: string) => { keys.delete(k); await kv.delete(k); } };
+    const api = callApi(watched);
+    const { parentCode, childCode } = await createFamily(api);
+    const created = await api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog"] }) });
+    const listId = ((await created.json()) as { list: { id: string } }).list.id;
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 2, 2, []) });
+    expect([...keys].filter((k) => k.includes(listId)).length).toBeGreaterThan(1);
+
+    await api("DELETE", `/api/family/lists/${listId}`, { code: parentCode });
+    expect([...keys].filter((k) => k.includes(listId))).toEqual([]);
+  });
+
   it("needs the Child Code", async () => {
     const { api, parentCode, listId, mockTests } = await setup();
     expect((await api("PUT", "/api/family/mock-test", { code: parentCode, body: result(listId, 3, 3, []) })).status).toBe(403);
@@ -402,6 +462,100 @@ describe("Mock Test Result API", () => {
   ] as const)("rejects a result with %s", async (_, [score, total, wrong]) => {
     const { api, childCode, listId } = await setup();
     expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ listId, score, total, wrong }) })).status).toBe(400);
+  });
+});
+
+describe("Daily Activity API", () => {
+  const tally = { levels: { easy: { answers: 5, correct: 4 }, hard: { answers: 2, correct: 0 } }, rounds: { match: 1, memory: 2 }, mistakes: { dog: 2, "ice cream": 1 } };
+  const save = (api: ReturnType<typeof callApi>, code: string, body: unknown) =>
+    api("PUT", "/api/family/activity", { code, body: JSON.stringify(body) });
+  const read = async (api: ReturnType<typeof callApi>, code: string) => (await (await api("GET", "/api/family", { code })).json()) as Record<string, unknown>;
+
+  it("the Child Code saves a day's tally, which only the Parent Code reads", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    expect((await read(api, parentCode)).activity).toEqual({});
+    expect((await save(api, childCode, { date: "2026-11-08", ...tally })).status).toBe(204);
+
+    expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": tally });
+    expect(await read(api, childCode)).not.toHaveProperty("activity");
+  });
+
+  it("a day's tally is its whole totals: sending it again replaces it rather than adding", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    await save(api, childCode, { date: "2026-11-08", ...tally });
+    await save(api, childCode, { date: "2026-11-08", ...tally });
+    const later = { levels: { easy: { answers: 6, correct: 5 } }, rounds: { match: 2 }, mistakes: { dog: 3 } };
+    await save(api, childCode, { date: "2026-11-08", ...later });
+    await save(api, childCode, { date: "2026-11-09", ...tally });
+    expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": later, "2026-11-09": tally });
+  });
+
+  it("keeps only the newest 90 days", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    const day = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+    // Sent newest first, so the cap goes by date rather than by arrival.
+    for (let n = 91; n >= 0; n--) await save(api, childCode, { date: day(n), levels: {}, rounds: { letters: n + 1 }, mistakes: {} });
+    const days = Object.keys((await read(api, parentCode)).activity as object).sort();
+    expect(days).toHaveLength(90);
+    expect(days[0]).toBe(day(2));
+    expect(days[89]).toBe(day(91));
+  });
+
+  it("refuses a day more than 2 days ahead of the server's clock, but takes tomorrow from a device in another timezone", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    const daysAhead = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    expect((await save(api, childCode, { date: daysAhead(1), ...tally })).status).toBe(204);
+    // A device whose clock is years off would otherwise leave a day that sorts newest forever.
+    expect((await save(api, childCode, { date: daysAhead(3), ...tally })).status).toBe(400);
+    expect((await save(api, childCode, { date: "2099-01-01", ...tally })).status).toBe(400);
+    expect(Object.keys((await read(api, parentCode)).activity as object)).toEqual([daysAhead(1)]);
+  });
+
+  it("needs the Child Code", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    expect((await save(api, parentCode, { date: "2026-11-08", ...tally })).status).toBe(403);
+    expect((await api("PUT", "/api/family/activity", { body: JSON.stringify({ date: "2026-11-08", ...tally }) })).status).toBe(401);
+  });
+
+  it.each([
+    ["no date", { ...tally }],
+    ["a malformed date", { date: "8.11.2026", ...tally }],
+    ["a date that doesn't exist", { date: "2026-02-30", ...tally }],
+    ["an unknown level", { date: "2026-11-08", levels: { impossible: { answers: 1, correct: 1 } }, rounds: {} }],
+    ["an unknown game", { date: "2026-11-08", levels: {}, rounds: { chess: 1 } }],
+    ["a negative count", { date: "2026-11-08", levels: {}, rounds: { match: -1 } }],
+    ["a fractional count", { date: "2026-11-08", levels: { easy: { answers: 1.5, correct: 1 } }, rounds: {} }],
+    ["more correct answers than answers", { date: "2026-11-08", levels: { easy: { answers: 1, correct: 2 } }, rounds: {} }],
+    ["levels that aren't an object", { date: "2026-11-08", levels: [], rounds: {} }],
+    ["Mistakes that aren't an object", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: ["dog"] }],
+    ["a Mistake on no Word", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: { " ": 1 } }],
+    ["a Mistake on a Word too long", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: { ["a".repeat(61)]: 1 } }],
+    ["a negative Mistake count", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: { dog: -1 } }],
+    ["Mistakes on more than 40 Words", { date: "2026-11-08", levels: {}, rounds: {}, mistakes: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`w${i}`, 1])) }],
+  ])("rejects a tally with %s", async (_, body) => {
+    const api = callApi(memoryKV());
+    const { childCode } = await createFamily(api);
+    expect((await save(api, childCode, body)).status).toBe(400);
+  });
+
+  it("the largest tally a Child Device sends fits the request size limit", async () => {
+    const api = callApi(memoryKV());
+    const { childCode } = await createFamily(api);
+    const most = 100_000;
+    const body = {
+      kind: "activity",
+      date: "2026-11-08",
+      levels: Object.fromEntries(["easy", "medium", "hard", "expert"].map((l) => [l, { answers: most, correct: most }])),
+      rounds: Object.fromEntries(["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"].map((g) => [g, most])),
+      // 40 Words of the longest English a Word can have.
+      mistakes: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${i}`.padStart(60, "a"), most])),
+    };
+    expect((await save(api, childCode, body)).status).toBe(204);
   });
 });
 

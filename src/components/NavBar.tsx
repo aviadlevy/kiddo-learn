@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import { Menu, X, ChevronDown } from "lucide-react";
+import { useFamily } from "@/family/FamilyStore";
 
 interface NavSection {
   label: string;
@@ -27,10 +28,9 @@ const sections: NavSection[] = [
   },
 ];
 
-const standaloneItems = [
-  { path: "/", label: "🏠 בית" },
-  { path: "/settings", label: "⚙️ הגדרות" },
-];
+const settingsItem = { path: "/settings", label: "⚙️ הגדרות" };
+// The Child's stats are for the Parent: hidden on Child and Guest Devices.
+const progressItem = { path: "/progress", label: "📈 התקדמות" };
 
 function DesktopDropdown({ section, currentPath }: { section: NavSection; currentPath: string }) {
   const [open, setOpen] = useState(false);
@@ -100,6 +100,7 @@ export default function NavBar() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
+  const endItems = useFamily().family.role === "parent" ? [settingsItem, progressItem] : [settingsItem];
 
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-card/90 shadow-sm backdrop-blur-md">
@@ -117,43 +118,33 @@ export default function NavBar() {
 
         {/* Desktop nav */}
         <div className="hidden items-center gap-1 sm:flex">
-          {standaloneItems
-            .filter((i) => i.path === "/")
-            .map((item) => {
-              const isActive = location.pathname === item.path;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
-                    isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+          <Link
+            to="/"
+            className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+              location.pathname === "/" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+            }`}
+          >
+            🏠 בית
+          </Link>
 
           {sections.map((section) => (
             <DesktopDropdown key={section.label} section={section} currentPath={location.pathname} />
           ))}
 
-          {standaloneItems
-            .filter((i) => i.path === "/settings")
-            .map((item) => {
-              const isActive = location.pathname === item.path;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
-                    isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+          {endItems.map((item) => {
+            const isActive = location.pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                  isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
 
         {/* Mobile hamburger */}
@@ -243,18 +234,20 @@ export default function NavBar() {
                 );
               })}
 
-              {/* Settings */}
-              <Link
-                to="/settings"
-                onClick={() => setMobileOpen(false)}
-                className={`rounded-xl px-4 py-3 font-body text-base font-semibold transition-colors ${
-                  location.pathname === "/settings"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-foreground hover:bg-muted"
-                }`}
-              >
-                ⚙️ הגדרות
-              </Link>
+              {endItems.map((item) => (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileOpen(false)}
+                  className={`rounded-xl px-4 py-3 font-body text-base font-semibold transition-colors ${
+                    location.pathname === item.path
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
             </div>
           </motion.div>
         )}

@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLevelWords } from "@/family/levels";
+import { useFamily } from "@/family/FamilyStore";
 import { getCategoryLabel } from "@/data/learningData";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { speak } from "@/lib/speech";
@@ -13,6 +14,7 @@ import DifficultySelector from "@/components/DifficultySelector";
 export default function Vocabulary() {
   const activeWords = useLevelWords();
   const { difficulty } = useDifficulty();
+  const { recordRound } = useFamily();
   const categories = ["All", ...new Set(activeWords.map((w) => w.category))];
   const [category, setCategory] = useState("All");
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
@@ -31,6 +33,7 @@ export default function Vocabulary() {
   const showHebrewOnFlip = difficulty === "easy" || difficulty === "hard";
 
   const toggleFlip = (word: string) => {
+    if (!flipped.has(word)) recordRound("vocabulary");
     setFlipped((prev) => {
       if (prev.has(word)) {
         // Clicking the same card closes it

@@ -13,6 +13,7 @@ import MatchGame from "./pages/MatchGame";
 import SpellingGame from "./pages/SpellingGame";
 import MockTest from "./pages/MockTest";
 import Join from "./pages/Join";
+import Progress from "./pages/Progress";
 
 const NotFound = () => (
   <div className="p-10 text-center font-display text-2xl">
@@ -42,9 +43,9 @@ const OfflineNotice = () => {
   );
 };
 
-const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
+const App =({ transport = deviceTransport, activityEveryMs }: { transport?: FamilyTransport; activityEveryMs?: number }) => (
   <DifficultyProvider>
-    <FamilyProvider transport={transport}>
+    <FamilyProvider transport={transport} activityEveryMs={activityEveryMs}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div className="min-h-screen bg-background font-body">
           <NavBar />
@@ -60,6 +61,7 @@ const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) =>
             <Route path="/spelling" element={<SpellingGame />} />
             <Route path="/mock-test" element={<MockTest />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/progress" element={<Progress />} />
             <Route path="/join" element={<Join />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

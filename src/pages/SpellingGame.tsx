@@ -20,7 +20,7 @@ const pickWord = (pool: VocabWord[]): VocabWord | null => shuffleArray(pool)[0] 
 function SpellingBoard() {
   const { difficulty } = useDifficulty();
   const isEasyMode = difficulty === "easy" || difficulty === "medium";
-  const { activeWords, trickyWords, trickyPractice, recordAnswer } = useFamily();
+  const { activeWords, trickyWords, trickyPractice, recordAnswer, recordRound } = useFamily();
   const words = trickyPractice ? trickyWords : activeWords;
   const categories = ["All", ...new Set(words.map((w) => w.category))];
   const [category, setCategory] = useState("All");
@@ -57,9 +57,10 @@ function SpellingBoard() {
   };
 
   const handleComplete = (correct: boolean, clean: boolean) => {
+    recordRound("spelling");
     setTotal((t) => t + 1);
     if (correct) {
-      if (clean) recordAnswer(current!.english, true);
+      if (clean) recordAnswer(current!.english, true, difficulty);
       setScore((s) => s + 1);
       setStreak((s) => s + 1);
     } else {
@@ -133,7 +134,7 @@ function SpellingBoard() {
         word={current}
         help={isEasyMode}
         keyboard={difficulty === "expert"}
-        onWrongLetter={() => recordAnswer(current.english, false)}
+        onWrongLetter={() => recordAnswer(current.english, false, difficulty)}
         onComplete={handleComplete}
         nextLabel="▶ מילה הבאה"
         onNext={() => nextWord()}

@@ -4,6 +4,7 @@ import { speak } from "@/lib/speech";
 import { RotateCcw, Trophy } from "lucide-react";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { useLevelWords } from "@/family/levels";
+import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import { shuffleArray } from "@/lib/shuffle";
@@ -37,6 +38,7 @@ function MemoryBoard() {
   const [moves, setMoves] = useState(0);
   const [gameComplete, setGameComplete] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  const { recordRound } = useFamily();
 
   const buildCards = useCallback((pairs: number) => {
     const cardPairs = shuffleArray(words).slice(0, pairs).flatMap((w): MemoryCard[] => [
@@ -81,15 +83,13 @@ function MemoryBoard() {
       if (first.matchKey === second.matchKey && first.id !== second.id) {
         // Match found
         setTimeout(() => {
-          setMatched((prev) => {
-            const next = new Set(prev);
-            next.add(first.id);
-            next.add(second.id);
-            if (next.size === cards.length) {
-              setGameComplete(true);
-            }
-            return next;
-          });
+          // No other card can turn while this pair is checked, so `matched` is current here.
+          const next = new Set([...matched, first.id, second.id]);
+          setMatched(next);
+          if (next.size === cards.length) {
+            setGameComplete(true);
+            recordRound("memory");
+          }
           setFlipped([]);
           setIsChecking(false);
         }, 600);

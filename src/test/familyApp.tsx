@@ -10,11 +10,14 @@ export type Server = KV | typeof fetch;
 
 const fetchOf = (server: Server) => (typeof server === "function" ? server : fakeFetch(server));
 
-/** Reopens the app on the same phone, keeping its device storage. */
-export function reopenApp(server: Server, route = "/") {
+/**
+ * Reopens the app on the same phone, keeping its device storage.
+ * The day's tally is sent at once unless `activityEveryMs` holds it back, since a test switches phones without putting the app in the background.
+ */
+export function reopenApp(server: Server, route = "/", activityEveryMs = 0) {
   cleanup();
   window.history.pushState({}, "", route);
-  return render(<App transport={createDeviceTransport(fetchOf(server))} />);
+  return render(<App transport={createDeviceTransport(fetchOf(server))} activityEveryMs={activityEveryMs} />);
 }
 
 /** One phone: its own device storage, talking to the shared fake server. */
@@ -43,16 +46,17 @@ export async function createFamily(server: Server, nickname = "Noa") {
 }
 
 /** A Family whose Active List is "Test" with `words`, ticked from the Word Bank; returns its codes. */
-export async function familyWithList(server: Server, words: string[]) {
+export async function familyWithList(server: Server, words: string[], testDate?: string) {
   const codes = await createFamily(server);
-  await createActiveList(words);
+  await createActiveList(words, testDate);
   return codes;
 }
 
-/** On a Parent Device's Settings, creates a Word List by ticking `words` from the Word Bank. */
-export async function createList(name: string, words: string[]) {
+/** On a Parent Device's Settings, creates a Word List by ticking `words` from the Word Bank, with an optional Test Date (YYYY-MM-DD). */
+export async function createList(name: string, words: string[], testDate?: string) {
   fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
   fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: name } });
+  if (testDate) fireEvent.change(screen.getByLabelText(/תאריך מבחן/), { target: { value: testDate } });
   for (const word of words) {
     fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: word } });
     fireEvent.click(screen.getByRole("checkbox", { name: word }));
@@ -62,8 +66,8 @@ export async function createList(name: string, words: string[]) {
 }
 
 /** On a Parent Device's Settings, creates the Word List "Test" with `words` from the Word Bank and makes it the Active List. */
-export async function createActiveList(words: string[]) {
-  await createList("Test", words);
+export async function createActiveList(words: string[], testDate?: string) {
+  await createList("Test", words, testDate);
   fireEvent.click(within(listRow("Test")).getByRole("button", { name: "הפעלה" }));
   await within(listRow("Test")).findByText("פעילה");
 }
@@ -96,4 +100,59 @@ export function afterDelay(ms: number, step: () => void) {
   } finally {
     vi.useRealTimers();
   }
+}
+
+/** Per fake server (a test's own KV), what every `countingFetch` to it has seen, so no count leaks from one test to the next. */
+const counts = new WeakMap<KV, { savedMockTests: number; unanswered: number }>();
+const countsOf = (kv: KV) => {
+  if (!counts.has(kv)) counts.set(kv, { savedMockTests: 0, unanswered: 0 });
+  return counts.get(kv)!;
+};
+/** Mock Test Results the fake server `kv` has saved, through any `countingFetch`. */
+export const savedMockTestCount = (kv: KV) => countsOf(kv).savedMockTests;
+
+/** The fake server, counting the Mock Test Results it saves and the requests it hasn't answered yet. */
+export function countingFetch(kv: KV): typeof fetch {
+  const fetchApi = fakeFetch(kv);
+  const count = countsOf(kv);
+  return async (input, init) => {
+    count.unanswered++;
+    try {
+      const res = await fetchApi(input, init);
+      if (String(input) === "/api/family/mock-test" && res.ok) count.savedMockTests++;
+      return res;
+    } finally {
+      count.unanswered--;
+    }
+  };
+}
+
+/** Waits until a device talking to `kv` through `countingFetch` has nothing left on its way to the server, e.g. before switching phones. */
+export const settled = (kv: KV) => waitFor(() => expect(countsOf(kv).unanswered).toBe(0));
+
+/** The Hebrew of the Words Mock Tests in tests are taken on. */
+const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "שמש" };
+export const mockTestTile = () => screen.queryByRole("link", { name: /Mock Test/ });
+/** A letter tile still waiting to be placed (the answer slots come first and can show the same letter). */
+export const tile = (letter: string) => screen.getAllByRole("button", { name: letter }).filter((b) => !(b as HTMLButtonElement).disabled).pop()!;
+export const askedWord = () => Object.keys(HEBREW).find((english) => screen.queryByText(HEBREW[english]))!;
+
+/**
+ * On a Child Device's Home, runs a whole Mock Test on Words among Dog, Cat and Sun, spelling the Words in `misspell` backwards;
+ * returns the Words in the order asked. Online, waits until the server `kv` saved the result (the device talks through `countingFetch`).
+ */
+export async function takeMockTest(kv: KV, misspell: string[] = [], { online = true } = {}) {
+  fireEvent.click(mockTestTile()!);
+  const saved = savedMockTestCount(kv);
+  const asked: string[] = [];
+  while (!screen.queryByRole("status", { name: "Mock Test Result" })) {
+    const english = askedWord();
+    asked.push(english);
+    const letters = english.toUpperCase().split("");
+    for (const letter of misspell.includes(english) ? letters.reverse() : letters) fireEvent.click(tile(letter));
+    fireEvent.click(screen.getByRole("button", { name: /הבא|סיום/ }));
+  }
+  // The result reaches the server through the Child Device's progress queue.
+  if (online) await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
+  return asked;
 }
