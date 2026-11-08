@@ -10,11 +10,14 @@ export type Server = KV | typeof fetch;
 
 const fetchOf = (server: Server) => (typeof server === "function" ? server : fakeFetch(server));
 
-/** Reopens the app on the same phone, keeping its device storage. */
-export function reopenApp(server: Server, route = "/") {
+/**
+ * Reopens the app on the same phone, keeping its device storage.
+ * The day's tally is sent at once unless `activityEveryMs` holds it back, since a test switches phones without putting the app in the background.
+ */
+export function reopenApp(server: Server, route = "/", activityEveryMs = 0) {
   cleanup();
   window.history.pushState({}, "", route);
-  return render(<App transport={createDeviceTransport(fetchOf(server))} />);
+  return render(<App transport={createDeviceTransport(fetchOf(server))} activityEveryMs={activityEveryMs} />);
 }
 
 /** One phone: its own device storage, talking to the shared fake server. */

@@ -43,9 +43,9 @@ const OfflineNotice = () => {
   );
 };
 
-const App =({ transport = deviceTransport }: { transport?: FamilyTransport }) => (
+const App =({ transport = deviceTransport, activityEveryMs }: { transport?: FamilyTransport; activityEveryMs?: number }) => (
   <DifficultyProvider>
-    <FamilyProvider transport={transport}>
+    <FamilyProvider transport={transport} activityEveryMs={activityEveryMs}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div className="min-h-screen bg-background font-body">
           <NavBar />

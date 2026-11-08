@@ -77,7 +77,12 @@ interface FamilyStore {
 
 const FamilyContext = createContext<FamilyStore | null>(null);
 
-export function FamilyProvider({ transport, children }: { transport: FamilyTransport; children: ReactNode }) {
+/** Least time between two sends of a day's tally: KV takes about one write per second to an item, and a free account 1000 writes a day. */
+const ACTIVITY_EVERY_MS = 60_000;
+/** Least time between two tallies even when the app goes to the background and sends what it held back. */
+const ACTIVITY_FLUSH_GAP_MS = 2_000;
+
+export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS, children }: { transport: FamilyTransport; activityEveryMs?: number; children: ReactNode }) {
   const [deviceDelta, setDeviceDelta] = useState(() => transport.loadWordBank());
   const [membership, setMembership] = useState(() => transport.loadMembership());
   // A Family device uses the Family's synced Word Bank; a Guest Device keeps its own.
@@ -133,16 +138,30 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   /** Writes the server accepted while a Family read was under way, which that read may not include yet. */
   const sentDuringRead = useRef<ProgressWrite[]>([]);
   const readsUnderWay = useRef(0);
-  /** Sends the Child Device's queued progress oldest first, one at a time, so the server keeps the order it was played in. */
-  const sendQueuedProgress = async () => {
+  const lastTallySent = useRef(-Infinity);
+  const tallyTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(tallyTimer.current), []);
+  /**
+   * Sends the Child Device's queued progress oldest first, one at a time, so the server keeps the order it was played in.
+   * A day's tally is held back until `activityEveryMs` after the last one sent (less when `flush`): it carries the day's whole totals, so a later send loses nothing.
+   */
+  const sendQueuedProgress = async (flush = false) => {
     if (sending.current) return;
     sending.current = true;
     try {
-      for (let next = transport.loadProgressQueue()[0]; next; next = transport.loadProgressQueue()[0]) {
+      for (;;) {
+        const wait = lastTallySent.current + (flush ? Math.min(ACTIVITY_FLUSH_GAP_MS, activityEveryMs) : activityEveryMs) - Date.now();
+        const queue = transport.loadProgressQueue();
+        const next = queue.find((w) => w.kind !== "activity" || wait <= 0);
+        if (!next) {
+          if (queue.length && !tallyTimer.current) tallyTimer.current = setTimeout(() => { tallyTimer.current = undefined; void sendQueuedProgress(flush); }, wait);
+          return;
+        }
         const current = transport.loadMembership();
         if (current?.state.role !== "child") return;
         try {
           await sendProgressWrite(current.code, next);
+          if (next.kind === "activity") lastTallySent.current = Date.now();
           if (readsUnderWay.current > 0) sentDuringRead.current.push(next);
           setOffline(false);
         } catch (e) {
@@ -150,9 +169,10 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
           if (unanswered(e)) { setOffline(true); return; }
           // Any other refusal would repeat on every retry, so drop that write rather than block the rest.
         }
-        // Meanwhile writes are only appended, or a newer day's tally replaces its queued one in place: drop the head only if it is still the write just sent.
-        const queue = transport.loadProgressQueue();
-        if (JSON.stringify(queue[0]) === JSON.stringify(next)) transport.saveProgressQueue(queue.slice(1));
+        // Meanwhile writes are only appended, or a newer day's tally replaces its queued one in place: drop the write just sent only if it is still there unchanged.
+        const after = transport.loadProgressQueue();
+        const at = after.findIndex((w) => JSON.stringify(w) === JSON.stringify(next));
+        if (at >= 0) transport.saveProgressQueue(after.filter((_, i) => i !== at));
       }
     } finally {
       sending.current = false;
@@ -192,7 +212,8 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
       });
     };
     refresh();
-    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    // Going to the background sends the tally held back, so the Parent needn't wait for the Child's next session.
+    const onVisible = () => (document.visibilityState === "visible" ? refresh() : void sendQueuedProgress(true));
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", refresh);
     return () => {

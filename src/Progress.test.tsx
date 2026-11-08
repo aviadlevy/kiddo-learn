@@ -230,6 +230,29 @@ describe("Daily Activity", () => {
     expect(within(activity()).getByText("משחקים מובילים: 🔗 התאמה ×3")).toBeTruthy();
   });
 
+  it("during play the day's tally is sent at most once a minute, and the rest when the app goes to the background", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
+    const server = flakyServer(kv);
+    await joinedDevice(server.fetchFn, childCode, "/");
+    reopenApp(server.fetchFn, "/match", 60_000);
+    playMatchRound();
+    await settled(kv);
+    // Three answers and a round, yet only the first tally went out: the rest waits, so KV isn't written on every tap.
+    expect(server.state.activitySaves).toBe(1);
+
+    vi.setSystemTime(new Date(Date.now() + 2_000));
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(server.state.activitySaves).toBe(2));
+    visibility.mockRestore();
+
+    await joinedDevice(countingFetch(kv), parentCode, "/progress");
+    await screen.findByRole("region", { name: "Activity" });
+    expect(within(activity()).getByText("השבוע: 3 תשובות · 100% נכונות")).toBeTruthy();
+    expect(within(activity()).getByText("משחקים מובילים: 🔗 התאמה ×1")).toBeTruthy();
+  });
+
   it("a Parent Device and a Guest Device record no Daily Activity", async () => {
     const kv = memoryKV();
     const server = flakyServer(kv);
