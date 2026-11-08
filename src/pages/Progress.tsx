@@ -4,6 +4,7 @@ import { wordKey } from "@/family/rules";
 import { localDate } from "@/family/dates";
 import { Trend, daysUntil, lastDays, nextTestList, playedOn, problemWords, summaryOf, trendOf } from "@/family/stats";
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
+import type { VocabWord } from "@/data/learningData";
 
 const card = "mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-5 shadow-md";
 const TREND: Record<Trend, { arrow: string; label: string }> = {
@@ -76,11 +77,13 @@ function ActivitySection({ activity, today }: { activity: Record<string, DailyAc
 }
 
 /** The 10 Words with the most Mistakes in the last 30 days, each marked when Tricky now. */
-function ProblemWordsSection({ activity, today }: { activity: Record<string, DailyActivity>; today: string }) {
-  const { words, isTricky } = useFamily();
+function ProblemWordsSection({ activity, today, byKey, isTricky }: {
+  activity: Record<string, DailyActivity>;
+  today: string;
+  byKey: Map<string, VocabWord>;
+  isTricky(key: string): boolean;
+}) {
   const problems = problemWords(activity, lastDays(today, 30));
-  // A Word renamed or deleted since shows under the key its Mistakes were counted by.
-  const byKey = new Map(words.map((w) => [wordKey(w.english), w]));
   return (
     <section aria-label="Problem Words" className={card}>
       <h2 className="mb-3 font-display text-xl font-bold text-foreground">⚠️ מילים בעייתיות</h2>
@@ -89,6 +92,7 @@ function ProblemWordsSection({ activity, today }: { activity: Record<string, Dai
       ) : (
         <ol className="flex flex-col gap-2">
           {problems.map(([key, mistakes]) => {
+            // A Word renamed or deleted since shows under the key its Mistakes were counted by.
             const word = byKey.get(key);
             return (
               <li key={key} className="flex items-center gap-3 rounded-xl bg-accent/50 px-4 py-2">
@@ -136,11 +140,13 @@ export default function Progress() {
     return <p className="p-10 text-center font-display text-xl text-muted-foreground" dir="rtl">ההתקדמות מוצגת במכשיר הורה.</p>;
   }
 
-  const englishOf = new Map(words.map((w) => [wordKey(w.english), w.english]));
-  const trickyIn = (list: WordList) => list.words.filter(isTricky).map((key) => englishOf.get(key) ?? key);
+  const byKey = new Map(words.map((w) => [wordKey(w.english), w]));
+  const trickyIn = (list: WordList) => list.words.filter(isTricky).map((key) => byKey.get(key)?.english ?? key);
   const historyOf = (list: WordList) => mockTestHistory[list.id] ?? [];
   const today = localDate();
   const next = nextTestList(wordLists, today);
+  const nextHistory = next ? historyOf(next) : [];
+  const nextTricky = next ? trickyIn(next) : [];
   const empty = wordLists.length === 0 && Object.keys(activity).length === 0;
 
   return (
@@ -157,10 +163,10 @@ export default function Progress() {
         <section aria-label="Next test" className={card}>
           <h2 className="font-display text-xl font-bold text-foreground">🎯 המבחן הבא: {next.name}</h2>
           <p className="mb-3 font-bold text-primary">{daysLeft(daysUntil(next.testDate!, today))}</p>
-          {historyOf(next).length > 0 ? <ScoreChart history={historyOf(next)} /> : <p className="text-muted-foreground">{NO_MOCK_TEST}</p>}
+          {nextHistory.length > 0 ? <ScoreChart history={nextHistory} /> : <p className="text-muted-foreground">{NO_MOCK_TEST}</p>}
           <h3 className="mt-3 font-display font-bold text-foreground">🔁 מילים מאתגרות</h3>
-          {trickyIn(next).length > 0
-            ? <ul className="flex flex-wrap gap-2" dir="ltr">{trickyIn(next).map((w) => <li key={w} className="rounded-full bg-accent px-3 py-1 font-semibold">{w}</li>)}</ul>
+          {nextTricky.length > 0
+            ? <ul className="flex flex-wrap gap-2" dir="ltr">{nextTricky.map((w) => <li key={w} className="rounded-full bg-accent px-3 py-1 font-semibold">{w}</li>)}</ul>
             : <p className="text-muted-foreground">אין מילים מאתגרות 🎉</p>}
         </section>
       )}
@@ -187,7 +193,7 @@ export default function Progress() {
         </section>
       )}
 
-      {!empty && <ProblemWordsSection activity={activity} today={today} />}
+      {!empty && <ProblemWordsSection activity={activity} today={today} byKey={byKey} isTricky={isTricky} />}
       {!empty && <ActivitySection activity={activity} today={today} />}
     </div>
   );
