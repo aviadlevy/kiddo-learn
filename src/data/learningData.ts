@@ -1,3 +1,5 @@
+import type { Level } from "@/family/rules";
+
 export interface Letter {
   upper: string;
   lower: string;
@@ -34,14 +36,12 @@ export const letters: Letter[] = [
   { upper: "Z", lower: "z", word: "Zebra", emoji: "🦓" },
 ];
 
-export type WordDifficulty = "easy" | "medium" | "hard" | "expert";
-
 export interface VocabWord {
   english: string;
   hebrew: string;
   emoji: string;
   category: string;
-  difficulty?: WordDifficulty;
+  difficulty?: Level;
 }
 
 export const vocabularyWords: VocabWord[] = [

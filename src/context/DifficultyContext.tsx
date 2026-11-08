@@ -1,9 +1,8 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-
-export type Difficulty = "easy" | "medium" | "hard" | "expert";
+import { LEVELS, type Level } from "@/family/rules";
 
 export interface DifficultyInfo {
-  key: Difficulty;
+  key: Level;
   label: string;
   labelHe: string;
   emoji: string;
@@ -18,8 +17,8 @@ export const DIFFICULTIES: DifficultyInfo[] = [
 ];
 
 interface DifficultyContextType {
-  difficulty: Difficulty;
-  setDifficulty: (d: Difficulty) => void;
+  difficulty: Level;
+  setDifficulty: (d: Level) => void;
   info: DifficultyInfo;
 }
 
@@ -28,10 +27,10 @@ const DifficultyContext = createContext<DifficultyContextType | null>(null);
 const STORAGE_KEY = "difficulty-level";
 
 export function DifficultyProvider({ children }: { children: ReactNode }) {
-  const [difficulty, setDifficultyState] = useState<Difficulty>(() => {
+  const [difficulty, setDifficultyState] = useState<Level>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored && ["easy", "medium", "hard", "expert"].includes(stored)) return stored as Difficulty;
+      if (stored && (LEVELS as readonly string[]).includes(stored)) return stored as Level;
     } catch {}
     return "easy";
   });

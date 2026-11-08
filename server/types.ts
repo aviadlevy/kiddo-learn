@@ -1,4 +1,7 @@
 /** The Family sync data shapes, shared by the server and the app (ADR 0001). */
+import type { Level } from "../src/family/rules";
+
+export type { Level };
 
 /** The subset of Workers KV the backend uses. */
 export interface KV {
@@ -70,7 +73,6 @@ export interface MockTestResult {
   wrong: string[];
 }
 
-export type Level = "easy" | "medium" | "hard" | "expert";
 export type Game = "letters" | "vocabulary" | "reading" | "memory" | "match" | "spelling" | "mockTest";
 
 /** The Child's tally of one local day on the Child Device: always the day's whole totals, never an increment. */

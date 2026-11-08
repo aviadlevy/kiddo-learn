@@ -40,7 +40,6 @@ export function requireRoom(count: number, max: number, what: string) {
 }
 
 const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
-const DIFFICULTIES: readonly string[] = LEVELS;
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -103,7 +102,7 @@ function readWord(v: unknown): Word {
   if (!hebrew || hebrew.length > MAX_HEBREW) throw new HttpError(400, `hebrew must be 1-${MAX_HEBREW} characters`);
   if (typeof w.emoji !== "string" || w.emoji.length > MAX_EMOJI) throw new HttpError(400, `emoji must be text of up to ${MAX_EMOJI} characters`);
   if (!category || category.length > MAX_CATEGORY) throw new HttpError(400, `category must be 1-${MAX_CATEGORY} characters`);
-  if (w.difficulty !== undefined && !DIFFICULTIES.includes(w.difficulty as string)) throw new HttpError(400, "unknown difficulty");
+  if (w.difficulty !== undefined && !(LEVELS as readonly string[]).includes(w.difficulty as string)) throw new HttpError(400, "unknown difficulty");
   const word: Word = { english, hebrew, emoji: w.emoji.trim(), category };
   if (w.difficulty !== undefined) word.difficulty = w.difficulty as Word["difficulty"];
   return word;
@@ -137,7 +136,7 @@ export function readDailyActivity(body: Record<string, unknown>): { date: string
   const date = readDate(body.date, "date");
   // Two days' slack covers every timezone; a device whose clock is far ahead would leave a day that sorts newest forever.
   if (Date.parse(date) > Date.now() + MAX_DAYS_AHEAD * DAY_MS) throw new HttpError(400, `date must be at most ${MAX_DAYS_AHEAD} days ahead`);
-  const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, DIFFICULTIES, "levels")).map(([level, raw]) => {
+  const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, LEVELS, "levels")).map(([level, raw]) => {
     const counts = isPlainObject(raw) ? raw : {};
     const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
     return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];

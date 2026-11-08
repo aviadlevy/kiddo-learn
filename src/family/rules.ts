@@ -1,8 +1,9 @@
 /** The Family's domain rules, shared by the app and the sync server so both enforce the same numbers. Pure functions only. */
-import type { Game, Level } from "../../server/types";
+import type { Game } from "../../server/types";
 
 /** The Difficulty levels, easiest first. */
-export const LEVELS: readonly Level[] = ["easy", "medium", "hard", "expert"];
+export const LEVELS = ["easy", "medium", "hard", "expert"] as const;
+export type Level = (typeof LEVELS)[number];
 
 /** Every game whose finished rounds Daily Activity counts. */
 export const GAMES: readonly Game[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"];
