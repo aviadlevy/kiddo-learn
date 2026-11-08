@@ -1,7 +1,7 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
 import { wordKey } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
-import type { Word, WordKind } from "./types";
+import type { DailyActivity, Game, Level, Word, WordKind } from "./types";
 
 /** A request the API refuses, with the HTTP status and message to answer with. */
 export class HttpError extends Error {
@@ -26,6 +26,10 @@ export const MAX_WORD_BANK_ENTRIES = 300;
 export const MAX_PROGRESS_WORDS = 400;
 /** Mock Test Results kept per Word List, in one KV item. */
 export const MAX_MOCK_TEST_HISTORY = 20;
+/** Days of Daily Activity kept, all in one KV item, so a Family read costs one more operation. */
+export const MAX_ACTIVITY_DAYS = 90;
+// Far past any real day's play; only there so a count is bounded.
+const MAX_DAILY_COUNT = 100_000;
 
 /** Refuses adding one more item to `count` existing ones past `max`. */
 export function requireRoom(count: number, max: number, what: string) {
@@ -33,7 +37,8 @@ export function requireRoom(count: number, max: number, what: string) {
 }
 
 const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
-const DIFFICULTIES: readonly string[] = ["easy", "medium", "hard", "expert"];
+const DIFFICULTIES: readonly string[] = ["easy", "medium", "hard", "expert"] satisfies Level[];
+const GAMES: readonly string[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"] satisfies Game[];
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
@@ -110,6 +115,33 @@ export function readWordBankWrite(body: Record<string, unknown>) {
   const word = body.word === null ? null : readWord(body.word);
   if (word && body.kind === "added" && wordKey(word.english) !== key) throw new HttpError(400, "an added Word is keyed by its English");
   return { kind: body.kind as WordKind, key, word };
+}
+
+/** A real calendar date as YYYY-MM-DD, or 400. */
+function readDate(raw: unknown, field: string): string {
+  const valid = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw))
+    && new Date(`${raw}T00:00:00Z`).toISOString().startsWith(raw);
+  if (!valid) throw new HttpError(400, `${field} must be a date as YYYY-MM-DD`);
+  return raw;
+}
+
+/** An object whose keys are all among `known`, or 400. */
+function readKeyed(raw: unknown, known: readonly string[], field: string): Record<string, unknown> {
+  if (!isPlainObject(raw)) throw new HttpError(400, `${field} must be an object`);
+  if (!Object.keys(raw).every((k) => known.includes(k))) throw new HttpError(400, `${field} has an unknown key`);
+  return raw;
+}
+
+/** Reads `{date, levels, rounds}`: one local day's whole Daily Activity. */
+export function readDailyActivity(body: Record<string, unknown>): { date: string; activity: DailyActivity } {
+  const date = readDate(body.date, "date");
+  const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, DIFFICULTIES, "levels")).map(([level, raw]) => {
+    const counts = isPlainObject(raw) ? raw : {};
+    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
+    return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
+  }));
+  const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES, "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
+  return { date, activity: { levels, rounds } };
 }
 
 /** A list id from the URL; anything that isn't one of ours can't name a list. */

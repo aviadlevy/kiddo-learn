@@ -464,6 +464,69 @@ describe("Mock Test Result API", () => {
   });
 });
 
+describe("Daily Activity API", () => {
+  const tally = { levels: { easy: { answers: 5, correct: 4 }, hard: { answers: 2, correct: 0 } }, rounds: { match: 1, memory: 2 } };
+  const save = (api: ReturnType<typeof callApi>, code: string, body: unknown) =>
+    api("PUT", "/api/family/activity", { code, body: JSON.stringify(body) });
+  const read = async (api: ReturnType<typeof callApi>, code: string) => (await (await api("GET", "/api/family", { code })).json()) as Record<string, unknown>;
+
+  it("the Child Code saves a day's tally, which only the Parent Code reads", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    expect((await read(api, parentCode)).activity).toEqual({});
+    expect((await save(api, childCode, { date: "2026-11-08", ...tally })).status).toBe(204);
+
+    expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": tally });
+    expect(await read(api, childCode)).not.toHaveProperty("activity");
+  });
+
+  it("a day's tally is its whole totals: sending it again replaces it rather than adding", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    await save(api, childCode, { date: "2026-11-08", ...tally });
+    await save(api, childCode, { date: "2026-11-08", ...tally });
+    const later = { levels: { easy: { answers: 6, correct: 5 } }, rounds: { match: 2 } };
+    await save(api, childCode, { date: "2026-11-08", ...later });
+    await save(api, childCode, { date: "2026-11-09", ...tally });
+    expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": later, "2026-11-09": tally });
+  });
+
+  it("keeps only the newest 90 days", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    const day = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+    // Sent newest first, so the cap goes by date rather than by arrival.
+    for (let n = 91; n >= 0; n--) await save(api, childCode, { date: day(n), levels: {}, rounds: { letters: n + 1 } });
+    const days = Object.keys((await read(api, parentCode)).activity as object).sort();
+    expect(days).toHaveLength(90);
+    expect(days[0]).toBe(day(2));
+    expect(days[89]).toBe(day(91));
+  });
+
+  it("needs the Child Code", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    expect((await save(api, parentCode, { date: "2026-11-08", ...tally })).status).toBe(403);
+    expect((await api("PUT", "/api/family/activity", { body: JSON.stringify({ date: "2026-11-08", ...tally }) })).status).toBe(401);
+  });
+
+  it.each([
+    ["no date", { ...tally }],
+    ["a malformed date", { date: "8.11.2026", ...tally }],
+    ["a date that doesn't exist", { date: "2026-02-30", ...tally }],
+    ["an unknown level", { date: "2026-11-08", levels: { impossible: { answers: 1, correct: 1 } }, rounds: {} }],
+    ["an unknown game", { date: "2026-11-08", levels: {}, rounds: { chess: 1 } }],
+    ["a negative count", { date: "2026-11-08", levels: {}, rounds: { match: -1 } }],
+    ["a fractional count", { date: "2026-11-08", levels: { easy: { answers: 1.5, correct: 1 } }, rounds: {} }],
+    ["more correct answers than answers", { date: "2026-11-08", levels: { easy: { answers: 1, correct: 2 } }, rounds: {} }],
+    ["levels that aren't an object", { date: "2026-11-08", levels: [], rounds: {} }],
+  ])("rejects a tally with %s", async (_, body) => {
+    const api = callApi(memoryKV());
+    const { childCode } = await createFamily(api);
+    expect((await save(api, childCode, body)).status).toBe(400);
+  });
+});
+
 describe("Family size limits", () => {
   // Every Family read touches each list, Word and progress item, so KV's per-request operation limit caps them.
   const word = (english: string) => ({ english, hebrew: "מילה", emoji: "", category: "Custom" });

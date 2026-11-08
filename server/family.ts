@@ -3,7 +3,7 @@ import { vocabularyWords as builtInWords } from "../src/data/learningData";
 import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
 import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
 import type { Child, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
-import { HttpError, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
+import { HttpError, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readDailyActivity, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
 
@@ -115,8 +115,8 @@ async function familyState(caller: Caller): Promise<FamilyState> {
   const [progress, mockTestHistory] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
   const mockTests = Object.fromEntries(Object.entries(mockTestHistory).map(([id, results]) => [id, results[results.length - 1]]));
   const state: FamilyState = { role: caller.role, child, lists, wordBank, progress, mockTests };
-  // Only a Parent's read carries history, so the Child Device's sync stays as small as before.
-  return caller.role === "parent" ? { ...state, mockTestHistory } : state;
+  // Only a Parent's read carries history and Daily Activity, so the Child Device's sync stays as small as before.
+  return caller.role === "parent" ? { ...state, mockTestHistory, activity: await repo.readActivity(child.id) } : state;
 }
 
 /** POST /api/family {nickname} → 201 {parentCode, childCode, family}. The codes are only ever returned here. */
@@ -145,7 +145,7 @@ export async function createFamily(request: Request, env: Env) {
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {}, mockTestHistory: {} } satisfies FamilyState,
+    family: { role: "parent", child, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {}, mockTestHistory: {}, activity: {} } satisfies FamilyState,
   });
 }
 
@@ -306,5 +306,14 @@ export async function saveMockTestResult(request: Request, env: Env) {
   const result: MockTestResult = { score, total, date: new Date().toISOString(), wrong };
   const { id: childId } = await readChild(caller);
   await caller.repo.writeMockTest(childId, list.id, result, MAX_MOCK_TEST_HISTORY);
+  return new Response(null, { status: 204 });
+}
+
+/** PUT /api/family/activity {date, levels, rounds}: Child Code only. Sets that local day's whole Daily Activity, so a resend can't double-count. */
+export async function saveActivity(request: Request, env: Env) {
+  const caller = await authenticateChild(request, env);
+  const { date, activity } = readDailyActivity(await readBody(request));
+  const { id: childId } = await readChild(caller);
+  await caller.repo.writeActivity(childId, date, activity, MAX_ACTIVITY_DAYS);
   return new Response(null, { status: 204 });
 }

@@ -1,5 +1,5 @@
 /** Where a Family's records live in Workers KV, and the only code that reads or writes them. */
-import type { Child, FamilyWordBank, KV, MockTestResult, Progress, Word, WordKind, WordList } from "./types";
+import type { Child, DailyActivity, FamilyWordBank, KV, MockTestResult, Progress, Word, WordKind, WordList } from "./types";
 
 /** A Family's own record: its code hashes and its Children. Never sent to a device. */
 export interface FamilyRecord {
@@ -41,6 +41,8 @@ export class FamilyRepository {
   private progressKey = (childId: string, word: string) => this.key("child", childId, "progress", word);
   // One item per list holding its Mock Test history, so a Family read costs one operation per list as before.
   private mockTestKey = (childId: string, listId: string) => this.key("child", childId, "mocktest", listId);
+  // One item for all kept days, so a Family read costs one operation for them.
+  private activityKey = (childId: string) => this.key("child", childId, "activity");
 
   async readChild(childId: string): Promise<Child> {
     const child = await readRecord<Partial<Child>>(this.kv, this.childKey(childId));
@@ -157,6 +159,19 @@ export class FamilyRepository {
 
   deleteMockTest(childId: string, listId: string) {
     return this.kv.delete(this.mockTestKey(childId, listId));
+  }
+
+  /** The Child's kept Daily Activity, keyed by local date. */
+  async readActivity(childId: string): Promise<Record<string, DailyActivity>> {
+    return (await readRecord<Record<string, DailyActivity>>(this.kv, this.activityKey(childId))) ?? {};
+  }
+
+  // Read-modify-write is safe: the Child Device is the one writer and sends one write at a time.
+  /** Sets one day's Daily Activity, keeping the newest `keep` days by date. */
+  async writeActivity(childId: string, date: string, activity: DailyActivity, keep: number) {
+    const days = Object.entries({ ...(await this.readActivity(childId)), [date]: activity });
+    const kept = days.sort(([a], [b]) => a.localeCompare(b)).slice(-keep);
+    await this.kv.put(this.activityKey(childId), JSON.stringify(Object.fromEntries(kept)));
   }
 
   /** Each list's kept Mock Test Results, oldest first, for the lists that have any. */

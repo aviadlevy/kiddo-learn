@@ -42,7 +42,7 @@ export interface Word {
   /** Empty when the Word has no emoji; its Hebrew is then the Clue. */
   emoji: string;
   category: string;
-  difficulty?: "easy" | "medium" | "hard" | "expert";
+  difficulty?: Level;
 }
 
 /** Which part of the Word Bank delta a Word belongs to: a Parent-added Word, or a Parent edit to a built-in Word. */
@@ -70,6 +70,17 @@ export interface MockTestResult {
   wrong: string[];
 }
 
+export type Level = "easy" | "medium" | "hard" | "expert";
+export type Game = "letters" | "vocabulary" | "reading" | "memory" | "match" | "spelling" | "mockTest";
+
+/** The Child's tally of one local day on the Child Device: always the day's whole totals, never an increment. */
+export interface DailyActivity {
+  /** Answers and correct answers at each Difficulty level the Child played. */
+  levels: Partial<Record<Level, { answers: number; correct: number }>>;
+  /** Rounds finished in each game played. */
+  rounds: Partial<Record<Game, number>>;
+}
+
 /** What a device sees when it reads its Family. */
 export interface FamilyState {
   role: Role;
@@ -82,4 +93,6 @@ export interface FamilyState {
   mockTests: Record<string, MockTestResult>;
   /** Parent read only: each Word List's kept Mock Test Results, oldest first, keyed by list id. */
   mockTestHistory?: Record<string, MockTestResult[]>;
+  /** Parent read only: the Child's Daily Activity of the kept days, keyed by local date (YYYY-MM-DD). */
+  activity?: Record<string, DailyActivity>;
 }

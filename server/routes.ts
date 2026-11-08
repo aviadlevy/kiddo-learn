@@ -5,6 +5,7 @@ import * as child from "../functions/api/family/child";
 import * as active from "../functions/api/family/active";
 import * as progress from "../functions/api/family/progress";
 import * as mockTest from "../functions/api/family/mock-test";
+import * as activity from "../functions/api/family/activity";
 import * as codes from "../functions/api/family/codes";
 import * as lists from "../functions/api/family/lists/index";
 import * as list from "../functions/api/family/lists/[id]";
@@ -19,6 +20,7 @@ const routes: [RegExp, Record<string, Handler | undefined>][] = [
   [/^\/api\/family\/active$/, { PUT: active.onRequestPut }],
   [/^\/api\/family\/progress$/, { PUT: progress.onRequestPut }],
   [/^\/api\/family\/mock-test$/, { PUT: mockTest.onRequestPut }],
+  [/^\/api\/family\/activity$/, { PUT: activity.onRequestPut }],
   [/^\/api\/family\/codes$/, { POST: codes.onRequestPost }],
   [/^\/api\/family\/lists$/, { POST: lists.onRequestPost }],
   [/^\/api\/family\/words$/, { PUT: words.onRequestPut }],
