@@ -178,6 +178,23 @@ describe("Daily Activity", () => {
     expect(within(activity()).getByText("משחקים מובילים: ✏️ איות ×2 · 🧠 זיכרון ×1 · 🔗 התאמה ×1")).toBeTruthy();
   });
 
+  it("Letters counts each letter opened once per visit, however often it's tapped", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
+    await joinedDevice(countingFetch(kv), childCode, "/letters");
+    const letter = (upper: string) => screen.getByRole("button", { name: new RegExp(`^${upper}`) });
+    fireEvent.click(letter("A"));
+    fireEvent.click(letter("A"));
+    fireEvent.click(letter("B"));
+    // A new visit counts A again.
+    reopenApp(countingFetch(kv), "/letters");
+    fireEvent.click(letter("A"));
+    await settled(kv);
+
+    await joinedDevice(countingFetch(kv), parentCode, "/progress");
+    expect(within(await screen.findByRole("region", { name: "Activity" })).getByText("משחקים מובילים: 🔤 אותיות ×3")).toBeTruthy();
+  });
+
   it("before the Child plays, the Activity section says so", async () => {
     const kv = memoryKV();
     await familyWithList(countingFetch(kv), ["Dog", "Cat"]);

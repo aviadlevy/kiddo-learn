@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { letters } from "@/data/learningData";
 import { speak, speakLetterAndWord } from "@/lib/speech";
@@ -25,6 +25,16 @@ export default function Letters() {
   );
 
   const selected = selectedIdx !== null ? displayLetters[selectedIdx] : null;
+
+  // A letter counts as one round per visit, so tapping it again doesn't swamp Daily Activity.
+  const opened = useRef(new Set<string>());
+  const open = (i: number) => {
+    setSelectedIdx(i);
+    const { upper } = displayLetters[i];
+    if (opened.current.has(upper)) return;
+    opened.current.add(upper);
+    recordRound("letters");
+  };
 
   // Difficulty affects what's shown:
   // easy: letter + emoji + word
@@ -63,7 +73,7 @@ export default function Letters() {
             key={`${letter.upper}-${i}`}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => { setSelectedIdx(i); recordRound("letters"); }}
+            onClick={() => open(i)}
             className={`flex aspect-square flex-col items-center justify-center rounded-xl ${
               funColors[i % funColors.length]
             } font-display text-3xl font-bold text-card shadow-md transition-shadow hover:shadow-lg sm:text-4xl`}

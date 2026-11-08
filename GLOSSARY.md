@@ -113,7 +113,7 @@ The score and date of one Mock Test on a Word List, with the Words that were wro
 _Avoid_: grade, report
 
 **Daily Activity**:
-The Child's tally of one local day on the Child Device: answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a letter opened, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). The device always sends the day's whole totals; the newest 90 days are kept and only a Parent sees them. A Guest Device and a Parent Device record none.
+The Child's tally of one local day on the Child Device: answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). The device always sends the day's whole totals; the newest 90 days are kept and only a Parent sees them. A Guest Device and a Parent Device record none.
 _Avoid_: stats, usage, log
 
 **Problem Word**:
