@@ -5,6 +5,8 @@ The Parents prepare Word Lists on their own devices and the Child plays on a dif
 
 One accepted exception: when a Parent renames a Word (or merges it into another), the Parent Device moves the Child's progress records to the new name (`PUT /api/family/progress/move`). It only relabels records, keeping the lower count on a merge; it never records an answer. After a read, the Child Device takes the server's progress over its own, except for its own writes the read may not include yet, so the relabelled records reach it too.
 
+Progress history is Child-written and Parent-read: every Mock Test Result is kept per Word List (the newest 20), and only a Parent's Family read carries that history, so the Child Device's sync stays as small as before.
+
 Picking the Active List is not an exception: the Parent writes the Active List and whether it is a Locked List; while it is unlocked, the Child's own pick is kept only on the Child Device and never sent, so the Parent Devices see the Parent's choice (and the Mock Test Results of every list), not the Child's pick.
 
 ## Considered Options

@@ -43,16 +43,17 @@ export async function createFamily(server: Server, nickname = "Noa") {
 }
 
 /** A Family whose Active List is "Test" with `words`, ticked from the Word Bank; returns its codes. */
-export async function familyWithList(server: Server, words: string[]) {
+export async function familyWithList(server: Server, words: string[], testDate?: string) {
   const codes = await createFamily(server);
-  await createActiveList(words);
+  await createActiveList(words, testDate);
   return codes;
 }
 
-/** On a Parent Device's Settings, creates a Word List by ticking `words` from the Word Bank. */
-export async function createList(name: string, words: string[]) {
+/** On a Parent Device's Settings, creates a Word List by ticking `words` from the Word Bank, with an optional Test Date (YYYY-MM-DD). */
+export async function createList(name: string, words: string[], testDate?: string) {
   fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
   fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: name } });
+  if (testDate) fireEvent.change(screen.getByLabelText(/תאריך מבחן/), { target: { value: testDate } });
   for (const word of words) {
     fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: word } });
     fireEvent.click(screen.getByRole("checkbox", { name: word }));
@@ -62,8 +63,8 @@ export async function createList(name: string, words: string[]) {
 }
 
 /** On a Parent Device's Settings, creates the Word List "Test" with `words` from the Word Bank and makes it the Active List. */
-export async function createActiveList(words: string[]) {
-  await createList("Test", words);
+export async function createActiveList(words: string[], testDate?: string) {
+  await createList("Test", words, testDate);
   fireEvent.click(within(listRow("Test")).getByRole("button", { name: "הפעלה" }));
   await within(listRow("Test")).findByText("פעילה");
 }

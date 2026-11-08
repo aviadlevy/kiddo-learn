@@ -109,5 +109,5 @@ One pass over every Word in the Active List, in random order and with no help: t
 _Avoid_: quiz, exam, test mode
 
 **Mock Test Result**:
-The score and date of the most recent Mock Test on a Word List, with the Words that were wrong.
+The score and date of one Mock Test on a Word List, with the Words that were wrong. Each Word List keeps its newest 20 as its Mock Test history; the latest is the one Settings shows.
 _Avoid_: grade, report

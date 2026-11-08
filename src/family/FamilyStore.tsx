@@ -62,7 +62,9 @@ interface FamilyStore {
   recordAnswer(english: string, correct: boolean): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
-  /** Saves the Mock Test Result of the Word List `listId`, replacing the last one. Kept on a Child Device only. */
+  /** Each Word List's kept Mock Test Results, oldest first, keyed by list id. Parent Device only; empty elsewhere. */
+  mockTestHistory: Record<string, MockTestResult[]>;
+  /** Saves the Mock Test Result of the Word List `listId`, as its latest. Kept on a Child Device only. */
   saveMockTestResult(listId: string, total: number, wrong: string[]): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
@@ -326,6 +328,7 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     setTrickyPractice: setPractising,
     recordAnswer,
     mockTests: membership?.state.mockTests ?? {},
+    mockTestHistory: membership?.state.mockTestHistory ?? {},
     saveMockTestResult,
     offline,
   };

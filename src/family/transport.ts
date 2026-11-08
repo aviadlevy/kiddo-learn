@@ -129,11 +129,20 @@ const isMockTestResult = (v: unknown): v is MockTestResult => {
     && Array.isArray(r.wrong) && r.wrong.every((w) => typeof w === "string");
 };
 
+const toMockTestResult = (r: MockTestResult): MockTestResult => ({ score: r.score, total: r.total, date: r.date, wrong: r.wrong });
+
 /** Mock Test Results read from the server or device storage, keeping only well-formed ones. */
 function parseMockTests(v: unknown): Record<string, MockTestResult> {
   if (!isPlainObject(v)) return {};
   return Object.fromEntries(Object.entries(v).filter((e): e is [string, MockTestResult] => isMockTestResult(e[1]))
-    .map(([id, r]: [string, MockTestResult]) => [id, { score: r.score, total: r.total, date: r.date, wrong: r.wrong }]));
+    .map(([id, r]: [string, MockTestResult]) => [id, toMockTestResult(r)]));
+}
+
+/** Mock Test history read from the server or device storage, keeping only well-formed results. */
+function parseMockTestHistory(v: unknown): Record<string, MockTestResult[]> {
+  if (!isPlainObject(v)) return {};
+  return Object.fromEntries(Object.entries(v).flatMap(([id, results]) =>
+    Array.isArray(results) ? [[id, results.filter(isMockTestResult).map(toMockTestResult)]] : []));
 }
 
 /** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
@@ -153,6 +162,8 @@ function parseFamilyState(v: unknown): FamilyState | null {
     wordBank: { added: parseWords(wordBank?.added), edits: parseWords(wordBank?.edits) },
     progress: parseProgress(s.progress),
     mockTests: parseMockTests(s.mockTests),
+    // Only a Parent's read carries history.
+    ...(s.role === "parent" && { mockTestHistory: parseMockTestHistory(s.mockTestHistory) }),
   };
 }
 
