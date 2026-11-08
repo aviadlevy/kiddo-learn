@@ -19,10 +19,11 @@ export default function MockTest() {
       </div>
     );
   }
-  return <MockTestRun key={`${attempt}:${activeList.id}:${activeWords.length}`} onRestart={() => setAttempt((a) => a + 1)} />;
+  return <MockTestRun key={`${attempt}:${activeList.id}:${activeWords.length}`} listId={activeList.id} onRestart={() => setAttempt((a) => a + 1)} />;
 }
 
-function MockTestRun({ onRestart }: { onRestart(): void }) {
+/** One Mock Test on the Word List `listId`, which its result is saved against. */
+function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void }) {
   const { activeWords, recordAnswer, saveMockTestResult } = useFamily();
   const [words] = useState(() => shuffleArray(activeWords));
   const [index, setIndex] = useState(0);
@@ -37,7 +38,7 @@ function MockTestRun({ onRestart }: { onRestart(): void }) {
     const nextWrong = correct ? wrong : [...wrong, word.english];
     setWrong(nextWrong);
     // Saved as soon as the last Word is answered, so leaving from the feedback screen still keeps it.
-    if (isLast) saveMockTestResult(words.length, nextWrong);
+    if (isLast) saveMockTestResult(listId, words.length, nextWrong);
   };
 
   const handleNext = () => (isLast ? setFinished(true) : setIndex((i) => i + 1));

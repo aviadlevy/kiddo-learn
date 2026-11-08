@@ -21,6 +21,8 @@ export interface Child {
   nickname: string;
   /** The Active List's id, or null for All Words. */
   activeListId: string | null;
+  /** Whether the Child must play the Active List; when false the Child Device may pick another Word List. */
+  listLocked: boolean;
 }
 
 /** A named selection of Words, referred to by their lowercased English. */

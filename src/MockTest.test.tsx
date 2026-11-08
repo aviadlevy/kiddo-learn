@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { afterDelay, familyWithList, joinedDevice, listRow, openDevice, reopenApp } from "./test/familyApp";
+import { afterDelay, createList, familyWithList, joinedDevice, listRow, openDevice, pickList, reopenApp } from "./test/familyApp";
 
 /** Mock Test Results the fake server has saved. */
 let savedResults = 0;
@@ -91,6 +91,19 @@ describe("Mock Test", () => {
     await takeMockTest();
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
     expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("a result is saved against the list the Child picked, not the Parent's choice", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await createList("Pets", ["Dog", "Cat"]);
+    await joinedDevice(serverFetch(kv), childCode, "/");
+    await pickList("Pets");
+    await takeMockTest(["Dog"]);
+
+    await joinedDevice(serverFetch(kv), parentCode, "/settings");
+    expect(within(listRow("Pets")).getByText(/📊 1\/2/)).toBeTruthy();
+    expect(within(listRow("Test")).queryByText(/📊/)).toBeNull();
   });
 
   it("a result saved offline reaches the Parent Device once the Child Device is back online, even after a reload", async () => {

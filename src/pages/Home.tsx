@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
+import ListPicker from "@/components/ListPicker";
 
 const learningItems = [
   {
@@ -126,6 +127,7 @@ export default function Home() {
       </motion.div>
 
       <ActiveListBanner />
+      <ListPicker />
 
       {/* Learning section */}
       <div className="mb-10">

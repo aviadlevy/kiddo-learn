@@ -20,6 +20,8 @@ export interface Membership {
   state: FamilyState;
   /** Codes this device can show to join other devices. Only the creating device knows the Child Code. */
   shareCodes: { parent?: string; child?: string };
+  /** On a Child Device, the Active List the Child picked (`listId` null for All Words); absent until the Child picks one. */
+  listPick?: { listId: string | null };
 }
 
 /** Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant. */
@@ -66,8 +68,8 @@ export interface FamilyTransport {
   /** Creates a Word List (no `id`) or saves an existing one. */
   saveWordList(code: string, draft: WordListDraft, id?: string): Promise<FamilyState>;
   deleteWordList(code: string, id: string): Promise<FamilyState>;
-  /** null makes All Words the Active List. */
-  setActiveList(code: string, id: string | null): Promise<FamilyState>;
+  /** null makes All Words the Active List. Without `locked`, the lock stays as it was. */
+  setActiveList(code: string, id: string | null, locked?: boolean): Promise<FamilyState>;
   /** Saves or deletes one synced Word Bank entry. */
   writeWord(code: string, write: WordWrite): Promise<FamilyState>;
   /** Moves the Child's progress on a renamed Word to its new name. Parent Device only. */
@@ -141,11 +143,12 @@ function parseFamilyState(v: unknown): FamilyState | null {
   // States saved before Word Lists have no lists and play All Words.
   const lists = Array.isArray(s.lists) ? s.lists.filter(isWordList) : [];
   const activeListId = typeof s.child.activeListId === "string" ? s.child.activeListId : null;
+  const listLocked = s.child.listLocked === true;
   // States saved before Word Bank sync have no Parent changes.
   const wordBank = s.wordBank as Partial<FamilyState["wordBank"]> | undefined;
   return {
     role: s.role,
-    child: { id: s.child.id, nickname: s.child.nickname, activeListId },
+    child: { id: s.child.id, nickname: s.child.nickname, activeListId, listLocked },
     lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
     wordBank: { added: parseWords(wordBank?.added), edits: parseWords(wordBank?.edits) },
     progress: parseProgress(s.progress),
@@ -164,7 +167,9 @@ function parseMembership(v: unknown): Membership | null {
   const m = v as Partial<Membership> | null;
   const state = parseFamilyState(m?.state);
   if (typeof m?.code !== "string" || !state || !isPlainObject(m.shareCodes)) return null;
-  return { code: m.code, state, shareCodes: m.shareCodes };
+  const listId = isPlainObject(m.listPick) ? m.listPick.listId : undefined;
+  const listPickField = listId === null || typeof listId === "string" ? { listPick: { listId } } : {};
+  return { code: m.code, state, shareCodes: m.shareCodes, ...listPickField };
 }
 
 // Drop malformed entries one by one, so a single bad entry can't wipe the rest on the next save.
@@ -249,7 +254,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       return familyStateFrom(body.family);
     },
     deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
-    setActiveList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id } })),
+    setActiveList: async (code, id, locked) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id, locked } })),
     writeWord: async (code, write) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words", { code, body: write })),
     moveProgress: async (code, from, to) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/progress/move", { code, body: { from, to } })),
     saveProgress: async (code, word, correctStreak) => {

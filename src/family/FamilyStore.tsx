@@ -4,7 +4,7 @@ import { FamilyError, FamilyState, FamilyTransport, Membership, MockTestResult, 
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, isTricky as isTrickyIn, renamed } from "./progress";
-import { relisted, tooFewToActivate, wordsOf } from "./wordLists";
+import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
 export type DeviceFamily =
@@ -26,16 +26,22 @@ interface FamilyStore {
   words: BankWord[];
   /** The Family's Word Lists, as last synced. Empty on a Guest Device. */
   wordLists: WordList[];
-  /** The Active List, or null for All Words. */
+  /** The Active List, or null for All Words. On an unlocked Child Device, the list the Child picked. */
   activeList: WordList | null;
   /** Words the Word Games play: the Active List's Words found in the Word Bank, or All Words. */
   activeWords: BankWord[];
+  /** Whether the Active List is a Locked List, so the Child can't pick another. */
+  listLocked: boolean;
+  /** Whether this device may pick its own Active List: a Child Device while the Active List isn't locked. */
+  canPickList: boolean;
+  /** Makes a Word List (or All Words, for null) the Active List on this device only; kept on the device. Only when `canPickList`. */
+  pickList(id: string | null): void;
   /** Creates a Word List, or saves the one with `id`. Parent Device only; throws FamilyError if refused. */
   saveWordList(draft: WordListDraft, id?: string): Promise<void>;
   /** Deletes a Word List; deleting the Active List falls back to All Words. Parent Device only. */
   deleteWordList(id: string): Promise<void>;
-  /** Makes a Word List (or All Words, for null) the Active List. Needs at least 2 Words. Parent Device only. */
-  setActiveList(id: string | null): Promise<void>;
+  /** Makes a Word List (or All Words, for null) the Active List, locking or unlocking it if `locked` is given. Needs at least 2 Words. Parent Device only. */
+  setActiveList(id: string | null, locked?: boolean): Promise<void>;
   /** Adds new Words. Rejects with WordBankError if one is already in the Word Bank. */
   addWords(words: VocabWord[]): Promise<void>;
   /**
@@ -56,8 +62,8 @@ interface FamilyStore {
   recordAnswer(english: string, correct: boolean): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
-  /** Saves the Active List's Mock Test Result, replacing the last one. Kept on a Child Device only. */
-  saveMockTestResult(total: number, wrong: string[]): void;
+  /** Saves the Mock Test Result of the Word List `listId`, replacing the last one. Kept on a Child Device only. */
+  saveMockTestResult(listId: string, total: number, wrong: string[]): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
 }
@@ -183,8 +189,10 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
   }, [code, transport]);
 
   const wordLists = membership?.state.lists ?? [];
-  const activeListId = membership?.state.child.activeListId;
+  const activeListId = membership && activeListIdOf(membership);
   const activeList = wordLists.find((l) => l.id === activeListId) ?? null;
+  // Tricky Practice belongs to the list it started on, however the Active List changes.
+  useEffect(() => setPractising(false), [activeList?.id]);
   const activeWords = useMemo(() => wordsOf(activeList, words), [activeList, words]);
 
   const progress: Progress = membership?.state.progress ?? guestProgress;
@@ -217,10 +225,9 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     enqueue({ ...current, state: { ...current.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] });
   };
 
-  const saveMockTestResult = (total: number, wrong: string[]) => {
+  const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
     const current = transport.loadMembership();
-    const listId = current?.state.child.activeListId;
-    if (current?.state.role !== "child" || !listId) return;
+    if (current?.state.role !== "child") return;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
     enqueue(
       { ...current, state: { ...current.state, mockTests: { ...current.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } },
@@ -286,12 +293,18 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     wordLists,
     activeList,
     activeWords,
+    listLocked: membership?.state.child.listLocked ?? false,
+    canPickList: !!membership && canPickList(membership.state),
+    pickList: (id) => {
+      const current = transport.loadMembership();
+      if (current && canPickList(current.state)) join({ ...current, listPick: { listId: id } });
+    },
     saveWordList: (draft, id) => parentWrite((code) => transport.saveWordList(code, draft, id)),
     deleteWordList: (id) => parentWrite((code) => transport.deleteWordList(code, id)),
-    setActiveList: (id) => {
+    setActiveList: (id, locked) => {
       const list = wordLists.find((l) => l.id === id);
       if (list && tooFewToActivate(list)) return Promise.reject(new FamilyError(`רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`));
-      return parentWrite((code) => transport.setActiveList(code, id));
+      return parentWrite((code) => transport.setActiveList(code, id, locked));
     },
     addWords: async (newWords) => changeWordBank(addWords(builtInWords, delta, newWords)),
     editWord: async (previousEnglish, word) => {

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { createFamily, joinedDevice as childDevice, listRow, listsSection, openDevice, reopenApp } from "./test/familyApp";
+import { createFamily, createList, joinedDevice as childDevice, listRow, listsSection, lockActiveList, openDevice, pickList, reopenApp } from "./test/familyApp";
 import { readPhotos } from "./lib/ocr";
 import type { OcrWord } from "./lib/photoRows";
 import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
@@ -12,18 +12,6 @@ vi.mock("./lib/ocr", () => ({ readPhotos: vi.fn() }));
 
 /** A Parent Device that created a Family; returns the Child Code for the Child's phone. */
 const parentDevice = async (kv: KV) => (await createFamily(kv)).childCode;
-
-/** Creates a Word List on the Parent Device by ticking Words in the review screen. */
-async function createList(name: string, words: string[], { search = true } = {}) {
-  fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
-  fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: name } });
-  for (const word of words) {
-    if (search) fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: word } });
-    fireEvent.click(screen.getByRole("checkbox", { name: word }));
-  }
-  fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
-  await within(listsSection()).findByRole("group", { name });
-}
 
 /** Creates a Word List on the Parent Device by typing its Words, giving each new Word its Hebrew. */
 async function typeList(name: string, words: string[], hebrew: Record<string, string>) {
@@ -319,6 +307,58 @@ describe("Word Lists", () => {
     fireEvent.change(screen.getByLabelText("קטגוריה"), { target: { value: "Animals" } });
     expect(screen.getByRole("checkbox", { name: "Dog" })).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: "Sun" })).toBeNull();
+  });
+
+  it("the Child picks another Word List on Home, which every Word Game then plays, even after a reload", async () => {
+    const kv = memoryKV();
+    const childCode = await parentDevice(kv);
+    await createList("Test", ["Dog", "Cat"]);
+    await createList("Space", ["Sun", "Moon"]);
+    await createList("Tiny", ["Fish"]);
+    await makeActive("Test");
+    await within(listRow("Test")).findByText("פעילה");
+
+    await childDevice(kv, childCode, "/");
+    const picker = await screen.findByRole("group", { name: "Pick a list" });
+    // A list too small to play isn't offered.
+    expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["🌍 All Words", "Test", "Space"]);
+    expect(within(picker).getByRole("button", { name: "Test" }).getAttribute("aria-pressed")).toBe("true");
+    await pickList("Space");
+    expect(banner()).toBe("📝 Practising: Space (2 words)");
+
+    reopenApp(kv, "/vocabulary");
+    expect(banner()).toBe("📝 Practising: Space (2 words)");
+    expect(screen.getByText("Sun")).toBeTruthy();
+    expect(screen.queryByText("Dog")).toBeNull();
+
+    reopenApp(kv, "/");
+    await pickList("🌍 All Words");
+    expect(banner()).toBeNull();
+  });
+
+  it("a Parent locks the Active List, so the Child Device plays it with no choice", async () => {
+    const kv = memoryKV();
+    const childCode = await parentDevice(kv);
+    await createList("Test", ["Dog", "Cat"]);
+    await createList("Space", ["Sun", "Moon"]);
+    await makeActive("Test");
+    await within(listRow("Test")).findByText("פעילה");
+    await lockActiveList();
+
+    await childDevice(kv, childCode, "/");
+    expect(await screen.findByText("📝 Practising: Test (2 words) 🔒")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
+  });
+
+  it("a locked All Words still tells the Child what they're playing", async () => {
+    const kv = memoryKV();
+    const childCode = await parentDevice(kv);
+    await createList("Test", ["Dog", "Cat"]);
+    await lockActiveList();
+
+    await childDevice(kv, childCode, "/");
+    expect(await screen.findByText(/^📝 Practising: All Words \(\d+ words\) 🔒$/)).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
   });
 
   it("refuses to make a list with 1 Word active", async () => {

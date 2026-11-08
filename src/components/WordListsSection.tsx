@@ -170,7 +170,7 @@ function ListRow({ label, name, detail, mockTest, tricky = [], active, busy, onA
 
 /** Settings → Word Lists: a Parent Device prepares lists and picks the Active List. */
 export default function WordListsSection() {
-  const { family, words, wordLists, activeList, setActiveList, deleteWordList, isTricky, mockTests } = useFamily();
+  const { family, words, wordLists, activeList, listLocked, setActiveList, deleteWordList, isTricky, mockTests } = useFamily();
   // Reopen a list left mid-edit, unless the list it edits is gone.
   const [draft, setDraft] = useState(() => {
     const saved = loadDraft();
@@ -224,6 +224,11 @@ export default function WordListsSection() {
       {family.role === "parent" && !editing && (
         <div className="flex flex-col gap-2">
           {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
+          <label className="flex items-center gap-2 rounded-xl bg-accent/50 px-4 py-3 font-bold text-foreground">
+            <input type="checkbox" checked={listLocked} disabled={busy} className="h-5 w-5"
+              onChange={(e) => run(() => setActiveList(activeList?.id ?? null, e.target.checked))} />
+            🔒 נעילת הרשימה הפעילה (בלי נעילה הילד/ה בוחר/ת רשימה בעצמו/ה)
+          </label>
           <ListRow label="All Words" name="🌍 כל המילים" detail={`${words.length} מילים`} active={!activeList} busy={busy}
             onActivate={() => run(() => setActiveList(null))} />
           {wordLists.map((list) => (
