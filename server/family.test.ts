@@ -170,6 +170,7 @@ describe("Word Lists API", () => {
     ["a blank name", list("  ", ["a", "b"])],
     ["an over-long name", list("x".repeat(41), ["a", "b"])],
     ["a bad Test Date", list("T", ["a", "b"], "Nov 5")],
+    ["a Test Date that doesn't exist", list("T", ["a", "b"], "2026-02-30")],
     ["words that are not a list", JSON.stringify({ name: "T", words: "cat" })],
     ["a blank Word", list("T", ["cat", " "])],
     ["a Word that is not text", JSON.stringify({ name: "T", words: ["cat", 7] })],
@@ -501,6 +502,17 @@ describe("Daily Activity API", () => {
     expect(days).toHaveLength(90);
     expect(days[0]).toBe(day(2));
     expect(days[89]).toBe(day(91));
+  });
+
+  it("refuses a day more than 2 days ahead of the server's clock, but takes tomorrow from a device in another timezone", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    const daysAhead = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    expect((await save(api, childCode, { date: daysAhead(1), ...tally })).status).toBe(204);
+    // A device whose clock is years off would otherwise leave a day that sorts newest forever.
+    expect((await save(api, childCode, { date: daysAhead(3), ...tally })).status).toBe(400);
+    expect((await save(api, childCode, { date: "2099-01-01", ...tally })).status).toBe(400);
+    expect(Object.keys((await read(api, parentCode)).activity as object)).toEqual([daysAhead(1)]);
   });
 
   it("needs the Child Code", async () => {

@@ -1,7 +1,8 @@
 import { DIFFICULTIES } from "@/context/DifficultyContext";
 import { useFamily } from "@/family/FamilyStore";
 import { wordKey } from "@/family/rules";
-import { Trend, daysUntil, lastDays, localDate, nextTestList, playedOn, problemWords, summaryOf, trendOf } from "@/family/stats";
+import { localDate } from "@/family/dates";
+import { Trend, daysUntil, lastDays, nextTestList, playedOn, problemWords, summaryOf, trendOf } from "@/family/stats";
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
 
 const card = "mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-5 shadow-md";

@@ -2,6 +2,7 @@ import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
 import type { DailyActivity, FamilyState, Game, Level, MockTestResult, Progress, WordList } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
+import { isDate } from "./dates";
 import { GAMES, LEVELS, MIN_ACTIVE_WORDS } from "./rules";
 
 export type { DailyActivity, FamilyState, Game, Level, MockTestResult, Progress, WordList };
@@ -155,7 +156,6 @@ function parseMockTestHistory(v: unknown): Record<string, MockTestResult[]> {
 }
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
-const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** A day's Daily Activity read from the server or device storage, keeping only well-formed counts. */
 function parseDailyActivity(v: unknown): DailyActivity {

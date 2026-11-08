@@ -1,12 +1,9 @@
 /** Stats the Progress page derives on a Parent Device from the Family's read. */
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "./transport";
+import { localDate } from "./dates";
 import { GAMES, LEVELS } from "./rules";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** A day on this device's clock, as YYYY-MM-DD. */
-export const localDate = (time = new Date()) =>
-  [time.getFullYear(), time.getMonth() + 1, time.getDate()].map((n, i) => String(n).padStart(i ? 2 : 4, "0")).join("-");
 
 /** Whole days from `today` to `date`, both YYYY-MM-DD. */
 export function daysUntil(date: string, today: string) {

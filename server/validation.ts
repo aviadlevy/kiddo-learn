@@ -1,4 +1,5 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
+import { isDate } from "../src/family/dates";
 import { GAMES, LEVELS, MAX_DAY_MISTAKES, wordKey } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
 import type { DailyActivity, Word, WordKind } from "./types";
@@ -28,6 +29,8 @@ export const MAX_PROGRESS_WORDS = 400;
 export const MAX_MOCK_TEST_HISTORY = 20;
 /** Days of Daily Activity kept, all in one KV item, so a Family read costs one more operation. */
 export const MAX_ACTIVITY_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_DAYS_AHEAD = 2;
 // Far past any real day's play; only there so a count is bounded.
 const MAX_DAILY_COUNT = 100_000;
 
@@ -82,7 +85,7 @@ export function readWordListBody(body: Record<string, unknown>) {
   const name = trimmed(body.name);
   if (!name || name.length > MAX_LIST_NAME) throw new HttpError(400, `name must be 1-${MAX_LIST_NAME} characters`);
   const testDate = body.testDate ?? null;
-  if (testDate !== null && (typeof testDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(testDate))) {
+  if (testDate !== null && !isDate(testDate)) {
     throw new HttpError(400, "testDate must be YYYY-MM-DD or null");
   }
   if (!Array.isArray(body.words) || body.words.length > MAX_LIST_WORDS) throw new HttpError(400, `words must be a list of up to ${MAX_LIST_WORDS}`);
@@ -118,9 +121,7 @@ export function readWordBankWrite(body: Record<string, unknown>) {
 
 /** A real calendar date as YYYY-MM-DD, or 400. */
 function readDate(raw: unknown, field: string): string {
-  const valid = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw) && !Number.isNaN(Date.parse(raw))
-    && new Date(`${raw}T00:00:00Z`).toISOString().startsWith(raw);
-  if (!valid) throw new HttpError(400, `${field} must be a date as YYYY-MM-DD`);
+  if (!isDate(raw)) throw new HttpError(400, `${field} must be a date as YYYY-MM-DD`);
   return raw;
 }
 
@@ -134,6 +135,8 @@ function readKeyed(raw: unknown, known: readonly string[], field: string): Recor
 /** Reads `{date, levels, rounds, mistakes}`: one local day's whole Daily Activity. */
 export function readDailyActivity(body: Record<string, unknown>): { date: string; activity: DailyActivity } {
   const date = readDate(body.date, "date");
+  // Two days' slack covers every timezone; a device whose clock is far ahead would leave a day that sorts newest forever.
+  if (Date.parse(date) > Date.now() + MAX_DAYS_AHEAD * DAY_MS) throw new HttpError(400, `date must be at most ${MAX_DAYS_AHEAD} days ahead`);
   const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, DIFFICULTIES, "levels")).map(([level, raw]) => {
     const counts = isPlainObject(raw) ? raw : {};
     const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");

@@ -5,7 +5,7 @@ import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Gam
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
-import { localDate } from "./stats";
+import { localDate } from "./dates";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
