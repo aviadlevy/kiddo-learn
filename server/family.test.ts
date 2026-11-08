@@ -401,6 +401,24 @@ describe("Mock Test Result API", () => {
     expect(mockTestHistory[listId].map((r) => r.score)).toEqual([3, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
   });
 
+  it("a result saved before history began reads as the latest and starts the history", async () => {
+    const kv = memoryKV();
+    const api = callApi(kv);
+    const { parentCode, childCode } = await createFamily(api);
+    const created = await api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog"] }) });
+    const listId = ((await created.json()) as { list: { id: string } }).list.id;
+    const read = async (code: string) => (await (await api("GET", "/api/family", { code })).json()) as {
+      child: { id: string }; mockTests: Record<string, { score: number }>; mockTestHistory?: Record<string, { score: number }[]>;
+    };
+    const familyId = parentCode.replace(/-/g, "").slice(0, 8);
+    const old = { score: 1, total: 2, date: "2026-10-01T10:00:00.000Z", wrong: ["cat"] };
+    await kv.put(`family:${familyId}:child:${(await read(childCode)).child.id}:mocktest:${listId}`, JSON.stringify(old));
+
+    expect((await read(childCode)).mockTests).toEqual({ [listId]: old });
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 2, 2, []) });
+    expect((await read(parentCode)).mockTestHistory![listId].map((r) => r.score)).toEqual([1, 2]);
+  });
+
   it("deleting a Word List leaves nothing of it behind, Mock Test history included", async () => {
     // A read only looks up existing lists, so check the store itself for orphans.
     const kv = memoryKV();

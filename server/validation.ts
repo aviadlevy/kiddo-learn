@@ -24,7 +24,7 @@ const MAX_CATEGORY = 30;
 export const MAX_LISTS = 100;
 export const MAX_WORD_BANK_ENTRIES = 300;
 export const MAX_PROGRESS_WORDS = 400;
-/** Mock Test Results kept per Word List; one KV item, so it costs a Family read nothing extra. */
+/** Mock Test Results kept per Word List, in one KV item. */
 export const MAX_MOCK_TEST_HISTORY = 20;
 
 /** Refuses adding one more item to `count` existing ones past `max`. */

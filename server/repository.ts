@@ -39,10 +39,8 @@ export class FamilyRepository {
   private progressIndexKey = (childId: string) => this.key("child", childId, "progressIndex");
   // One item per Word, so each answer is its own last-save-wins write.
   private progressKey = (childId: string, word: string) => this.key("child", childId, "progress", word);
-  // Before Mock Test history: the list's latest result only. Still read for lists with no history yet.
+  // One item per list holding its Mock Test history, so a Family read costs one operation per list as before.
   private mockTestKey = (childId: string, listId: string) => this.key("child", childId, "mocktest", listId);
-  /** Every kept Mock Test Result of a list, oldest first; the last is the latest. */
-  private mockHistoryKey = (childId: string, listId: string) => this.key("child", childId, "mocktests", listId);
 
   async readChild(childId: string): Promise<Child> {
     const child = await readRecord<Partial<Child>>(this.kv, this.childKey(childId));
@@ -144,31 +142,26 @@ export class FamilyRepository {
     return Object.fromEntries(words.flatMap((w, i) => (typeof streaks[i] === "number" ? [[w, streaks[i]]] : [])));
   }
 
-  private readMockTestHistoryOf(childId: string, listId: string) {
-    return readRecord<MockTestResult[]>(this.kv, this.mockHistoryKey(childId, listId));
+  /** The list's kept results, oldest first. An item saved before history began holds one result rather than a list. */
+  private async readMockTestHistory(childId: string, listId: string): Promise<MockTestResult[]> {
+    const saved = await readRecord<MockTestResult | MockTestResult[]>(this.kv, this.mockTestKey(childId, listId));
+    return saved === null ? [] : Array.isArray(saved) ? saved : [saved];
   }
 
-  // shortcut: read-modify-write; fine while the Child Device is the one writer and sends one write at a time.
+  // Read-modify-write is safe: the Child Device is the one writer and sends one write at a time.
   /** Appends a result to the list's history, keeping the newest `keep`. */
   async writeMockTest(childId: string, listId: string, result: MockTestResult, keep: number) {
-    const history = (await this.readMockTestHistoryOf(childId, listId)) ?? [];
-    await this.kv.put(this.mockHistoryKey(childId, listId), JSON.stringify([...history, result].slice(-keep)));
+    const history = await this.readMockTestHistory(childId, listId);
+    await this.kv.put(this.mockTestKey(childId, listId), JSON.stringify([...history, result].slice(-keep)));
   }
 
-  async deleteMockTest(childId: string, listId: string) {
-    await this.kv.delete(this.mockHistoryKey(childId, listId));
-    await this.kv.delete(this.mockTestKey(childId, listId));
+  deleteMockTest(childId: string, listId: string) {
+    return this.kv.delete(this.mockTestKey(childId, listId));
   }
 
-  /** Each list's kept Mock Test Results, oldest first; a list saved before history began has only its latest. */
+  /** Each list's kept Mock Test Results, oldest first, for the lists that have any. */
   async readMockTests(childId: string, lists: WordList[]): Promise<Record<string, MockTestResult[]>> {
-    const histories = await Promise.all(lists.map(async (l) => {
-      const history = await this.readMockTestHistoryOf(childId, l.id);
-      if (history?.length) return history;
-      // shortcut: a list with no history costs a second read; only lists from before history began, so the 1000-operation budget holds in practice.
-      const latest = await readRecord<MockTestResult>(this.kv, this.mockTestKey(childId, l.id));
-      return latest ? [latest] : [];
-    }));
+    const histories = await Promise.all(lists.map((l) => this.readMockTestHistory(childId, l.id)));
     return Object.fromEntries(lists.flatMap((l, i) => (histories[i].length ? [[l.id, histories[i]]] : [])));
   }
 }
