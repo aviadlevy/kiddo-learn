@@ -80,4 +80,6 @@ export interface FamilyState {
   progress: Progress;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
+  /** Parent read only: each Word List's kept Mock Test Results, oldest first, keyed by list id. */
+  mockTestHistory?: Record<string, MockTestResult[]>;
 }

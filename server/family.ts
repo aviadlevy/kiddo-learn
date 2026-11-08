@@ -3,7 +3,7 @@ import { vocabularyWords as builtInWords } from "../src/data/learningData";
 import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
 import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
 import type { Child, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
-import { HttpError, MAX_LISTS, MAX_LIST_WORDS, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
+import { HttpError, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
 
@@ -112,8 +112,11 @@ async function isInWordBank({ repo }: Caller, key: string) {
 async function familyState(caller: Caller): Promise<FamilyState> {
   const { repo } = caller;
   const [child, lists, wordBank] = await Promise.all([readChild(caller), repo.readLists(), repo.readWordBank()]);
-  const [progress, mockTests] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
-  return { role: caller.role, child, lists, wordBank, progress, mockTests };
+  const [progress, mockTestHistory] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
+  const mockTests = Object.fromEntries(Object.entries(mockTestHistory).map(([id, results]) => [id, results[results.length - 1]]));
+  const state: FamilyState = { role: caller.role, child, lists, wordBank, progress, mockTests };
+  // Only a Parent's read carries history, so the Child Device's sync stays as small as before.
+  return caller.role === "parent" ? { ...state, mockTestHistory } : state;
 }
 
 /** POST /api/family {nickname} → 201 {parentCode, childCode, family}. The codes are only ever returned here. */
@@ -142,7 +145,7 @@ export async function createFamily(request: Request, env: Env) {
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {} } satisfies FamilyState,
+    family: { role: "parent", child, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {}, mockTestHistory: {} } satisfies FamilyState,
   });
 }
 
@@ -287,7 +290,7 @@ export async function saveProgress(request: Request, env: Env) {
   return new Response(null, { status: 204 });
 }
 
-/** PUT /api/family/mock-test {listId, score, total, wrong}: Child Code only. Replaces the list's previous Mock Test Result. */
+/** PUT /api/family/mock-test {listId, score, total, wrong}: Child Code only. Becomes the list's latest Mock Test Result and joins its history. */
 export async function saveMockTestResult(request: Request, env: Env) {
   const caller = await authenticateChild(request, env);
   const body = await readBody(request);
@@ -302,6 +305,6 @@ export async function saveMockTestResult(request: Request, env: Env) {
   if (!wrong.every((w) => list.words.includes(w))) throw new HttpError(400, "each wrong Word must be in the Word List");
   const result: MockTestResult = { score, total, date: new Date().toISOString(), wrong };
   const { id: childId } = await readChild(caller);
-  await caller.repo.writeMockTest(childId, list.id, result);
+  await caller.repo.writeMockTest(childId, list.id, result, MAX_MOCK_TEST_HISTORY);
   return new Response(null, { status: 204 });
 }

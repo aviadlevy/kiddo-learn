@@ -376,6 +376,47 @@ describe("Mock Test Result API", () => {
     expect(await mockTests(childCode)).toEqual({ [listId]: expect.objectContaining({ score: 3, total: 3, wrong: [] }) });
   });
 
+  it("keeps every result as the Word List's history, oldest first, which only the Parent Code reads", async () => {
+    const { api, childCode, parentCode, listId } = await setup();
+    const read = async (code: string) => (await (await api("GET", "/api/family", { code })).json()) as Record<string, unknown>;
+    expect((await read(parentCode)).mockTestHistory).toEqual({});
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 1, 3, ["cat", "dog"]) });
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 3, 3, []) });
+
+    const history = (await read(parentCode)).mockTestHistory as Record<string, { score: number }[]>;
+    expect(history[listId].map((r) => r.score)).toEqual([1, 3]);
+    expect(history[listId][0]).toEqual({ score: 1, total: 3, wrong: ["cat", "dog"], date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) });
+    expect(await read(childCode)).not.toHaveProperty("mockTestHistory");
+  });
+
+  it("keeps only the newest 20 results of a Word List", async () => {
+    const { api, childCode, parentCode, listId } = await setup();
+    for (let wrong = 0; wrong <= 3; wrong++) {
+      for (let i = 0; i < 6; i++) {
+        await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 3 - wrong, 3, ["cat", "dog", "sun"].slice(0, wrong)) });
+      }
+    }
+    const { mockTestHistory } = (await (await api("GET", "/api/family", { code: parentCode })).json()) as { mockTestHistory: Record<string, { score: number }[]> };
+    // 24 saved: the 4 oldest (score 3) dropped.
+    expect(mockTestHistory[listId].map((r) => r.score)).toEqual([3, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("deleting a Word List leaves nothing of it behind, Mock Test history included", async () => {
+    // A read only looks up existing lists, so check the store itself for orphans.
+    const kv = memoryKV();
+    const keys = new Set<string>();
+    const watched = { ...kv, put: async (k: string, v: string) => { keys.add(k); await kv.put(k, v); }, delete: async (k: string) => { keys.delete(k); await kv.delete(k); } };
+    const api = callApi(watched);
+    const { parentCode, childCode } = await createFamily(api);
+    const created = await api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog"] }) });
+    const listId = ((await created.json()) as { list: { id: string } }).list.id;
+    await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 2, 2, []) });
+    expect([...keys].filter((k) => k.includes(listId)).length).toBeGreaterThan(1);
+
+    await api("DELETE", `/api/family/lists/${listId}`, { code: parentCode });
+    expect([...keys].filter((k) => k.includes(listId))).toEqual([]);
+  });
+
   it("needs the Child Code", async () => {
     const { api, parentCode, listId, mockTests } = await setup();
     expect((await api("PUT", "/api/family/mock-test", { code: parentCode, body: result(listId, 3, 3, []) })).status).toBe(403);
