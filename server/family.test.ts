@@ -497,7 +497,7 @@ describe("Daily Activity API", () => {
     const { parentCode, childCode } = await createFamily(api);
     const day = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
     // Sent newest first, so the cap goes by date rather than by arrival.
-    for (let n = 91; n >= 0; n--) await save(api, childCode, { date: day(n), levels: {}, rounds: { letters: n + 1 } });
+    for (let n = 91; n >= 0; n--) await save(api, childCode, { date: day(n), levels: {}, rounds: { letters: n + 1 }, mistakes: {} });
     const days = Object.keys((await read(api, parentCode)).activity as object).sort();
     expect(days).toHaveLength(90);
     expect(days[0]).toBe(day(2));

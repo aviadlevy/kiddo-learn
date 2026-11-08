@@ -142,10 +142,8 @@ export function readDailyActivity(body: Record<string, unknown>): { date: string
     return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
   }));
   const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES as readonly string[], "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
-  // A tally from before Mistakes were counted has none.
-  const rawMistakes = body.mistakes ?? {};
-  if (!isPlainObject(rawMistakes)) throw new HttpError(400, "mistakes must be an object");
-  const entries = Object.entries(rawMistakes);
+  if (!isPlainObject(body.mistakes)) throw new HttpError(400, "mistakes must be an object");
+  const entries = Object.entries(body.mistakes);
   if (entries.length > MAX_DAY_MISTAKES) throw new HttpError(400, `mistakes can count at most ${MAX_DAY_MISTAKES} Words`);
   const mistakes = Object.fromEntries(entries.map(([word, n]) => [readWordKey(word, "each Mistake's Word"), readInt(n, 0, MAX_DAILY_COUNT, "mistakes")]));
   return { date, activity: { levels, rounds, mistakes } };
