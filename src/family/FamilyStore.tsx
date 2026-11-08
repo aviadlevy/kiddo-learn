@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { useDifficulty } from "@/context/DifficultyContext";
-import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
+import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
@@ -60,8 +59,8 @@ interface FamilyStore {
   /** Whether Match and Spelling play only the Tricky Words; ends by itself when none are left. */
   trickyPractice: boolean;
   setTrickyPractice(on: boolean): void;
-  /** Reports a Word Game answer about one Word: a Mistake, or a correct answer. Recorded on a Child or Guest Device only; a Child Device also counts it in Daily Activity. */
-  recordAnswer(english: string, correct: boolean): void;
+  /** Reports a Word Game answer about one Word, played at `level`: a Mistake, or a correct answer. Recorded on a Child or Guest Device only; a Child Device also counts it in Daily Activity. */
+  recordAnswer(english: string, correct: boolean, level: Level): void;
   /** Reports a finished round of `game`, counted in Daily Activity on a Child Device only. */
   recordRound(game: Game): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
@@ -229,21 +228,20 @@ export function FamilyProvider({ transport, children }: { transport: FamilyTrans
     void sendQueuedProgress();
   };
 
-  const { difficulty } = useDifficulty();
   /** The Child Device's membership with today's tally counted by `count`, and the write that sends the day's whole tally. */
   const tallied = (current: Membership, count: (tally: DayTally | undefined, date: string) => DayTally) => {
     const activity = count(current.activity, localDate());
     return [{ ...current, activity }, { kind: "activity" as const, ...activity }] as const;
   };
 
-  const recordAnswer = (english: string, correct: boolean) => {
+  const recordAnswer = (english: string, correct: boolean, level: Level) => {
     // Read the device's latest record, so two answers in quick succession both count.
     const current = transport.loadMembership();
     if (current?.state.role === "parent") return;
     const next = answered(current ? current.state.progress : transport.loadGuestProgress(), english, correct);
     if (!current) return next && saveGuestProgress(next);
     // Every answer counts in Daily Activity, even a correct one that leaves the Word's progress as it was.
-    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyAnswer(tally, date, difficulty, english, correct));
+    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyAnswer(tally, date, level, english, correct));
     if (!next) return enqueue(counted, tallyWrite);
     const key = wordKey(english);
     enqueue({ ...counted, state: { ...counted.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] }, tallyWrite);

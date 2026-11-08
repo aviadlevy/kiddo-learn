@@ -60,7 +60,7 @@ function SpellingBoard() {
     recordRound("spelling");
     setTotal((t) => t + 1);
     if (correct) {
-      if (clean) recordAnswer(current!.english, true);
+      if (clean) recordAnswer(current!.english, true, difficulty);
       setScore((s) => s + 1);
       setStreak((s) => s + 1);
     } else {
@@ -134,7 +134,7 @@ function SpellingBoard() {
         word={current}
         help={isEasyMode}
         keyboard={difficulty === "expert"}
-        onWrongLetter={() => recordAnswer(current.english, false)}
+        onWrongLetter={() => recordAnswer(current.english, false, difficulty)}
         onComplete={handleComplete}
         nextLabel="▶ מילה הבאה"
         onNext={() => nextWord()}

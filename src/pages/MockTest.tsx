@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFamily } from "@/family/FamilyStore";
+import { useDifficulty } from "@/context/DifficultyContext";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
@@ -25,6 +26,7 @@ export default function MockTest() {
 /** One Mock Test on the Word List `listId`, which its result is saved against. */
 function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void }) {
   const { activeWords, recordAnswer, saveMockTestResult } = useFamily();
+  const { difficulty } = useDifficulty();
   const [words] = useState(() => shuffleArray(activeWords));
   const [index, setIndex] = useState(0);
   const [wrong, setWrong] = useState<string[]>([]);
@@ -34,7 +36,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
   const isLast = index === words.length - 1;
 
   const handleComplete = (correct: boolean) => {
-    recordAnswer(word.english, correct);
+    recordAnswer(word.english, correct, difficulty);
     const nextWrong = correct ? wrong : [...wrong, word.english];
     setWrong(nextWrong);
     // Saved as soon as the last Word is answered, so leaving from the feedback screen still keeps it.
