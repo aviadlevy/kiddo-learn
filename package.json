@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "build:server": "esbuild server/serve.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist-server/serve.mjs"
+    "build:server": "esbuild server/serve.ts --bundle --platform=node --target=node26 --format=esm --outfile=dist-server/serve.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.35.1",
