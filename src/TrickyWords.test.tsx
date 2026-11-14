@@ -153,7 +153,7 @@ describe("Mistakes and Tricky Words", () => {
     expect(screen.getByRole("img", { name: "Clue" })).toBeTruthy();
   });
 
-  it("renaming a Tricky Word keeps it Tricky, on the Parent and Child Devices", async () => {
+  it("renaming a Tricky Word keeps it Tricky, on the Parent and Play Devices", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat"]);
     await joinedDevice(serverFetch(kv), childCode, "/match");
@@ -167,7 +167,7 @@ describe("Mistakes and Tricky Words", () => {
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
   });
 
-  it("merging a Tricky Word onto a cleared one keeps it Tricky on the Child Device that cleared it", async () => {
+  it("merging a Tricky Word onto a cleared one keeps it Tricky on the Play Device that cleared it", async () => {
     const kv = memoryKV();
     const api = callApi(kv);
     const { parentCode, childCode } = await createFamily(serverFetch(kv));
@@ -176,7 +176,7 @@ describe("Mistakes and Tricky Words", () => {
     await screen.findByRole("group", { name: "Rocket" });
     await createActiveList(["Rocket", "Cat", "Dog"]);
 
-    // On the Child Device, Cat is cleared (2 correct in a row since its Mistake) and Rocket is still Tricky.
+    // On the Play Device, Cat is cleared (2 correct in a row since its Mistake) and Rocket is still Tricky.
     await joinedDevice(serverFetch(kv), childCode, "/match");
     await pair("Cat", hebrewOf("Dog"));
     await pair("Cat", hebrewOf("Cat"));
@@ -230,7 +230,7 @@ describe("Mistakes and Tricky Words", () => {
   });
 });
 
-describe("Progress while the Child Device is offline", () => {
+describe("Progress while the Play Device is offline", () => {
   afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; });
 
   it("keeps playing offline, then sends the progress in order once back online, nothing lost or doubled", async () => {

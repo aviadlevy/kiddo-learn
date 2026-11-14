@@ -47,7 +47,7 @@ async function shareJoinLink(link: string): Promise<Shared> {
   return copyText(link) ? "copied" : "by-hand";
 }
 
-function CodeCard({ name, label, code, warning }: { name: "Parent Code" | "Child Code"; label: string; code: string; warning?: string }) {
+function CodeCard({ name, label, code, warning }: { name: "Parent Code" | "Play Code"; label: string; code: string; warning?: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const [shared, setShared] = useState<Shared | null>(null);
   useEffect(() => {
@@ -123,8 +123,8 @@ export default function FamilySection() {
           <p className="mb-3 text-sm text-muted-foreground">סרקו את הקוד במצלמה של הטלפון השני, או הקלידו אותו בהגדרות שם.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {family.shareCodes.child
-              ? <CodeCard key={family.shareCodes.child} name="Child Code" label="🧒 קוד ילד/ה" code={family.shareCodes.child} />
-              : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד הילד/ה מוצג רק במכשיר שיצר את המשפחה</p>}
+              ? <CodeCard key={family.shareCodes.child} name="Play Code" label="🧒 קוד משחק" code={family.shareCodes.child} />
+              : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד המשחק מוצג רק במכשיר שיצר את המשפחה</p>}
             {family.shareCodes.parent && <CodeCard key={family.shareCodes.parent} name="Parent Code" label="👩 קוד הורה" code={family.shareCodes.parent} warning="כל מי שיקבל את הקישור הזה יוכל לשנות את רשימות המילים. לשתף?" />}
           </div>
           <button
@@ -147,9 +147,9 @@ export default function FamilySection() {
         <button
           disabled={busy}
           onClick={() => {
-            // Codes are stored hashed, so this device may hold the only copy of the Child Code.
+            // Codes are stored hashed, so this device may hold the only copy of the Play Code.
             const childCodeWarning = family.role === "parent" && family.shareCodes.child
-              ? "\nקוד הילד/ה שמור רק במכשיר הזה. אחרי היציאה אפשר לקבל קוד חדש רק באיפוס הקודים."
+              ? "\nקוד המשחק שמור רק במכשיר הזה. אחרי היציאה אפשר לקבל קוד חדש רק באיפוס הקודים."
               : "";
             if (window.confirm(`לצאת מהמשפחה במכשיר הזה? אפשר להצטרף שוב עם קוד.${childCodeWarning}`)) leaveFamily();
           }}
