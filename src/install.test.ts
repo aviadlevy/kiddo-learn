@@ -17,13 +17,15 @@ describe("installable on the home screen", () => {
 
   it("links a standalone manifest with the app's name and colours", () => {
     expect(manifest).toMatchObject({
-      name: "English Fun",
-      short_name: "English Fun",
+      name: "Kiddo Learn",
+      short_name: "Kiddo Learn",
       start_url: "/",
       display: "standalone",
       theme_color: "#894EEF",
       background_color: "#FFFBF0",
     });
+    expect(html.title).toBe("Kiddo Learn");
+    expect(html.querySelector('meta[name="apple-mobile-web-app-title"]')?.getAttribute("content")).toBe("Kiddo Learn");
     expect(html.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(
       manifest.theme_color,
     );

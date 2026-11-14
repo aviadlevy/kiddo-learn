@@ -63,7 +63,7 @@ describe("Difficulty filters All Words", () => {
   });
 });
 
-/** A Child Device of a Family whose Active List is `words` (Dog and Cat by default), at `level`, opened on `route`. */
+/** A Play Device of a Family whose Active List is `words` (Dog and Cat by default), at `level`, opened on `route`. */
 async function childAt(level: string, route: string, server: KV | typeof fetch = memoryKV(), words = ["Dog", "Cat"]) {
   const { childCode } = await familyWithList(server, words);
   await joinedDevice(server, childCode, "/");

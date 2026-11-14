@@ -339,7 +339,7 @@ describe("Problem Words", () => {
   it("shows only the 10 Words with the most Mistakes", async () => {
     const kv = memoryKV();
     const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
-    // 12 Words with Mistakes, w1 once up to w12 twelve times, as a Child Device would send the day.
+    // 12 Words with Mistakes, w1 once up to w12 twelve times, as a Play Device would send the day.
     const mistakes = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`w${i + 1}`, i + 1]));
     const body = JSON.stringify({ date: "2026-11-08", levels: {}, rounds: {}, mistakes });
     expect((await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body })).status).toBe(204);

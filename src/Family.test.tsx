@@ -22,7 +22,8 @@ describe("Family sync", () => {
     expect(parentCode).toMatch(/^[0-9a-z]{4}(-[0-9a-z]{4}){6}$/);
     expect(childCode).not.toBe(parentCode);
     expect(within(screen.getByRole("figure", { name: "Parent Code" })).getByRole("img")).toBeTruthy();
-    expect(within(screen.getByRole("figure", { name: "Child Code" })).getByRole("img")).toBeTruthy();
+    expect(within(screen.getByRole("figure", { name: "Play Code" })).getByRole("img")).toBeTruthy();
+    expect(screen.getByText(/קוד משחק/)).toBeTruthy();
     expect(screen.getByText(/מכשיר הורה/)).toBeTruthy();
   });
 
@@ -36,7 +37,7 @@ describe("Family sync", () => {
     expect(screen.getByRole("button", { name: "Edit Dog" })).toBeTruthy();
   });
 
-  it("a device joins as a Child Device with the Child Code, and Settings becomes read-only", async () => {
+  it("a device joins as a Play Device with the Play Code, and Settings becomes read-only", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
@@ -44,7 +45,7 @@ describe("Family sync", () => {
     expect(await screen.findByText(/המכשיר של Noa/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit Dog" })).toBeNull();
     expect(screen.queryByText("הוסיפו מילה חדשה")).toBeNull();
-    expect(screen.queryByRole("figure", { name: "Child Code" })).toBeNull();
+    expect(screen.queryByRole("figure", { name: "Play Code" })).toBeNull();
     expect(screen.queryByRole("button", { name: "צרו משפחה" })).toBeNull();
     // Difficulty stays the Child's own choice.
     reopenApp(kv, "/vocabulary");
@@ -59,14 +60,14 @@ describe("Family sync", () => {
     expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
   });
 
-  it("a device already in a Family can't join another one, so the Child Code isn't lost", async () => {
+  it("a device already in a Family can't join another one, so the Play Code isn't lost", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     reopenApp(kv, `/join#${childCode}`);
 
     expect((await screen.findByRole("alert")).textContent).toContain("כבר במשפחה");
     reopenApp(kv, "/settings");
-    expect(shownCode("Child Code")).toBe(childCode);
+    expect(shownCode("Play Code")).toBe(childCode);
     expect(screen.getByText(/מכשיר הורה/)).toBeTruthy();
   });
 
@@ -78,7 +79,7 @@ describe("Family sync", () => {
     expect(screen.getByRole("button", { name: "צרו משפחה" })).toBeTruthy();
   });
 
-  it("the Child Device shows the nickname on the home page after sync, and picks up a change when the app opens", async () => {
+  it("the Play Device shows the nickname on the home page after sync, and picks up a change when the app opens", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
@@ -105,16 +106,16 @@ describe("Family sync", () => {
     const old = await createFamily(kv);
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
-    expect(shownCode("Child Code")).toBe(old.childCode);
+    expect(shownCode("Play Code")).toBe(old.childCode);
 
     confirm.mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
-    await waitFor(() => expect(shownCode("Child Code")).not.toBe(old.childCode));
+    await waitFor(() => expect(shownCode("Play Code")).not.toBe(old.childCode));
     expect(shownCode("Parent Code")).not.toBe(old.parentCode);
-    expect((await callApi(kv)("GET", "/api/family", { code: shownCode("Child Code") })).status).toBe(200);
+    expect((await callApi(kv)("GET", "/api/family", { code: shownCode("Play Code") })).status).toBe(200);
   });
 
-  it("a Child Device can't reset the codes", async () => {
+  it("a Play Device can't reset the codes", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
@@ -135,12 +136,12 @@ describe("Family sync", () => {
     expect(screen.getByRole("button", { name: "הצטרפו" })).toBeTruthy();
   });
 
-  it("the creating Parent Device leaves after confirming a warning about the Child Code, then can join again", async () => {
+  it("the creating Parent Device leaves after confirming a warning about the Play Code, then can join again", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "צאו מהמשפחה" }));
-    expect(confirm.mock.calls[0][0]).toContain("קוד הילד/ה");
+    expect(confirm.mock.calls[0][0]).toContain("קוד המשחק");
     expect(screen.getByText(/מכשיר הורה/)).toBeTruthy();
 
     confirm.mockReturnValueOnce(true);
@@ -153,18 +154,18 @@ describe("Family sync", () => {
     expect((await callApi(kv)("GET", "/api/family", { code: childCode })).status).toBe(200);
   });
 
-  it("a Parent Device that never held the Child Code leaves without the Child Code warning", async () => {
+  it("a Parent Device that never held the Play Code leaves without the Play Code warning", async () => {
     const kv = memoryKV();
     const { parentCode } = await createFamily(kv);
     await joinWithCode(kv, parentCode);
     await screen.findByText(/מכשיר הורה/);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "צאו מהמשפחה" }));
-    expect(confirm.mock.calls[0][0]).not.toContain("קוד הילד/ה");
+    expect(confirm.mock.calls[0][0]).not.toContain("קוד המשחק");
     expect(screen.getByRole("button", { name: "הצטרפו" })).toBeTruthy();
   });
 
-  it("a Child Device leaves after confirming, and can join again with another code", async () => {
+  it("a Play Device leaves after confirming, and can join again with another code", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
@@ -179,7 +180,7 @@ describe("Family sync", () => {
 
   describe("Join Link", () => {
     const joinLinkOf = (code: string) => `${window.location.origin}/join#${code}`;
-    const shareButton = (name: "Parent Code" | "Child Code") =>
+    const shareButton = (name: "Parent Code" | "Play Code") =>
       within(screen.getByRole("figure", { name })).getByRole("button", { name: "שתפו קישור" });
 
 
@@ -202,14 +203,14 @@ describe("Family sync", () => {
       delete (document as { execCommand?: unknown }).execCommand;
     });
 
-    it("opens the share sheet with the Child Code's join link, without a warning", async () => {
+    it("opens the share sheet with the Play Code's join link, without a warning", async () => {
       const kv = memoryKV();
       const { childCode } = await createFamily(kv);
       const share = vi.fn().mockResolvedValue(undefined);
       vi.stubGlobal("navigator", { ...navigator, share });
       const confirm = vi.spyOn(window, "confirm");
 
-      fireEvent.click(shareButton("Child Code"));
+      fireEvent.click(shareButton("Play Code"));
 
       await waitFor(() => expect(share).toHaveBeenCalledWith({ url: joinLinkOf(childCode) }));
       expect(confirm).not.toHaveBeenCalled();
@@ -220,9 +221,9 @@ describe("Family sync", () => {
       const { childCode } = await createFamily(kv);
       const copied = overHttp(true);
 
-      fireEvent.click(shareButton("Child Code"));
+      fireEvent.click(shareButton("Play Code"));
 
-      expect(await within(screen.getByRole("figure", { name: "Child Code" })).findByText("הקישור הועתק")).toBeTruthy();
+      expect(await within(screen.getByRole("figure", { name: "Play Code" })).findByText("הקישור הועתק")).toBeTruthy();
       expect(copied).toEqual([joinLinkOf(childCode)]);
     });
 
@@ -232,9 +233,9 @@ describe("Family sync", () => {
       const copied = overHttp(true);
       vi.stubGlobal("navigator", { ...navigator, share: vi.fn().mockRejectedValue(new DOMException("no activation", "NotAllowedError")) });
 
-      fireEvent.click(shareButton("Child Code"));
+      fireEvent.click(shareButton("Play Code"));
 
-      expect(await within(screen.getByRole("figure", { name: "Child Code" })).findByText("הקישור הועתק")).toBeTruthy();
+      expect(await within(screen.getByRole("figure", { name: "Play Code" })).findByText("הקישור הועתק")).toBeTruthy();
       expect(copied).toEqual([joinLinkOf(childCode)]);
     });
 
@@ -242,12 +243,12 @@ describe("Family sync", () => {
       const kv = memoryKV();
       const { childCode } = await createFamily(kv);
       overHttp(true);
-      fireEvent.click(shareButton("Child Code"));
+      fireEvent.click(shareButton("Play Code"));
       await screen.findByText("הקישור הועתק");
 
       vi.spyOn(window, "confirm").mockReturnValue(true);
       fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
-      await waitFor(() => expect(shownCode("Child Code")).not.toBe(childCode));
+      await waitFor(() => expect(shownCode("Play Code")).not.toBe(childCode));
 
       expect(screen.queryByText("הקישור הועתק")).toBeNull();
       expect(screen.queryByText(joinLinkOf(childCode))).toBeNull();
@@ -258,9 +259,9 @@ describe("Family sync", () => {
       const { childCode } = await createFamily(kv);
       overHttp(false);
 
-      fireEvent.click(shareButton("Child Code"));
+      fireEvent.click(shareButton("Play Code"));
 
-      expect(await within(screen.getByRole("figure", { name: "Child Code" })).findByText(joinLinkOf(childCode))).toBeTruthy();
+      expect(await within(screen.getByRole("figure", { name: "Play Code" })).findByText(joinLinkOf(childCode))).toBeTruthy();
       expect(screen.queryByText("הקישור הועתק")).toBeNull();
     });
 
@@ -286,10 +287,10 @@ describe("Family sync", () => {
       const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
       vi.stubGlobal("navigator", { ...navigator, share });
 
-      fireEvent.click(shareButton("Child Code"));
+      fireEvent.click(shareButton("Play Code"));
 
       await waitFor(() => expect(share).toHaveBeenCalled());
-      const card = within(screen.getByRole("figure", { name: "Child Code" }));
+      const card = within(screen.getByRole("figure", { name: "Play Code" }));
       expect(card.queryByText("הקישור הועתק")).toBeNull();
       expect(card.queryByText(/\/join#/)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();

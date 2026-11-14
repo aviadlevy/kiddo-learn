@@ -8,7 +8,7 @@ const child = (id: string, progress: ChildState["progress"], mockTests: ChildSta
 const state = (...children: ChildState[]): FamilyState => ({ role: "child", children, lists: [], wordBank: { added: {}, edits: {} } });
 const result = (score: number) => ({ score, total: 3, date: "2026-11-01T00:00:00Z", wrong: [] });
 
-describe("a Child Device reading its Family", () => {
+describe("a Play Device reading its Family", () => {
   it("takes the server's progress, except for its own writes the read may not include yet", () => {
     const read = state(child("noa", { cat: 0, dog: 2 }, { l1: result(1) }));
     const own = state(child("noa", { cat: 2, dog: 0, sun: 1 }, { l1: result(3) }));
