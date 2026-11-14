@@ -8,7 +8,8 @@ const lists = [list("a", ["cat", "dog"]), list("b", ["sun", "moon"]), list("tiny
 const device = (role: FamilyState["role"], listLocked: boolean, pick?: string | null): Membership => ({
   code: "x",
   shareCodes: {},
-  state: { role, child: { id: "c", nickname: "Noa", activeListId: "a", listLocked }, lists, wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {} },
+  playingChildId: role === "child" ? "c" : null,
+  state: { role, children: [{ child: { id: "c", nickname: "Noa", activeListId: "a", listLocked }, progress: {}, mockTests: {} }], lists, wordBank: { added: {}, edits: {} } },
   ...(pick !== undefined && { listPick: { listId: pick } }),
 });
 

@@ -91,13 +91,10 @@ export interface DailyActivity {
   mistakes: Record<string, number>;
 }
 
-/** What a device sees when it reads its Family. */
-export interface FamilyState {
-  role: Role;
+/** One Child as a device sees them in a Family read: their record, progress and Mock Test Results. */
+export interface ChildState {
   child: Child;
-  lists: WordList[];
-  wordBank: FamilyWordBank;
-  /** The Child's progress on the Words in the Family's Word Lists. */
+  /** The Child's progress on every Word they have a Mistake on. */
   progress: Progress;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
@@ -105,4 +102,13 @@ export interface FamilyState {
   mockTestHistory?: Record<string, MockTestResult[]>;
   /** Parent read only: the Child's Daily Activity of the kept days, keyed by local date (YYYY-MM-DD). */
   activity?: Record<string, DailyActivity>;
+}
+
+/** What a device sees when it reads its Family. */
+export interface FamilyState {
+  role: Role;
+  /** Every Child of the Family, the first Child first. */
+  children: ChildState[];
+  lists: WordList[];
+  wordBank: FamilyWordBank;
 }

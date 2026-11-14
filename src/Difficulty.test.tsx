@@ -90,13 +90,13 @@ describe("Spelling at Expert", () => {
     for (const text of ["Q", "QZ", "", word.slice(0, 1), word.slice(0, 1) + "X", word.slice(0, 1)]) type(text);
     type(word.toLowerCase());
     expect(within(screen.getByRole("group", { name: "Answer" })).getAllByRole("button").map((b) => b.textContent).join("")).toBe(word);
-    expect(progressWrites).toEqual([{ word: word.toLowerCase(), correctStreak: 0 }]);
+    expect(progressWrites).toMatchObject([{ word: word.toLowerCase(), correctStreak: 0 }]);
 
     // Tricky Practice asks for the same Word again.
     fireEvent.click(screen.getByRole("button", { name: /^🔁 Tricky words/ }));
     type(word);
     expect(screen.getByText("מצוין!")).toBeTruthy();
-    await waitFor(() => expect(progressWrites).toContainEqual({ word: word.toLowerCase(), correctStreak: 1 }));
+    await waitFor(() => expect(progressWrites).toContainEqual(expect.objectContaining({ word: word.toLowerCase(), correctStreak: 1 })));
   });
 
   it("a phrase is typed with its space, and the input keeps what was typed", async () => {
@@ -119,7 +119,7 @@ describe("Spelling at Expert", () => {
     type(word);
     expect(screen.getByText("מצוין!")).toBeTruthy();
     // The wrong letter was a Mistake, so the Word isn't a clean answer.
-    await waitFor(() => expect(progressWrites).toEqual([{ word, correctStreak: 0 }]));
+    await waitFor(() => expect(progressWrites).toMatchObject([{ word, correctStreak: 0 }]));
   });
 
   it("Hard still spells with letter tiles", async () => {
