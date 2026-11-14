@@ -30,7 +30,7 @@ export function openDevice(server: Server, route = "/settings") {
 const CODE = /^[0-9a-z]{4}(-[0-9a-z]{4}){6}$/;
 
 /** The code a Parent Device shows as text under its QR. */
-export const shownCode = (name: "Parent Code" | "Child Code") =>
+export const shownCode = (name: "Parent Code" | "Play Code") =>
   within(screen.getByRole("figure", { name })).getByText(CODE).textContent!;
 
 export const listsSection = () => screen.getByRole("region", { name: "Word Lists" });
@@ -41,8 +41,8 @@ export async function createFamily(server: Server, nickname = "Noa") {
   openDevice(server);
   fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
   fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-  await screen.findByRole("figure", { name: "Child Code" });
-  return { parentCode: shownCode("Parent Code"), childCode: shownCode("Child Code") };
+  await screen.findByRole("figure", { name: "Play Code" });
+  return { parentCode: shownCode("Parent Code"), childCode: shownCode("Play Code") };
 }
 
 /** A Family whose Active List is "Test" with `words`, ticked from the Word Bank; returns its codes. */
@@ -72,7 +72,7 @@ export async function createActiveList(words: string[], testDate?: string) {
   await within(listRow("Test")).findByText("פעילה");
 }
 
-/** On a Child Device's Home, picks the Active List by its button's name. */
+/** On a Play Device's Home, picks the Active List by its button's name. */
 export async function pickList(name: string) {
   fireEvent.click(within(await screen.findByRole("group", { name: "Pick a list" })).getByRole("button", { name }));
 }
@@ -138,7 +138,7 @@ export const tile = (letter: string) => screen.getAllByRole("button", { name: le
 export const askedWord = () => Object.keys(HEBREW).find((english) => screen.queryByText(HEBREW[english]))!;
 
 /**
- * On a Child Device's Home, runs a whole Mock Test on Words among Dog, Cat and Sun, spelling the Words in `misspell` backwards;
+ * On a Play Device's Home, runs a whole Mock Test on Words among Dog, Cat and Sun, spelling the Words in `misspell` backwards;
  * returns the Words in the order asked. Online, waits until the server `kv` saved the result (the device talks through `countingFetch`).
  */
 export async function takeMockTest(kv: KV, misspell: string[] = [], { online = true } = {}) {
@@ -152,7 +152,7 @@ export async function takeMockTest(kv: KV, misspell: string[] = [], { online = t
     for (const letter of misspell.includes(english) ? letters.reverse() : letters) fireEvent.click(tile(letter));
     fireEvent.click(screen.getByRole("button", { name: /הבא|סיום/ }));
   }
-  // The result reaches the server through the Child Device's progress queue.
+  // The result reaches the server through the Play Device's progress queue.
   if (online) await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
   return asked;
 }

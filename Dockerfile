@@ -1,4 +1,4 @@
-# Self-hosted English Fun: the built app and the Family sync API in one small Node server, Families kept as files in /data.
+# Self-hosted Kiddo Learn: the built app and the Family sync API in one small Node server, Families kept as files in /data.
 
 # The output is the same on every CPU, so build once on the build host's own arch.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS build

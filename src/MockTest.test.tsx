@@ -70,7 +70,7 @@ describe("Mock Test", () => {
     expect(within(listRow("Test")).queryByText(/📊/)).toBeNull();
   });
 
-  it("a result saved offline reaches the Parent Device once the Child Device is back online, even after a reload", async () => {
+  it("a result saved offline reaches the Parent Device once the Play Device is back online, even after a reload", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
     await joinedDevice(serverFetch(kv), childCode, "/");

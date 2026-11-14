@@ -113,7 +113,7 @@ export default function NavBar() {
           >
             ⭐
           </motion.span>
-          <span className="font-display text-2xl font-bold text-primary">English Fun</span>
+          <span className="font-display text-2xl font-bold text-primary">Kiddo Learn</span>
         </Link>
 
         {/* Desktop nav */}

@@ -1,6 +1,8 @@
-# English Fun
+# Kiddo Learn
 
-An English trainer for a Hebrew-speaking child. React + Vite + Tailwind for the app, Cloudflare Pages Functions + Workers KV for Family sync (see `GLOSSARY.md` and `docs/adr/`).
+לומדים בכיף.
+
+A learning app for Hebrew-speaking children; English is its first subject. React + Vite + Tailwind for the app, Cloudflare Pages Functions + Workers KV for Family sync (see `GLOSSARY.md` and `docs/adr/`).
 
 ## Run locally
 
@@ -36,7 +38,7 @@ Cloudflare Pages builds and deploys every push to `main`, through its GitHub int
 2. Storage & Databases → Workers KV → create a namespace, e.g. `english-fun-family`.
 3. Workers & Pages → Create → Pages → Connect to Git → this repo. Production branch `main`, framework preset Vite, build command `npm run build`, output directory `dist`. Save and Deploy.
 4. The Pages project → Settings → Bindings → add a KV namespace binding: variable name `FAMILY_KV` (exactly), the namespace from step 2. Then retry the latest deployment, since bindings apply only to new deployments.
-5. Open the `.pages.dev` address on a Parent phone, create a Family, and join from the Child phone by scanning the Child Code's QR.
+5. Open the `.pages.dev` address on a Parent phone, create a Family, and join from the Child's phone or tablet by scanning the Play Code's QR.
 
 There is no `wrangler.toml` on purpose: the KV binding lives in the Pages project settings, so no account or namespace id sits in the repo. Nothing secret is needed at build time.
 

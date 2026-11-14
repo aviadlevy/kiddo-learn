@@ -10,7 +10,7 @@ import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
 // The real OCR engine is a phone check; here a photo reads as the recorded worksheet output.
 vi.mock("./lib/ocr", () => ({ readPhotos: vi.fn() }));
 
-/** A Parent Device that created a Family; returns the Child Code for the Child's phone. */
+/** A Parent Device that created a Family; returns the Play Code for the Child's phone. */
 const parentDevice = async (kv: KV) => (await createFamily(kv)).childCode;
 
 /** Creates a Word List on the Parent Device by typing its Words, giving each new Word its Hebrew. */
@@ -106,7 +106,7 @@ describe("Word Lists", () => {
     expect(screen.getByLabelText<HTMLInputElement>("שם הרשימה").value).toBe("");
   });
 
-  it("a Parent ticks Words into a list and makes it active; the Child Device shows the banner and plays only those Words", async () => {
+  it("a Parent ticks Words into a list and makes it active; the Play Device shows the banner and plays only those Words", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await createList("Test Nov 5", ["Dog", "Cat", "Sun"]);
@@ -132,7 +132,7 @@ describe("Word Lists", () => {
     expect(screen.getByText(/^(כלב|חתול|שמש)$/)).toBeTruthy();
   });
 
-  it("a Parent types a list mixing known and new Words; new Words need Hebrew, then play on the Child Device", async () => {
+  it("a Parent types a list mixing known and new Words; new Words need Hebrew, then play on the Play Device", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
@@ -160,7 +160,7 @@ describe("Word Lists", () => {
     expect(screen.queryByText("Fish")).toBeNull();
   });
 
-  it("renaming a Word that's in two lists updates both, and the Child Device plays the new name", async () => {
+  it("renaming a Word that's in two lists updates both, and the Play Device plays the new name", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await createList("Monday", ["Dog", "Cat"]);
@@ -336,7 +336,7 @@ describe("Word Lists", () => {
     expect(banner()).toBeNull();
   });
 
-  it("a Parent locks the Active List, so the Child Device plays it with no choice", async () => {
+  it("a Parent locks the Active List, so the Play Device plays it with no choice", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await createList("Test", ["Dog", "Cat"]);
@@ -410,7 +410,7 @@ describe("Word Lists", () => {
     expect(within(listRow("All Words")).queryByRole("button", { name: "עריכה" })).toBeNull();
   });
 
-  it("a Child Device can't change Word Lists, and a Guest Device is told how to get them", async () => {
+  it("a Play Device can't change Word Lists, and a Guest Device is told how to get them", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await childDevice(kv, childCode, "/settings");
