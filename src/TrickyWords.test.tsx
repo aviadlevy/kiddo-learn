@@ -101,7 +101,7 @@ describe("Mistakes and Tricky Words", () => {
     }
     for (const letter of word) fireEvent.click(tile(letter));
 
-    expect(progressWrites).toEqual([{ word: word.toLowerCase(), correctStreak: 0 }]);
+    expect(progressWrites).toMatchObject([{ word: word.toLowerCase(), correctStreak: 0 }]);
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
   });
 
@@ -257,10 +257,13 @@ describe("Progress while the Play Device is offline", () => {
     online = true;
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(progressWrites).toHaveLength(3));
+    // Each write names the Child it was given for.
+    const read = await callApi(kv)("GET", "/api/family", { code: childCode });
+    const childId = ((await read.json()) as { children: { child: { id: string } }[] }).children[0].child.id;
     expect(progressWrites).toEqual([
-      { word: "dog", correctStreak: 0 },
-      { word: "dog", correctStreak: 1 },
-      { word: "cat", correctStreak: 0 },
+      { childId, word: "dog", correctStreak: 0 },
+      { childId, word: "dog", correctStreak: 1 },
+      { childId, word: "cat", correctStreak: 0 },
     ]);
     await waitFor(() => expect(screen.queryByRole("status", { name: "Offline" })).toBeNull());
 

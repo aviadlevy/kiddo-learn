@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
+import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId } from "./transport";
+import { playingChild, shownChild, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
@@ -122,14 +123,14 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const sendProgressWrite = (code: string, write: ProgressWrite) => {
     switch (write.kind) {
-      case "word": return transport.saveProgress(code, write.word, write.correctStreak);
+      case "word": return transport.saveProgress(code, write.childId, write.word, write.correctStreak);
       case "mockTest": {
-        const { listId, ...result } = write;
-        return transport.saveMockTestResult(code, listId, result);
+        const { kind: _, childId, listId, ...result } = write;
+        return transport.saveMockTestResult(code, childId, listId, result);
       }
       case "activity": {
-        const { kind: _, ...tally } = write;
-        return transport.saveActivity(code, tally);
+        const { kind: _, childId, ...tally } = write;
+        return transport.saveActivity(code, childId, tally);
       }
     }
   };
@@ -230,7 +231,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   useEffect(() => setPractising(false), [activeList?.id]);
   const activeWords = useMemo(() => wordsOf(activeList, words), [activeList, words]);
 
-  const progress: Progress = membership?.state.progress ?? guestProgress;
+  const shown = membership && shownChild(membership);
+  const progress: Progress = shown?.progress ?? guestProgress;
   const isTricky = (english: string) => isTrickyIn(progress, english);
   const trickyWords = activeWords.filter((w) => isTricky(w.english));
   const trickyPractice = practising && trickyWords.length > 0;
@@ -249,40 +251,58 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     void sendQueuedProgress();
   };
 
-  /** The Child Device's membership with today's tally counted by `count`, and the write that sends the day's whole tally. */
-  const tallied = (current: Membership, count: (tally: DayTally | undefined, date: string) => DayTally) => {
+  /** The Child Device's membership with today's tally counted by `count`, and the write that sends the day's whole tally for `childId`. */
+  const tallied = (current: Membership, childId: string, count: (tally: DayTally | undefined, date: string) => DayTally) => {
     const activity = count(current.activity, localDate());
-    return [{ ...current, activity }, { kind: "activity" as const, ...activity }] as const;
+    return [{ ...current, activity }, { childId, kind: "activity" as const, ...activity }] as const;
+  };
+
+  /** The Child Device's latest membership and its Playing Child, or null where nothing is recorded (a Guest or Parent Device). */
+  const playing = () => {
+    // Read the device's latest record, so two answers in quick succession both count.
+    const current = transport.loadMembership();
+    const child = current?.state.role === "child" ? playingChild(current) : undefined;
+    return current && child ? { current, child } : null;
   };
 
   const recordAnswer = (english: string, correct: boolean, level: Level) => {
-    // Read the device's latest record, so two answers in quick succession both count.
-    const current = transport.loadMembership();
-    if (current?.state.role === "parent") return;
-    const next = answered(current ? current.state.progress : transport.loadGuestProgress(), english, correct);
-    if (!current) return next && saveGuestProgress(next);
+    if (!transport.loadMembership()) {
+      const next = answered(transport.loadGuestProgress(), english, correct);
+      return next && saveGuestProgress(next);
+    }
+    const device = playing();
+    if (!device) return;
+    const { current, child } = device;
+    const childId = child.child.id;
+    const next = answered(child.progress, english, correct);
     // Every answer counts in Daily Activity, even a correct one that leaves the Word's progress as it was.
-    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyAnswer(tally, date, level, english, correct));
+    const [counted, tallyWrite] = tallied(current, childId, (tally, date) => tallyAnswer(tally, date, level, english, correct));
     if (!next) return enqueue(counted, tallyWrite);
     const key = wordKey(english);
-    enqueue({ ...counted, state: { ...counted.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] }, tallyWrite);
+    enqueue(
+      { ...counted, state: withChild(counted.state, childId, (c) => ({ ...c, progress: next })) },
+      { childId, kind: "word", word: key, correctStreak: next[key] },
+      tallyWrite,
+    );
   };
 
   const recordRound = (game: Game) => {
-    const current = transport.loadMembership();
-    if (current?.state.role !== "child") return;
-    enqueue(...tallied(current, (tally, date) => tallyRound(tally, date, game)));
+    const device = playing();
+    if (!device) return;
+    enqueue(...tallied(device.current, device.child.child.id, (tally, date) => tallyRound(tally, date, game)));
   };
 
   const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
-    const current = transport.loadMembership();
-    if (current?.state.role !== "child") return;
+    const device = playing();
+    if (!device) return;
+    const childId = device.child.child.id;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
-    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyRound(tally, date, "mockTest"));
+    const [counted, tallyWrite] = tallied(device.current, childId, (tally, date) => tallyRound(tally, date, "mockTest"));
+    const latest = { ...result, date: new Date().toISOString() };
     enqueue(
-      { ...counted, state: { ...counted.state, mockTests: { ...counted.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } },
+      { ...counted, state: withChild(counted.state, childId, (c) => ({ ...c, mockTests: { ...c.mockTests, [listId]: latest } })) },
       tallyWrite,
-      { kind: "mockTest", listId, ...result },
+      { childId, kind: "mockTest", listId, ...result },
     );
   };
 
@@ -314,26 +334,26 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   };
 
   const family: DeviceFamily = membership
-    ? { role: membership.state.role, childNickname: membership.state.child.nickname, shareCodes: membership.shareCodes }
+    ? { role: membership.state.role, childNickname: shownChild(membership).child.nickname, shareCodes: membership.shareCodes }
     : { role: "guest", removed };
 
   const store: FamilyStore = {
     family,
     createFamily: async (childNickname) => {
       const created = await transport.createFamily(childNickname);
-      join({ code: created.parentCode, state: created.state, shareCodes: { parent: created.parentCode, child: created.childCode } });
+      join({ code: created.parentCode, state: created.state, playingChildId: null, shareCodes: { parent: created.parentCode, child: created.childCode } });
     },
     joinFamily: async (typedCode) => {
       // Joining again would drop this device's codes; the Child Code may exist nowhere else.
       if (membership) throw new FamilyError("המכשיר הזה כבר במשפחה");
       const code = typedCode.trim();
       const state = await transport.readFamily(code);
-      join({ code, state, shareCodes: state.role === "parent" ? { parent: code } : {} });
+      join({ code, state, playingChildId: defaultPlayingChildId(state), shareCodes: state.role === "parent" ? { parent: code } : {} });
     },
     resetCodes: () => parentWrite(async (code) => {
       const reset = await transport.resetCodes(code);
       // The old code is dead now, so switch to the new one before the answer is kept.
-      join({ code: reset.parentCode, state: reset.state, shareCodes: { parent: reset.parentCode, child: reset.childCode } });
+      join({ code: reset.parentCode, state: reset.state, playingChildId: membership?.playingChildId ?? null, shareCodes: { parent: reset.parentCode, child: reset.childCode } });
       return reset.state;
     }),
     leaveFamily: () => {
@@ -344,18 +364,19 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     wordLists,
     activeList,
     activeWords,
-    listLocked: membership?.state.child.listLocked ?? false,
-    canPickList: !!membership && canPickList(membership.state),
+    listLocked: shown?.child.listLocked ?? false,
+    canPickList: !!membership && canPickList(membership),
     pickList: (id) => {
       const current = transport.loadMembership();
-      if (current && canPickList(current.state)) join({ ...current, listPick: { listId: id } });
+      if (current && canPickList(current)) join({ ...current, listPick: { listId: id } });
     },
     saveWordList: (draft, id) => parentWrite((code) => transport.saveWordList(code, draft, id)),
     deleteWordList: (id) => parentWrite((code) => transport.deleteWordList(code, id)),
     setActiveList: (id, locked) => {
       const list = wordLists.find((l) => l.id === id);
       if (list && tooFewToActivate(list)) return Promise.reject(new FamilyError(`רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`));
-      return parentWrite((code) => transport.setActiveList(code, id, locked));
+      // shortcut: sets the shown (first) Child's Active List until Settings has a row per Child (#36).
+      return parentWrite((code) => transport.setActiveList(code, shown!.child.id, id, locked));
     },
     addWords: async (newWords) => changeWordBank(addWords(builtInWords, delta, newWords)),
     editWord: async (previousEnglish, word) => {
@@ -377,9 +398,9 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     setTrickyPractice: setPractising,
     recordAnswer,
     recordRound,
-    mockTests: membership?.state.mockTests ?? {},
-    mockTestHistory: membership?.state.mockTestHistory ?? {},
-    activity: membership?.state.activity ?? {},
+    mockTests: shown?.mockTests ?? {},
+    mockTestHistory: shown?.mockTestHistory ?? {},
+    activity: shown?.activity ?? {},
     saveMockTestResult,
     offline,
   };

@@ -2,7 +2,7 @@
 import { vocabularyWords as builtInWords } from "../src/data/learningData";
 import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
 import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
-import type { Child, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
+import type { Child, ChildState, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
 import { HttpError, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readDailyActivity, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
@@ -87,8 +87,17 @@ async function authenticateChild(request: Request, env: Env) {
   return caller;
 }
 
-// Exactly one Child for now; the record keeps a list so a second Child needs no migration.
-const readChild = ({ repo, family }: Caller) => repo.readChild(family.childIds[0]);
+/**
+ * The Child a Child-scoped call names by `childId`, or 404 if they aren't in the caller's Family.
+ * No `childId` means the first Child: writes queued by an app from before several Children carry none.
+ */
+async function childOf({ repo, family }: Caller, childId: unknown): Promise<Child> {
+  if (childId === undefined) return repo.readChild(family.childIds[0]);
+  if (typeof childId !== "string" || !family.childIds.includes(childId)) throw new HttpError(404, "No such Child");
+  return repo.readChild(childId);
+}
+
+const readChildren = ({ repo, family }: Caller) => Promise.all(family.childIds.map((id) => repo.readChild(id)));
 
 /** The Family's Word List with `id`, or 404. */
 async function readListOf({ repo }: Caller, rawId: unknown): Promise<WordList> {
@@ -109,14 +118,19 @@ async function isInWordBank({ repo }: Caller, key: string) {
   return edits.some((w) => w !== null && wordKey(w.english) === key);
 }
 
-async function familyState(caller: Caller): Promise<FamilyState> {
-  const { repo } = caller;
-  const [child, lists, wordBank] = await Promise.all([readChild(caller), repo.readLists(), repo.readWordBank()]);
+async function childState({ repo, role }: Caller, child: Child, lists: WordList[]): Promise<ChildState> {
   const [progress, mockTestHistory] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
   const mockTests = Object.fromEntries(Object.entries(mockTestHistory).map(([id, results]) => [id, results[results.length - 1]]));
-  const state: FamilyState = { role: caller.role, child, lists, wordBank, progress, mockTests };
+  const state: ChildState = { child, progress, mockTests };
   // Only a Parent's read carries history and Daily Activity, so the Child Device's sync stays as small as before.
-  return caller.role === "parent" ? { ...state, mockTestHistory, activity: await repo.readActivity(child.id) } : state;
+  return role === "parent" ? { ...state, mockTestHistory, activity: await repo.readActivity(child.id) } : state;
+}
+
+async function familyState(caller: Caller): Promise<FamilyState> {
+  const { repo } = caller;
+  const [childRecords, lists, wordBank] = await Promise.all([readChildren(caller), repo.readLists(), repo.readWordBank()]);
+  const children = await Promise.all(childRecords.map((child) => childState(caller, child, lists)));
+  return { role: caller.role, children, lists, wordBank };
 }
 
 /** POST /api/family {nickname} → 201 {parentCode, childCode, family}. The codes are only ever returned here. */
@@ -145,7 +159,12 @@ export async function createFamily(request: Request, env: Env) {
   return json(201, {
     parentCode: formatCode(id, parentSecret),
     childCode: formatCode(id, childSecret),
-    family: { role: "parent", child, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {}, mockTestHistory: {}, activity: {} } satisfies FamilyState,
+    family: {
+      role: "parent",
+      children: [{ child, progress: {}, mockTests: {}, mockTestHistory: {}, activity: {} }],
+      lists: [],
+      wordBank: { added: {}, edits: {} },
+    } satisfies FamilyState,
   });
 }
 
@@ -174,11 +193,11 @@ export async function readFamily(request: Request, env: Env) {
   return json(200, await familyState(await authenticate(request, env)));
 }
 
-/** PUT /api/family/child {nickname}: Parent Code only. */
+/** PUT /api/family/child {nickname}: Parent Code only. Renames the first Child. */
 export async function renameChild(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const nickname = readNickname(await readBody(request));
-  await caller.repo.writeChild({ ...(await readChild(caller)), nickname });
+  await caller.repo.writeChild({ ...(await childOf(caller, undefined)), nickname });
   return json(200, await familyState(caller));
 }
 
@@ -200,29 +219,31 @@ export async function saveWordList(request: Request, env: Env, rawId: unknown) {
   const caller = await authenticateParent(request, env);
   const fields = readWordListBody(await readBody(request));
   const { id } = await readListOf(caller, rawId);
-  const child = await readChild(caller);
-  if (child.activeListId === id && fields.words.length < MIN_ACTIVE_WORDS) throw tooFewForActive();
+  const children = await readChildren(caller);
+  if (children.some((c) => c.activeListId === id) && fields.words.length < MIN_ACTIVE_WORDS) throw tooFewForActive();
   await caller.repo.writeList({ id, ...fields, updatedAt: new Date().toISOString() });
   return json(200, await familyState(caller));
 }
 
-/** DELETE /api/family/lists/:id: Parent Code only. Deleting the Active List falls back to All Words. */
+/** DELETE /api/family/lists/:id: Parent Code only. Every Child whose Active List it was falls back to All Words. */
 export async function deleteWordList(request: Request, env: Env, rawId: unknown) {
   const caller = await authenticateParent(request, env);
   const { repo } = caller;
   const { id } = await readListOf(caller, rawId);
   await repo.writeListIndex((await repo.readListIndex()).filter((l) => l !== id));
-  const child = await readChild(caller);
-  if (child.activeListId === id) await repo.writeChild({ ...child, activeListId: null });
   await repo.deleteList(id);
-  await repo.deleteMockTest(child.id, id);
+  for (const child of await readChildren(caller)) {
+    if (child.activeListId === id) await repo.writeChild({ ...child, activeListId: null });
+    await repo.deleteMockTest(child.id, id);
+  }
   return json(200, await familyState(caller));
 }
 
-/** PUT /api/family/active {listId, locked?}: Parent Code only; null means All Words. Without `locked`, the lock stays as it was. */
+/** PUT /api/family/active {childId?, listId, locked?}: Parent Code only; null means All Words. Without `locked`, the lock stays as it was. */
 export async function setActiveList(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
-  const { listId, locked } = await readBody(request);
+  const { childId, listId, locked } = await readBody(request);
+  const child = await childOf(caller, childId);
   if (listId === undefined) throw new HttpError(400, "listId must be a list id or null");
   if (locked !== undefined && typeof locked !== "boolean") throw new HttpError(400, "locked must be true or false");
   let activeListId: string | null = null;
@@ -231,7 +252,6 @@ export async function setActiveList(request: Request, env: Env) {
     if (list.words.length < MIN_ACTIVE_WORDS) throw tooFewForActive();
     activeListId = list.id;
   }
-  const child = await readChild(caller);
   await caller.repo.writeChild({ ...child, activeListId, listLocked: locked ?? child.listLocked });
   return json(200, await familyState(caller));
 }
@@ -256,7 +276,7 @@ export async function writeWordBank(request: Request, env: Env) {
 }
 
 /**
- * PUT /api/family/progress/move {from, to}: Parent Code only. Moves only the Child's progress, when a Parent renames a Word. A rename keeps the Word's identity, so the Child's progress follows it;
+ * PUT /api/family/progress/move {from, to}: Parent Code only. Moves every Child's progress, when a Parent renames a Word. A rename keeps the Word's identity, so the Child's progress follows it;
  * merging onto a Word with its own progress keeps the lower count, so a Word Tricky under either name stays Tricky.
  */
 export async function moveProgress(request: Request, env: Env) {
@@ -264,33 +284,34 @@ export async function moveProgress(request: Request, env: Env) {
   const body = await readBody(request);
   const from = readWordKey(body.from, "from");
   const to = readWordKey(body.to, "to");
-  const { id: childId } = await readChild(caller);
   if (from !== to) {
-    const { repo } = caller;
-    const [moved, kept] = await Promise.all([repo.readStreak(childId, from), repo.readStreak(childId, to)]);
-    if (typeof moved === "number") {
-      await repo.writeStreak(childId, to, mergedStreak(moved, kept ?? undefined));
-      await repo.deleteStreak(childId, from);
+    const { repo, family } = caller;
+    for (const childId of family.childIds) {
+      const [moved, kept] = await Promise.all([repo.readStreak(childId, from), repo.readStreak(childId, to)]);
+      if (typeof moved === "number") {
+        await repo.writeStreak(childId, to, mergedStreak(moved, kept ?? undefined));
+        await repo.deleteStreak(childId, from);
+      }
     }
   }
   return json(200, await familyState(caller));
 }
 
-/** PUT /api/family/progress {word, correctStreak}: Child Code only. */
+/** PUT /api/family/progress {childId?, word, correctStreak}: Child Code only. */
 export async function saveProgress(request: Request, env: Env) {
   const caller = await authenticateChild(request, env);
   const body = await readBody(request);
   const word = readWordKey(body.word, "word");
   const correctStreak = readInt(body.correctStreak, 0, TRICKY_CLEARED, "correctStreak");
   if (!(await isInWordBank(caller, word))) throw new HttpError(400, "word must be in the Word Bank");
-  const { id: childId } = await readChild(caller);
+  const { id: childId } = await childOf(caller, body.childId);
   const index = await caller.repo.readProgressIndex(childId);
   if (!index.includes(word)) requireRoom(index.length, MAX_PROGRESS_WORDS, "Words with progress");
   await caller.repo.writeStreak(childId, word, correctStreak);
   return new Response(null, { status: 204 });
 }
 
-/** PUT /api/family/mock-test {listId, score, total, wrong}: Child Code only. Becomes the list's latest Mock Test Result and joins its history. */
+/** PUT /api/family/mock-test {childId?, listId, score, total, wrong}: Child Code only. Becomes the list's latest Mock Test Result and joins its history. */
 export async function saveMockTestResult(request: Request, env: Env) {
   const caller = await authenticateChild(request, env);
   const body = await readBody(request);
@@ -304,16 +325,17 @@ export async function saveMockTestResult(request: Request, env: Env) {
   if (total !== list.words.length) throw new HttpError(400, "total must be the Word List's Word count");
   if (!wrong.every((w) => list.words.includes(w))) throw new HttpError(400, "each wrong Word must be in the Word List");
   const result: MockTestResult = { score, total, date: new Date().toISOString(), wrong };
-  const { id: childId } = await readChild(caller);
+  const { id: childId } = await childOf(caller, body.childId);
   await caller.repo.writeMockTest(childId, list.id, result, MAX_MOCK_TEST_HISTORY);
   return new Response(null, { status: 204 });
 }
 
-/** PUT /api/family/activity {date, levels, rounds}: Child Code only. Sets that local day's whole Daily Activity, so a resend can't double-count. */
+/** PUT /api/family/activity {childId?, date, levels, rounds, mistakes}: Child Code only. Sets that local day's whole Daily Activity, so a resend can't double-count. */
 export async function saveActivity(request: Request, env: Env) {
   const caller = await authenticateChild(request, env);
-  const { date, activity } = readDailyActivity(await readBody(request));
-  const { id: childId } = await readChild(caller);
+  const body = await readBody(request);
+  const { date, activity } = readDailyActivity(body);
+  const { id: childId } = await childOf(caller, body.childId);
   await caller.repo.writeActivity(childId, date, activity, MAX_ACTIVITY_DAYS);
   return new Response(null, { status: 204 });
 }

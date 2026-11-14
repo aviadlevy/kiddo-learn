@@ -1,11 +1,11 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
-import type { DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList } from "../../server/types";
+import type { Child, ChildState, DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
 import { isDate } from "./dates";
 import { GAMES, LEVELS, MIN_ACTIVE_WORDS } from "./rules";
 
-export type { DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList };
+export type { Child, ChildState, DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList };
 
 /** One local day's Daily Activity on the Child Device, with its date (YYYY-MM-DD). */
 export type DayTally = { date: string } & DailyActivity;
@@ -22,6 +22,8 @@ export interface WordListDraft {
 export interface Membership {
   code: string;
   state: FamilyState;
+  /** The id of the Child playing on this device; null on a Parent Device means the Parent. */
+  playingChildId: string | null;
   /** Codes this device can show to join other devices. Only the creating device knows the Child Code. */
   shareCodes: { parent?: string; child?: string };
   /** On a Child Device, the Active List the Child picked (`listId` null for All Words); absent until the Child picks one. */
@@ -30,8 +32,13 @@ export interface Membership {
   activity?: DayTally;
 }
 
-/** Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant. */
-export type ProgressWrite =
+/**
+ * Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant.
+ * `childId` is the Child it was given for, fixed at answer time, so a later switch of the Playing Child can't move it.
+ */
+export type ProgressWrite = { childId: string } & ProgressWriteKind;
+
+type ProgressWriteKind =
   | { kind: "word"; word: string; correctStreak: number }
   | ({ kind: "mockTest"; listId: string } & Omit<MockTestResult, "date">)
   /** A day's whole tally, so the queue keeps only the newest per date. */
@@ -76,18 +83,18 @@ export interface FamilyTransport {
   /** Creates a Word List (no `id`) or saves an existing one. */
   saveWordList(code: string, draft: WordListDraft, id?: string): Promise<FamilyState>;
   deleteWordList(code: string, id: string): Promise<FamilyState>;
-  /** null makes All Words the Active List. Without `locked`, the lock stays as it was. */
-  setActiveList(code: string, id: string | null, locked?: boolean): Promise<FamilyState>;
+  /** null makes All Words the Active List of the Child `childId`. Without `locked`, the lock stays as it was. */
+  setActiveList(code: string, childId: string, id: string | null, locked?: boolean): Promise<FamilyState>;
   /** Saves or deletes one synced Word Bank entry. */
   writeWord(code: string, write: WordWrite): Promise<FamilyState>;
   /** Moves the Child's progress on a renamed Word to its new name. Parent Device only. */
   moveProgress(code: string, from: string, to: string): Promise<FamilyState>;
-  /** Records a Word's correct answers in a row since its last Mistake. Child Device only. */
-  saveProgress(code: string, word: string, correctStreak: number): Promise<void>;
-  /** Replaces a Word List's Mock Test Result; the server sets its date. Child Device only. */
-  saveMockTestResult(code: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
-  /** Sets one local day's whole Daily Activity. Child Device only. */
-  saveActivity(code: string, tally: DayTally): Promise<void>;
+  /** Records a Word's correct answers in a row since its last Mistake, for the Child `childId`. Child Device only. */
+  saveProgress(code: string, childId: string, word: string, correctStreak: number): Promise<void>;
+  /** Replaces a Word List's Mock Test Result of the Child `childId`; the server sets its date. Child Device only. */
+  saveMockTestResult(code: string, childId: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
+  /** Sets one local day's whole Daily Activity of the Child `childId`. Child Device only. */
+  saveActivity(code: string, childId: string, tally: DayTally): Promise<void>;
   /** Child Device progress waiting to reach the server, oldest first, kept on the device. */
   loadProgressQueue(): ProgressWrite[];
   saveProgressQueue(queue: ProgressWrite[]): void;
@@ -177,29 +184,44 @@ function parseDailyActivity(v: unknown): DailyActivity {
 const parseActivity = (v: unknown): Record<string, DailyActivity> =>
   isPlainObject(v) ? Object.fromEntries(Object.entries(v).filter(([date]) => isDate(date)).map(([date, day]) => [date, parseDailyActivity(day)])) : {};
 
-/** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
-function parseFamilyState(v: unknown): FamilyState | null {
-  const s = v as Partial<FamilyState> | null;
-  if (!(s?.role === "parent" || s?.role === "child") || typeof s.child?.id !== "string" || typeof s.child.nickname !== "string") return null;
-  // States saved before Word Lists have no lists and play All Words.
-  const lists = Array.isArray(s.lists) ? s.lists.filter(isWordList) : [];
-  const activeListId = typeof s.child.activeListId === "string" ? s.child.activeListId : null;
-  const listLocked = s.child.listLocked === true;
-  // States saved before Word Bank sync have no Parent changes.
-  const wordBank = s.wordBank as Partial<FamilyState["wordBank"]> | undefined;
+/** One Child of a Family state, keeping only known fields. Null if it isn't one. */
+function parseChildState(v: unknown, role: FamilyState["role"]): ChildState | null {
+  const s = (isPlainObject(v) ? v : {}) as Partial<ChildState>;
+  const c = s.child as Partial<Child> | undefined;
+  if (typeof c?.id !== "string" || typeof c.nickname !== "string") return null;
   return {
-    role: s.role,
-    child: { id: s.child.id, nickname: s.child.nickname, activeListId, listLocked },
-    lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
-    wordBank: { added: parseWords(wordBank?.added), edits: parseWords(wordBank?.edits) },
+    child: { id: c.id, nickname: c.nickname, activeListId: typeof c.activeListId === "string" ? c.activeListId : null, listLocked: c.listLocked === true },
     progress: parseProgress(s.progress),
     mockTests: parseMockTests(s.mockTests),
     // Only a Parent's read carries history.
-    ...(s.role === "parent" && { mockTestHistory: parseMockTestHistory(s.mockTestHistory), activity: parseActivity(s.activity) }),
+    ...(role === "parent" && { mockTestHistory: parseMockTestHistory(s.mockTestHistory), activity: parseActivity(s.activity) }),
   };
 }
 
-const isProgressWrite = (v: unknown): v is ProgressWrite => {
+/** A Family state read from the server or device storage, keeping only known fields. Null if it isn't one. */
+function parseFamilyState(v: unknown): FamilyState | null {
+  const s = v as Partial<FamilyState> | null;
+  if (!(s?.role === "parent" || s?.role === "child")) return null;
+  const { role } = s;
+  // A state saved by the app before several Children holds its one Child's record, progress and results at the top.
+  const children = (Array.isArray(s.children) ? s.children : [s]).map((c: unknown) => parseChildState(c, role));
+  if (children.length === 0 || children.includes(null)) return null;
+  // States saved before Word Lists have no lists and play All Words.
+  const lists = Array.isArray(s.lists) ? s.lists.filter(isWordList) : [];
+  // States saved before Word Bank sync have no Parent changes.
+  const wordBank = s.wordBank as Partial<FamilyState["wordBank"]> | undefined;
+  return {
+    role,
+    children: children as ChildState[],
+    lists: lists.map((l) => ({ id: l.id, name: l.name, testDate: l.testDate, words: l.words, updatedAt: l.updatedAt })),
+    wordBank: { added: parseWords(wordBank?.added), edits: parseWords(wordBank?.edits) },
+  };
+}
+
+/** A queued write as saved: one queued before several Children has no `childId`. */
+type SavedProgressWrite = ProgressWriteKind & { childId?: unknown };
+
+const isProgressWrite = (v: unknown): v is SavedProgressWrite => {
   const w = v as { kind?: unknown; word?: unknown; correctStreak?: number; listId?: unknown } | null;
   // The server sets a result's date, so a queued one has none yet.
   if (w?.kind === "mockTest") return typeof w.listId === "string" && isMockTestResult({ ...w, date: "" });
@@ -214,8 +236,13 @@ function parseMembership(v: unknown): Membership | null {
   const listId = isPlainObject(m.listPick) ? m.listPick.listId : undefined;
   const listPickField = listId === null || typeof listId === "string" ? { listPick: { listId } } : {};
   const activityField = isPlainObject(m.activity) && isDate(m.activity.date) ? { activity: { date: m.activity.date, ...parseDailyActivity(m.activity) } } : {};
-  return { code: m.code, state, shareCodes: m.shareCodes, ...listPickField, ...activityField };
+  // A membership saved before several Children has no Playing Child: a Child Device was playing as its one Child.
+  const playingChildId = typeof m.playingChildId === "string" || m.playingChildId === null ? m.playingChildId : defaultPlayingChildId(state);
+  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, ...listPickField, ...activityField };
 }
+
+/** Who plays on a device that just joined: the first Child on a Child Device, nobody (the Parent) on a Parent Device. */
+export const defaultPlayingChildId = ({ role, children }: FamilyState) => (role === "child" ? children[0].child.id : null);
 
 // Drop malformed entries one by one, so a single bad entry can't wipe the rest on the next save.
 const readAdded = (): VocabWord[] => {
@@ -299,23 +326,30 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       return familyStateFrom(body.family);
     },
     deleteWordList: async (code, id) => familyStateFrom(await requestApi(fetchApi, "DELETE", listPath(id), { code })),
-    setActiveList: async (code, id, locked) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { listId: id, locked } })),
+    setActiveList: async (code, childId, id, locked) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/active", { code, body: { childId, listId: id, locked } })),
     writeWord: async (code, write) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/words", { code, body: write })),
     moveProgress: async (code, from, to) => familyStateFrom(await requestApi(fetchApi, "PUT", "/api/family/progress/move", { code, body: { from, to } })),
-    saveProgress: async (code, word, correctStreak) => {
-      await requestApi(fetchApi, "PUT", "/api/family/progress", { code, body: { word, correctStreak } });
+    saveProgress: async (code, childId, word, correctStreak) => {
+      await requestApi(fetchApi, "PUT", "/api/family/progress", { code, body: { childId, word, correctStreak } });
     },
-    saveMockTestResult: async (code, listId, result) => {
-      await requestApi(fetchApi, "PUT", "/api/family/mock-test", { code, body: { listId, ...result } });
+    saveMockTestResult: async (code, childId, listId, result) => {
+      await requestApi(fetchApi, "PUT", "/api/family/mock-test", { code, body: { childId, listId, ...result } });
     },
-    saveActivity: async (code, tally) => {
-      await requestApi(fetchApi, "PUT", "/api/family/activity", { code, body: tally });
+    saveActivity: async (code, childId, tally) => {
+      await requestApi(fetchApi, "PUT", "/api/family/activity", { code, body: { childId, ...tally } });
     },
     loadGuestProgress: () => parseProgress(readJson(GUEST_PROGRESS_KEY)),
     saveGuestProgress: (progress) => localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress)),
     loadProgressQueue: () => {
       const raw = readJson(PROGRESS_QUEUE_KEY);
-      return Array.isArray(raw) ? raw.filter(isProgressWrite).map((w) => (w.kind === "activity" ? { kind: w.kind, date: w.date, ...parseDailyActivity(w) } : w)) : [];
+      if (!Array.isArray(raw)) return [];
+      // A write queued before several Children has no Child id: it was given for the device's one Child, now its first.
+      const firstChildId = parseMembership(readJson(MEMBERSHIP_KEY))?.state.children[0].child.id;
+      return raw.filter(isProgressWrite).flatMap((w): ProgressWrite[] => {
+        const childId = typeof w.childId === "string" ? w.childId : firstChildId;
+        if (childId === undefined) return [];
+        return [w.kind === "activity" ? { childId, kind: w.kind, date: w.date, ...parseDailyActivity(w) } : { ...w, childId }];
+      });
     },
     saveProgressQueue: (queue) => localStorage.setItem(PROGRESS_QUEUE_KEY, JSON.stringify(queue)),
   };

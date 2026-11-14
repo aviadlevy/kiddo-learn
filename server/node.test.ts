@@ -59,7 +59,7 @@ describe("self-hosted server", () => {
     const read = await fetch(`http://127.0.0.1:${(restarted.address() as AddressInfo).port}/api/family`, { headers: { Authorization: `Bearer ${childCode}` } });
     await close(restarted);
     expect(read.status).toBe(200);
-    expect((await read.json()).child.nickname).toBe("Noa");
+    expect((await read.json()).children[0].child.nickname).toBe("Noa");
   });
 
   it("rejects an oversized body before reading it all, with the API's JSON error", async () => {

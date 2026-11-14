@@ -31,13 +31,20 @@ export function renamed(progress: Progress, from: string, to: string): Progress 
  * the device's own value stands: it is the one progress writer (ADR 0001).
  */
 export function afterRead(read: FamilyState, own: FamilyState, unconfirmed: ProgressWrite[]): FamilyState {
-  const progress = { ...read.progress };
-  const mockTests = { ...read.mockTests };
-  for (const write of unconfirmed) {
-    if (write.kind === "word" && own.progress[write.word] !== undefined) progress[write.word] = own.progress[write.word];
-    if (write.kind === "mockTest" && own.mockTests[write.listId]) mockTests[write.listId] = own.mockTests[write.listId];
-  }
-  return { ...read, progress, mockTests };
+  return {
+    ...read,
+    children: read.children.map((c) => {
+      const mine = own.children.find((o) => o.child.id === c.child.id);
+      if (!mine) return c;
+      const progress = { ...c.progress };
+      const mockTests = { ...c.mockTests };
+      for (const write of unconfirmed.filter((w) => w.childId === c.child.id)) {
+        if (write.kind === "word" && mine.progress[write.word] !== undefined) progress[write.word] = mine.progress[write.word];
+        if (write.kind === "mockTest" && mine.mockTests[write.listId]) mockTests[write.listId] = mine.mockTests[write.listId];
+      }
+      return { ...c, progress, mockTests };
+    }),
+  };
 }
 
 /** Today's tally so far: `tally` if it is for `date`, else a fresh day. */
