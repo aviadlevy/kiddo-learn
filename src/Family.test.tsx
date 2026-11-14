@@ -12,6 +12,13 @@ async function joinWithCode(kv: KV, code: string) {
   fireEvent.click(screen.getByRole("button", { name: "הצטרפו" }));
 }
 
+/** Renames the first Child as a Parent Device elsewhere would. */
+async function renameFirstChild(kv: KV, parentCode: string, nickname: string) {
+  const api = callApi(kv);
+  const { children } = (await (await api("GET", "/api/family", { code: parentCode })).json()) as { children: { child: { id: string } }[] };
+  await api("PUT", `/api/family/children/${children[0].child.id}`, { code: parentCode, body: JSON.stringify({ nickname, emoji: "🧒" }) });
+}
+
 describe("Family sync", () => {
   afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
@@ -85,7 +92,7 @@ describe("Family sync", () => {
     await joinWithCode(kv, childCode);
     await screen.findByText(/המכשיר של Noa/);
 
-    await callApi(kv)("PUT", "/api/family/child", { code: parentCode, body: JSON.stringify({ nickname: "Noush" }) });
+    await renameFirstChild(kv, parentCode, "Noush");
     reopenApp(kv);
     expect(await screen.findByText(/שלום Noush/)).toBeTruthy();
   });
@@ -96,7 +103,7 @@ describe("Family sync", () => {
     await joinWithCode(kv, childCode);
     await screen.findByText(/המכשיר של Noa/);
 
-    await callApi(kv)("PUT", "/api/family/child", { code: parentCode, body: JSON.stringify({ nickname: "Noush" }) });
+    await renameFirstChild(kv, parentCode, "Noush");
     await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
     expect(await screen.findByText(/המכשיר של Noush/)).toBeTruthy();
   });

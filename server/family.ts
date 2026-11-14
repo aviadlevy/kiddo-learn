@@ -2,8 +2,9 @@
 import { vocabularyWords as builtInWords } from "../src/data/learningData";
 import { MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
 import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
+import { DEFAULT_CHILD_EMOJI } from "./types";
 import type { Child, ChildState, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
-import { HttpError, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readDailyActivity, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
+import { HttpError, MAX_ACTIVITY_DAYS, MAX_CHILDREN, readChildEmoji,MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readDailyActivity, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
 
@@ -133,9 +134,12 @@ async function familyState(caller: Caller): Promise<FamilyState> {
   return { role: caller.role, children, lists, wordBank };
 }
 
-/** POST /api/family {nickname} → 201 {parentCode, childCode, family}. The codes are only ever returned here. */
+/** POST /api/family {nickname, emoji?} → 201 {parentCode, childCode, family}, the first Child named. The codes are only ever returned here. */
 export async function createFamily(request: Request, env: Env) {
-  const nickname = readNickname(await readBody(request));
+  const body = await readBody(request);
+  const nickname = readNickname(body);
+  // An app from before Children had emoji sends none.
+  const emoji = body.emoji === undefined ? DEFAULT_CHILD_EMOJI : readChildEmoji(body);
   const kv = env.FAMILY_KV;
 
   // No "is this id free?" read first: KV caches a miss for up to 60s, which would make the new codes look unknown to a device joining right away.
@@ -143,7 +147,7 @@ export async function createFamily(request: Request, env: Env) {
   const id = randomString(FAMILY_ID_LENGTH);
   const parentSecret = randomString(SECRET_LENGTH);
   const childSecret = randomString(SECRET_LENGTH);
-  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, activeListId: null, listLocked: false };
+  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, emoji, activeListId: null, listLocked: false };
   const family: FamilyRecord = {
     id,
     parentCodeHash: await hashCode(id + parentSecret),
@@ -193,12 +197,38 @@ export async function readFamily(request: Request, env: Env) {
   return json(200, await familyState(await authenticate(request, env)));
 }
 
-/** PUT /api/family/child {nickname}: Parent Code only. Renames the first Child. */
-export async function renameChild(request: Request, env: Env) {
+/** POST /api/family/children {nickname, emoji}: Parent Code only → 201 Family state. The new Child is last, on All Words, unlocked. */
+export async function addChild(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
-  const nickname = readNickname(await readBody(request));
-  await caller.repo.writeChild({ ...(await childOf(caller, undefined)), nickname });
+  const body = await readBody(request);
+  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname: readNickname(body), emoji: readChildEmoji(body), activeListId: null, listLocked: false };
+  requireRoom(caller.family.childIds.length, MAX_CHILDREN, "Children");
+  await caller.repo.writeChild(child);
+  // shortcut: like the list index, two Parents adding or removing Children in the same instant can drop one update.
+  const family = { ...caller.family, childIds: [...caller.family.childIds, child.id] };
+  await writeFamilyRecord(env.FAMILY_KV, family);
+  return json(201, await familyState({ ...caller, family }));
+}
+
+/** PUT /api/family/children/:id {nickname, emoji}: Parent Code only. Renames the Child and sets their emoji. */
+export async function updateChild(request: Request, env: Env, childId: unknown) {
+  const caller = await authenticateParent(request, env);
+  const body = await readBody(request);
+  const [nickname, emoji] = [readNickname(body), readChildEmoji(body)];
+  await caller.repo.writeChild({ ...(await childOf(caller, childId)), nickname, emoji });
   return json(200, await familyState(caller));
+}
+
+/** DELETE /api/family/children/:id: Parent Code only. Deletes the Child with their progress, Mock Test history and Daily Activity; the last Child stays (409). */
+export async function removeChild(request: Request, env: Env, childId: unknown) {
+  const caller = await authenticateParent(request, env);
+  const { id } = await childOf(caller, childId);
+  if (caller.family.childIds.length === 1) throw new HttpError(409, "A Family needs at least one Child");
+  // Leave the Family first, so a failure part way leaves unreachable data rather than a Child missing half their record.
+  const family = { ...caller.family, childIds: caller.family.childIds.filter((c) => c !== id) };
+  await writeFamilyRecord(env.FAMILY_KV, family);
+  await caller.repo.deleteChild(id, await caller.repo.readListIndex());
+  return json(200, await familyState({ ...caller, family }));
 }
 
 /** POST /api/family/lists {name, testDate, words}: Parent Code only → 201 {list, family}. */

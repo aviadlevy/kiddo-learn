@@ -1,6 +1,7 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
 import type { Child, ChildState, DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList } from "../../server/types";
+import { DEFAULT_CHILD_EMOJI } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
 import { isDate } from "./dates";
 import { GAMES, LEVELS, MIN_ACTIVE_WORDS } from "./rules";
@@ -190,7 +191,7 @@ function parseChildState(v: unknown, role: FamilyState["role"]): ChildState | nu
   const c = s.child as Partial<Child> | undefined;
   if (typeof c?.id !== "string" || typeof c.nickname !== "string") return null;
   return {
-    child: { id: c.id, nickname: c.nickname, activeListId: typeof c.activeListId === "string" ? c.activeListId : null, listLocked: c.listLocked === true },
+    child: { id: c.id, nickname: c.nickname, emoji: typeof c.emoji === "string" && c.emoji ? c.emoji : DEFAULT_CHILD_EMOJI, activeListId: typeof c.activeListId === "string" ? c.activeListId : null, listLocked: c.listLocked === true },
     progress: parseProgress(s.progress),
     mockTests: parseMockTests(s.mockTests),
     // Only a Parent's read carries history.

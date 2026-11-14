@@ -29,6 +29,7 @@ export const MAX_PROGRESS_WORDS = 400;
 export const MAX_MOCK_TEST_HISTORY = 20;
 /** Days of Daily Activity kept, all in one KV item, so a Family read costs one more operation. */
 export const MAX_ACTIVITY_DAYS = 90;
+export const MAX_CHILDREN = 8;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DAYS_AHEAD = 2;
 // Far past any real day's play; only there so a count is bounded.
@@ -78,6 +79,16 @@ export function readNickname(body: Record<string, unknown>) {
   const nickname = trimmed(body.nickname);
   if (!nickname || nickname.length > MAX_NICKNAME) throw new HttpError(400, `nickname must be 1-${MAX_NICKNAME} characters`);
   return nickname;
+}
+
+/** Emoji only: pictographs, joined by zero-width joiners or with skin tones and variation selectors. */
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️)+$/u;
+
+/** A Child's emoji: one short run of emoji and nothing else, or 400. */
+export function readChildEmoji(body: Record<string, unknown>) {
+  const emoji = trimmed(body.emoji);
+  if (emoji.length > MAX_EMOJI || !EMOJI_ONLY.test(emoji)) throw new HttpError(400, "emoji must be an emoji");
+  return emoji;
 }
 
 export function readWordListBody(body: Record<string, unknown>) {
