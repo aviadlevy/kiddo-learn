@@ -40,7 +40,7 @@ describe("Family sync", () => {
     await joinWithCode(kv, parentCode);
 
     expect(await screen.findByText(/מכשיר הורה/)).toBeTruthy();
-    expect(screen.getByText(/Noa/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Children" })).getByRole("group", { name: "Noa" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit Dog" })).toBeTruthy();
   });
 

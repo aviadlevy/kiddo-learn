@@ -7,6 +7,7 @@ import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
 import { speak } from "@/lib/speech";
 import FamilySection from "@/components/FamilySection";
+import ChildrenSection from "@/components/ChildrenSection";
 import WordListsSection from "@/components/WordListsSection";
 
 const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "🚗", "📱", "🎨", "💡", "🧸", "🐕", "🐱", "🐦", "🌳", "⭐", "❤️", "🎵", "🏠", "🍎", "🌈", "👨", "👩", "🧒", "✋", "👁️", "🦁", "🐘", "🎯", "🔥", "💎"];
@@ -247,6 +248,8 @@ export default function Settings() {
       </p>
 
       <FamilySection />
+
+      <ChildrenSection />
 
       <WordListsSection />
 
