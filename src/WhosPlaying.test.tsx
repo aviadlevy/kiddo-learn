@@ -14,7 +14,7 @@ async function addChild(kv: KV, parentCode: string, nickname: string, emoji: str
   const res = await callApi(kv)("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname, emoji }) });
   expect(res.status).toBe(201);
   const { children } = (await res.json()) as Read;
-  return children.at(-1)!.child.id;
+  return children[children.length - 1].child.id;
 }
 
 /** A Family of Noa (🧒) and Tom (🦊); returns its codes and Tom's id. */
