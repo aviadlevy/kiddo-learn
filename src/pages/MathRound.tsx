@@ -8,6 +8,7 @@ import AnswerInput from "@/math/AnswerInput";
 const ROUND_LENGTH = 10;
 /** Wrong tries after which the right answer shows. */
 const TRIES = 2;
+const HEBREW = /[א-ת]/;
 
 const newRound = (topic: Topic, random: Random): Exercise[] => Array.from({ length: ROUND_LENGTH }, () => topic.generate(random));
 
@@ -53,7 +54,10 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
       <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
       <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
-      <p role="math" aria-label="Exercise" dir="ltr" className="font-display text-6xl font-bold text-foreground">{exercise.show}</p>
+      {/* A Hebrew story reads right to left (its numbers stay LTR by bidi); an equation reads left to right. */}
+      {HEBREW.test(exercise.show)
+        ? <p role="math" aria-label="Exercise" dir="rtl" className="font-display text-2xl font-bold leading-relaxed text-foreground">{exercise.show}</p>
+        : <p role="math" aria-label="Exercise" dir="ltr" className="font-display text-6xl font-bold text-foreground">{exercise.show}</p>}
       {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
       {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
       <div key={`${index}-${misses}`} className={`w-full ${misses > 0 && !revealed ? "animate-shake" : ""}`}>
