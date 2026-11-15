@@ -30,6 +30,10 @@ interface FamilyStore {
   playingChild: Child | null;
   /** Makes the Child `childId` of this Family the Playing Child, kept on the device. */
   playAs(childId: string): void;
+  /** The Playing Child's Difficulty on this device (easy until they pick one), or null with no Playing Child. */
+  childDifficulty: Level | null;
+  /** Sets the Playing Child's Difficulty, kept on this device only. Only with a Playing Child. */
+  setChildDifficulty(level: Level): void;
   /** Joins this Guest Device to a Family with a Parent Code or Child Code. Throws FamilyError for an unknown code, or if the device is already in a Family. */
   joinFamily(code: string): Promise<void>;
   /** Replaces both codes, so every other device is removed; this device keeps the new ones to show. Parent Device only. */
@@ -114,7 +118,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const [removed, setRemoved] = useState(false);
 
   const join = (joined: Membership) => {
-    const next = stillPlaying(joined);
+    // A membership without Difficulties is a new one: its Children start at easy.
+    const next = stillPlaying({ ...joined, difficulties: joined.difficulties ?? {} });
     transport.saveMembership(next);
     setMembership(next);
     setRemoved(false);
@@ -379,6 +384,12 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     playAs: (childId) => {
       const current = transport.loadMembership();
       if (current?.state.children.some((c) => c.child.id === childId)) join({ ...current, playingChildId: childId });
+    },
+    childDifficulty: membership && playingChild(membership) ? membership.difficulties?.[membership.playingChildId!] ?? "easy" : null,
+    setChildDifficulty: (level) => {
+      const current = transport.loadMembership();
+      const id = current && playingChild(current)?.child.id;
+      if (id) join({ ...current, difficulties: { ...current.difficulties, [id]: level } });
     },
     words,
     wordLists,

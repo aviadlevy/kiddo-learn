@@ -1,10 +1,10 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { vocabularyWords } from "./data/learningData";
-import { createDeviceTransport } from "./family/transport";
-import { fakeFetch, memoryKV } from "../server/testServer";
+import { createDeviceTransport, type Level } from "./family/transport";
+import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { afterDelay, familyWithList, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
+import { afterDelay, createFamily, familyWithList, joinedDevice, level, openDevice, reopenApp, setLevel } from "./test/familyApp";
 
 const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
 const above = (level: "easy" | "medium") =>
@@ -66,8 +66,8 @@ describe("Difficulty filters All Words", () => {
 /** A Play Device of a Family whose Active List is `words` (Dog and Cat by default), at `level`, opened on `route`. */
 async function childAt(level: string, route: string, server: KV | typeof fetch = memoryKV(), words = ["Dog", "Cat"]) {
   const { childCode } = await familyWithList(server, words);
-  await joinedDevice(server, childCode, "/");
-  localStorage.setItem("difficulty-level", level);
+  await joinedDevice(server, childCode, "/vocabulary");
+  setLevel(level as Level);
   reopenApp(server, route);
 }
 
@@ -197,5 +197,83 @@ describe("Memory pairs English Words with their Hebrew", () => {
     await childAt(level as string, "/memory");
     const dog = revealAll().find((text) => lettersOf(text) === "Dog")!;
     expect(dog.includes("🐕")).toBe(emoji);
+  });
+});
+
+/** Adds a Child through the API, as a Parent Device would. */
+async function addChild(kv: KV, parentCode: string, nickname: string) {
+  const res = await callApi(kv)("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname, emoji: "🦊" }) });
+  expect(res.status).toBe(201);
+}
+
+/** Opens a Play Device joined with `code` on Vocabulary, answering "who's playing?" with `nickname`. */
+async function joinAs(kv: KV, code: string, nickname: string) {
+  openDevice(kv, `/join#${code}`);
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: new RegExp(nickname) }));
+  await screen.findByText(new RegExp(`שלום ${nickname}`));
+  reopenApp(kv, "/vocabulary");
+}
+
+const playingButton = () => screen.getByRole("button", { name: /^משחק\/ת עכשיו/ });
+
+/** Switches the Playing Child through the nav bar's picker. */
+async function switchTo(nickname: string) {
+  fireEvent.click(playingButton());
+  fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: new RegExp(nickname) }));
+  await waitFor(() => expect(playingButton().textContent).toContain(nickname));
+}
+
+describe("Difficulty per Child", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("each Child on a Play Device keeps their own Difficulty, and a new Child plays at Easy", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await createFamily(kv);
+    await addChild(kv, parentCode, "Tom");
+    await joinAs(kv, childCode, "Noa");
+    setLevel("hard");
+    expect(level()).toBe("קשה");
+
+    await switchTo("Tom");
+    expect(level()).toBe("קל");
+    setLevel("medium");
+    await switchTo("Noa");
+    expect(level()).toBe("קשה");
+
+    reopenApp(kv, "/vocabulary");
+    expect(level()).toBe("קשה");
+    await switchTo("Tom");
+    expect(level()).toBe("בינוני");
+  });
+
+  it("a Child Device saved by the single-Child app keeps its Difficulty for its Child, and a Child added later plays at Easy", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await createFamily(kv);
+    const family = await (await callApi(kv)("GET", "/api/family", { code: parentCode })).json() as { children: { child: object }[] };
+    // What the app before several Children kept on a Child Device.
+    cleanup();
+    localStorage.clear();
+    localStorage.setItem("family-device", JSON.stringify({
+      code: childCode,
+      shareCodes: {},
+      state: { role: "child", child: { ...family.children[0].child, activeListId: null, listLocked: false }, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {} },
+    }));
+    localStorage.setItem("difficulty-level", "hard");
+    await addChild(kv, parentCode, "Tom");
+
+    reopenApp(kv, "/vocabulary");
+    await screen.findByRole("button", { name: /^משחק\/ת עכשיו: Noa/ });
+    expect(level()).toBe("קשה");
+    await switchTo("Tom");
+    expect(level()).toBe("קל");
+    await switchTo("Noa");
+    expect(level()).toBe("קשה");
+  });
+
+  it("a Guest Device keeps its one Difficulty", () => {
+    openDevice(memoryKV(), "/vocabulary");
+    setLevel("expert");
+    reopenApp(memoryKV(), "/match");
+    expect(level()).toBe("מומחה");
   });
 });

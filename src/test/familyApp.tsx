@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import App from "@/App";
-import { createDeviceTransport } from "@/family/transport";
+import { createDeviceTransport, type Level } from "@/family/transport";
 import { fakeFetch } from "../../server/testServer";
 import type { KV } from "../../server/family";
 
@@ -168,3 +168,14 @@ export async function takeMockTest(kv: KV, misspell: string[] = [], { online = t
   if (online) await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
   return asked;
 }
+
+const LEVEL_NAMES: Record<Level, string> = { easy: "קל", medium: "בינוני", hard: "קשה", expert: "מומחה" };
+/** The Difficulty buttons, opening their section if it's closed. */
+function levelButtons() {
+  if (!screen.queryByRole("button", { name: /בינוני/ })) fireEvent.click(screen.getByRole("button", { name: "רמת קושי" }));
+  return screen.getAllByRole("button").filter((b) => Object.values(LEVEL_NAMES).some((name) => b.textContent!.endsWith(name)));
+}
+/** Chooses a Difficulty on a page that shows the Difficulty buttons. */
+export const setLevel = (level: Level) => fireEvent.click(levelButtons().find((b) => b.textContent!.endsWith(LEVEL_NAMES[level]))!);
+/** The Hebrew name of the chosen Difficulty. */
+export const level = () => Object.values(LEVEL_NAMES).find((name) => levelButtons().find((b) => b.getAttribute("aria-pressed") === "true")!.textContent!.endsWith(name));
