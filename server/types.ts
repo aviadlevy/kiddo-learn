@@ -17,14 +17,20 @@ export interface Env {
 /** What Cloudflare passes a Pages Function. */
 export type Context = { request: Request; env: Env; params: Record<string, string | string[] | undefined> };
 
+// "child" is the Play Code's role; it keeps the old name for saved-data compatibility.
 export type Role = "parent" | "child";
+
+/** The emoji of a Child whose record has none, as every Child from before Children had emoji. */
+export const DEFAULT_CHILD_EMOJI = "🧒";
 
 export interface Child {
   id: string;
   nickname: string;
+  /** Shown beside the nickname. A record saved without one reads as DEFAULT_CHILD_EMOJI. */
+  emoji: string;
   /** The Active List's id, or null for All Words. */
   activeListId: string | null;
-  /** Whether the Child must play the Active List; when false the Child Device may pick another Word List. */
+  /** Whether the Child must play the Active List; when false the Play Device may pick another Word List. */
   listLocked: boolean;
 }
 
@@ -81,7 +87,7 @@ export interface LevelTally {
   correct: number;
 }
 
-/** The Child's tally of one local day on the Child Device: always the day's whole totals, never an increment. */
+/** The Child's tally of one local day on the Play Device: always the day's whole totals, never an increment. */
 export interface DailyActivity {
   /** Answers and correct answers at each Difficulty level the Child played. */
   levels: Partial<Record<Level, LevelTally>>;
@@ -91,13 +97,10 @@ export interface DailyActivity {
   mistakes: Record<string, number>;
 }
 
-/** What a device sees when it reads its Family. */
-export interface FamilyState {
-  role: Role;
+/** One Child as a device sees them in a Family read: their record, progress and Mock Test Results. */
+export interface ChildState {
   child: Child;
-  lists: WordList[];
-  wordBank: FamilyWordBank;
-  /** The Child's progress on the Words in the Family's Word Lists. */
+  /** The Child's progress on every Word they have a Mistake on. */
   progress: Progress;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
@@ -105,4 +108,13 @@ export interface FamilyState {
   mockTestHistory?: Record<string, MockTestResult[]>;
   /** Parent read only: the Child's Daily Activity of the kept days, keyed by local date (YYYY-MM-DD). */
   activity?: Record<string, DailyActivity>;
+}
+
+/** What a device sees when it reads its Family. */
+export interface FamilyState {
+  role: Role;
+  /** Every Child of the Family, the first Child first. */
+  children: ChildState[];
+  lists: WordList[];
+  wordBank: FamilyWordBank;
 }

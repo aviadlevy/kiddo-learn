@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
+import { ChildFields, newChildDraft } from "./ChildrenSection";
 
 const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
@@ -47,7 +48,7 @@ async function shareJoinLink(link: string): Promise<Shared> {
   return copyText(link) ? "copied" : "by-hand";
 }
 
-function CodeCard({ name, label, code, warning }: { name: "Parent Code" | "Child Code"; label: string; code: string; warning?: string }) {
+function CodeCard({ name, label, code, warning }: { name: "Parent Code" | "Play Code"; label: string; code: string; warning?: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const [shared, setShared] = useState<Shared | null>(null);
   useEffect(() => {
@@ -85,7 +86,7 @@ function CodeCard({ name, label, code, warning }: { name: "Parent Code" | "Child
 /** Settings → Family: create or join on a Guest Device, show the codes on a Parent Device. */
 export default function FamilySection() {
   const { family, createFamily, joinFamily, resetCodes, leaveFamily } = useFamily();
-  const [nickname, setNickname] = useState("");
+  const [firstChild, setFirstChild] = useState(newChildDraft);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,10 +105,9 @@ export default function FamilySection() {
 
       {family.role === "guest" && (
         <div className="grid gap-5 sm:grid-cols-2">
-          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => createFamily(nickname.trim())); }}>
-            <label htmlFor="family-nickname" className="text-sm font-semibold text-muted-foreground">כינוי הילד/ה</label>
-            <input id="family-nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={30} placeholder="לדוגמה: נועה" className={inputClass} />
-            <button type="submit" disabled={busy || !nickname.trim()} className={buttonClass}>צרו משפחה</button>
+          <form aria-label="Create a Family" className="flex min-w-0 flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => createFamily(firstChild.nickname.trim(), firstChild.emoji)); }}>
+            <ChildFields id="family-nickname" label="כינוי הילד/ה" draft={firstChild} onChange={setFirstChild} />
+            <button type="submit" disabled={busy || !firstChild.nickname.trim()} className={buttonClass}>צרו משפחה</button>
           </form>
           <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => joinFamily(code)); }}>
             <label htmlFor="family-code" className="text-sm font-semibold text-muted-foreground">קוד הצטרפות</label>
@@ -123,8 +123,8 @@ export default function FamilySection() {
           <p className="mb-3 text-sm text-muted-foreground">סרקו את הקוד במצלמה של הטלפון השני, או הקלידו אותו בהגדרות שם.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {family.shareCodes.child
-              ? <CodeCard key={family.shareCodes.child} name="Child Code" label="🧒 קוד ילד/ה" code={family.shareCodes.child} />
-              : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד הילד/ה מוצג רק במכשיר שיצר את המשפחה</p>}
+              ? <CodeCard key={family.shareCodes.child} name="Play Code" label="🧒 קוד משחק" code={family.shareCodes.child} />
+              : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד המשחק מוצג רק במכשיר שיצר את המשפחה</p>}
             {family.shareCodes.parent && <CodeCard key={family.shareCodes.parent} name="Parent Code" label="👩 קוד הורה" code={family.shareCodes.parent} warning="כל מי שיקבל את הקישור הזה יוכל לשנות את רשימות המילים. לשתף?" />}
           </div>
           <button
@@ -143,13 +143,14 @@ export default function FamilySection() {
         <p className="text-muted-foreground">📱 המכשיר של {family.childNickname} · אפשר לשחק, ההורים מכינים את המילים</p>
       )}
 
-      {family.role !== "guest" && (
+      {/* A Child playing on a Parent Device can't make it leave the Family. */}
+      {family.role !== "guest" && !(family.parentDevice && family.role === "child") && (
         <button
           disabled={busy}
           onClick={() => {
-            // Codes are stored hashed, so this device may hold the only copy of the Child Code.
+            // Codes are stored hashed, so this device may hold the only copy of the Play Code.
             const childCodeWarning = family.role === "parent" && family.shareCodes.child
-              ? "\nקוד הילד/ה שמור רק במכשיר הזה. אחרי היציאה אפשר לקבל קוד חדש רק באיפוס הקודים."
+              ? "\nקוד המשחק שמור רק במכשיר הזה. אחרי היציאה אפשר לקבל קוד חדש רק באיפוס הקודים."
               : "";
             if (window.confirm(`לצאת מהמשפחה במכשיר הזה? אפשר להצטרף שוב עם קוד.${childCodeWarning}`)) leaveFamily();
           }}

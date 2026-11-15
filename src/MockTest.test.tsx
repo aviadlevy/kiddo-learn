@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
-import { afterDelay, askedWord, countingFetch as serverFetch, createList, familyWithList, joinedDevice, listRow, mockTestTile, openDevice, pickList, reopenApp, savedMockTestCount, takeMockTest, tile } from "./test/familyApp";
+import { afterDelay, askedWord, childRow, countingFetch as serverFetch, createList, familyWithList, joinedDevice, listRow, mockTestTile, openDevice, pickList, progressListRow, reopenApp, savedMockTestCount, takeMockTest, tile } from "./test/familyApp";
 
 const trickyButton = () => screen.queryByRole("button", { name: /^🔁 Tricky words/ });
 
@@ -48,13 +48,16 @@ describe("Mock Test", () => {
     fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
 
+    // The Parent Device shows it in the Child's row, for their Active List.
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(listRow("Test")).getByText(/📊 2\/3/).textContent).toMatch(/Dog/);
+    expect(within(childRow("Noa")).getByText(/📊 2\/3/).textContent).toMatch(/Dog/);
+    // Results are per Child, so a Word List's own row shows none.
+    expect(listRow("Test").textContent).not.toMatch(/📊/);
 
     await joinedDevice(serverFetch(kv), childCode, "/");
     await takeMockTest(kv);
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
+    expect(within(childRow("Noa")).getByText(/📊/).textContent).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
   });
 
   it("a result is saved against the list the Child picked, not the Parent's choice", async () => {
@@ -65,12 +68,12 @@ describe("Mock Test", () => {
     await pickList("Pets");
     await takeMockTest(kv, ["Dog"]);
 
-    await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(listRow("Pets")).getByText(/📊 1\/2/)).toBeTruthy();
-    expect(within(listRow("Test")).queryByText(/📊/)).toBeNull();
+    await joinedDevice(serverFetch(kv), parentCode, "/progress");
+    expect(progressListRow("Pets").textContent).toMatch(/📊 1\/2/);
+    expect(progressListRow("Test").textContent).not.toMatch(/📊/);
   });
 
-  it("a result saved offline reaches the Parent Device once the Child Device is back online, even after a reload", async () => {
+  it("a result saved offline reaches the Parent Device once the Play Device is back online, even after a reload", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
     await joinedDevice(serverFetch(kv), childCode, "/");
@@ -90,6 +93,6 @@ describe("Mock Test", () => {
     await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(listRow("Test")).getByText(/📊/).textContent).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
+    expect(within(childRow("Noa")).getByText(/📊/).textContent).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
   });
 });

@@ -14,6 +14,7 @@ export default function DifficultySelector() {
             <button
               key={d.key}
               onClick={() => setDifficulty(d.key)}
+              aria-pressed={isActive}
               className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-2 font-body text-xs font-bold transition-colors sm:text-sm ${
                 isActive ? "text-card" : "text-muted-foreground hover:bg-muted"
               }`}

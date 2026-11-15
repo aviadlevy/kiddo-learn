@@ -7,6 +7,7 @@ import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
 import { speak } from "@/lib/speech";
 import FamilySection from "@/components/FamilySection";
+import ChildrenSection from "@/components/ChildrenSection";
 import WordListsSection from "@/components/WordListsSection";
 
 const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "🚗", "📱", "🎨", "💡", "🧸", "🐕", "🐱", "🐦", "🌳", "⭐", "❤️", "🎵", "🏠", "🍎", "🌈", "👨", "👩", "🧒", "✋", "👁️", "🦁", "🐘", "🎯", "🔥", "💎"];
@@ -15,7 +16,7 @@ const NEW_CATEGORY_VALUE = "__new__";
 
 export default function Settings() {
   const { family, words, wordLists, addWords, editWord, deleteWord } = useFamily();
-  // A Child Device only plays: it sees the Word Bank but can't change it.
+  // A Play Device only plays: it sees the Word Bank but can't change it.
   const readOnly = family.role === "child";
   const [error, setError] = useState<string | null>(null);
 
@@ -247,6 +248,8 @@ export default function Settings() {
       </p>
 
       <FamilySection />
+
+      <ChildrenSection />
 
       <WordListsSection />
 

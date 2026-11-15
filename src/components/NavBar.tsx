@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import { Menu, X, ChevronDown } from "lucide-react";
 import { useFamily } from "@/family/FamilyStore";
+import { PlayingChild } from "./WhosPlaying";
 
 interface NavSection {
   label: string;
@@ -105,6 +106,7 @@ export default function NavBar() {
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-card/90 shadow-sm backdrop-blur-md">
       <div className="container mx-auto flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-3">
         <Link to="/" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
           <motion.span
             className="text-3xl"
@@ -113,8 +115,10 @@ export default function NavBar() {
           >
             ⭐
           </motion.span>
-          <span className="font-display text-2xl font-bold text-primary">English Fun</span>
+          <span className="font-display text-2xl font-bold text-primary">Kiddo Learn</span>
         </Link>
+        <PlayingChild />
+        </div>
 
         {/* Desktop nav */}
         <div className="hidden items-center gap-1 sm:flex">

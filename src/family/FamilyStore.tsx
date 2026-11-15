@@ -1,23 +1,41 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft } from "./transport";
+import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId, newDeviceId } from "./transport";
+import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
 import { localDate } from "./dates";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
-/** This device's place in a Family: a Guest Device, or a Parent or Child Device with the Family as last synced. */
+/** This device's place in a Family: a Guest Device, or a Parent or Play Device with the Family as last synced. */
 export type DeviceFamily =
   /** `removed`: the Family rejected this device's code since the app opened (the codes were reset). */
   | { role: "guest"; removed: boolean }
-  | { role: "parent" | "child"; childNickname: string; shareCodes: Membership["shareCodes"] };
+  /** `role`: how the device acts now; a Parent Device a Child plays on (`parentDevice`) acts as a Play Device until the Parent holds to switch back. */
+  | { role: "parent" | "child"; parentDevice: boolean; childNickname: string; shareCodes: Membership["shareCodes"] };
 
 interface FamilyStore {
   family: DeviceFamily;
-  /** Creates a Family and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
-  createFamily(childNickname: string): Promise<void>;
-  /** Joins this Guest Device to a Family with a Parent Code or Child Code. Throws FamilyError for an unknown code, or if the device is already in a Family. */
+  /** Creates a Family whose first Child is `childNickname` with `emoji`, and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
+  createFamily(childNickname: string, emoji: string): Promise<void>;
+  /** The Family's Children, the first Child first, as last synced. Empty on a Guest Device. */
+  children: Child[];
+  /** Adds a Child, on All Words and unlocked. Parent Device only; throws FamilyError if refused. */
+  addChild(nickname: string, emoji: string): Promise<void>;
+  /** Renames a Child and sets their emoji. Parent Device only. */
+  updateChild(childId: string, draft: ChildDraft): Promise<void>;
+  /** Deletes a Child with their progress, Mock Test history and Daily Activity; never the last Child. Parent Device only. */
+  removeChild(childId: string): Promise<void>;
+  /** The Child playing on this device, or null: on a Play Device that must ask who's playing, on a Parent Device while the Parent uses it, and on a Guest Device. */
+  playingChild: Child | null;
+  /** Makes the Child `childId` of this Family the Playing Child, kept on the device; null (Parent Device only) hands it back to the Parent. */
+  playAs(childId: string | null): void;
+  /** The Playing Child's Difficulty on this device (easy until they pick one), or null with no Playing Child. */
+  childDifficulty: Level | null;
+  /** Sets the Playing Child's Difficulty, kept on this device only. Only with a Playing Child. */
+  setChildDifficulty(level: Level): void;
+  /** Joins this Guest Device to a Family with a Parent Code or Play Code. Throws FamilyError for an unknown code, or if the device is already in a Family. */
   joinFamily(code: string): Promise<void>;
   /** Replaces both codes, so every other device is removed; this device keeps the new ones to show. Parent Device only. */
   resetCodes(): Promise<void>;
@@ -27,22 +45,22 @@ interface FamilyStore {
   words: BankWord[];
   /** The Family's Word Lists, as last synced. Empty on a Guest Device. */
   wordLists: WordList[];
-  /** The Active List, or null for All Words. On an unlocked Child Device, the list the Child picked. */
+  /** The Active List, or null for All Words. While a Child plays and it isn't locked, the list they picked. */
   activeList: WordList | null;
   /** Words the Word Games play: the Active List's Words found in the Word Bank, or All Words. */
   activeWords: BankWord[];
   /** Whether the Active List is a Locked List, so the Child can't pick another. */
   listLocked: boolean;
-  /** Whether this device may pick its own Active List: a Child Device while the Active List isn't locked. */
+  /** Whether this device may pick its own Active List: while a Child plays on it and their Active List isn't locked. */
   canPickList: boolean;
-  /** Makes a Word List (or All Words, for null) the Active List on this device only; kept on the device. Only when `canPickList`. */
+  /** Makes a Word List (or All Words, for null) the shown Child's Active List on this device only; kept on the device per Child. Only when `canPickList`. */
   pickList(id: string | null): void;
   /** Creates a Word List, or saves the one with `id`. Parent Device only; throws FamilyError if refused. */
   saveWordList(draft: WordListDraft, id?: string): Promise<void>;
   /** Deletes a Word List; deleting the Active List falls back to All Words. Parent Device only. */
   deleteWordList(id: string): Promise<void>;
-  /** Makes a Word List (or All Words, for null) the Active List, locking or unlocking it if `locked` is given. Needs at least 2 Words. Parent Device only. */
-  setActiveList(id: string | null, locked?: boolean): Promise<void>;
+  /** Makes a Word List (or All Words, for null) the Child's Active List, locking or unlocking it if `locked` is given. Needs at least 2 Words. Parent Device only. */
+  setActiveList(childId: string, id: string | null, locked?: boolean): Promise<void>;
   /** Adds new Words. Rejects with WordBankError if one is already in the Word Bank. */
   addWords(words: VocabWord[]): Promise<void>;
   /**
@@ -59,17 +77,15 @@ interface FamilyStore {
   /** Whether Match and Spelling play only the Tricky Words; ends by itself when none are left. */
   trickyPractice: boolean;
   setTrickyPractice(on: boolean): void;
-  /** Reports a Word Game answer about one Word, played at `level`: a Mistake, or a correct answer. Recorded on a Child or Guest Device only; a Child Device also counts it in Daily Activity. */
+  /** Reports a Word Game answer about one Word, played at `level`: a Mistake, or a correct answer. Recorded for a Playing Child or on a Guest Device only; for a Playing Child also counted in Daily Activity. */
   recordAnswer(english: string, correct: boolean, level: Level): void;
-  /** Reports a finished round of `game`, counted in Daily Activity on a Child Device only. */
+  /** Reports a finished round of `game`, counted in the Playing Child's Daily Activity. */
   recordRound(game: Game): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
-  /** Each Word List's kept Mock Test Results, oldest first, keyed by list id. Parent Device only; empty elsewhere. */
-  mockTestHistory: Record<string, MockTestResult[]>;
-  /** The Child's Daily Activity of the kept days, keyed by local date. Parent Device only; empty elsewhere. */
-  activity: Record<string, DailyActivity>;
-  /** Saves the Mock Test Result of the Word List `listId`, as its latest, and counts a Mock Test round. Kept on a Child Device only. */
+  /** Every Child's record and progress, the first Child first; on a Parent Device also their Mock Test history and Daily Activity. Empty on a Guest Device. */
+  childStates: ChildState[];
+  /** Saves the Mock Test Result of the Word List `listId`, as its latest, and counts a Mock Test round. Kept for a Playing Child only. */
   saveMockTestResult(listId: string, total: number, wrong: string[]): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
@@ -102,7 +118,9 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const [removed, setRemoved] = useState(false);
 
-  const join = (next: Membership) => {
+  const join = (joined: Membership) => {
+    // A membership without Difficulties is a new one: its Children start at easy; one without a device id gets one.
+    const next = stillPlaying({ ...joined, difficulties: joined.difficulties ?? {}, deviceId: joined.deviceId ?? newDeviceId() });
     transport.saveMembership(next);
     setMembership(next);
     setRemoved(false);
@@ -120,16 +138,16 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   /** A request that got no answer (no connection, or the server is down) is worth retrying later. */
   const unanswered = (e: unknown) => !(e instanceof FamilyError) || e.status === undefined || e.status >= 500;
 
-  const sendProgressWrite = (code: string, write: ProgressWrite) => {
+  const sendProgressWrite = ({ code, deviceId }: Membership, write: ProgressWrite) => {
     switch (write.kind) {
-      case "word": return transport.saveProgress(code, write.word, write.correctStreak);
+      case "word": return transport.saveProgress(code, write.childId, write.word, write.correctStreak);
       case "mockTest": {
-        const { listId, ...result } = write;
-        return transport.saveMockTestResult(code, listId, result);
+        const { kind: _, childId, listId, ...result } = write;
+        return transport.saveMockTestResult(code, childId, listId, result);
       }
       case "activity": {
-        const { kind: _, ...tally } = write;
-        return transport.saveActivity(code, tally);
+        const { kind: _, childId, ...tally } = write;
+        return transport.saveActivity(code, childId, deviceId, tally);
       }
     }
   };
@@ -142,7 +160,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const tallyTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(tallyTimer.current), []);
   /**
-   * Sends the Child Device's queued progress oldest first, one at a time, so the server keeps the order it was played in.
+   * Sends the device's queued progress oldest first, one at a time, so the server keeps the order it was played in.
    * A day's tally is held back until `activityEveryMs` after the last one sent (less when `flush`): it carries the day's whole totals, so a later send loses nothing.
    */
   const sendQueuedProgress = async (flush = false) => {
@@ -158,9 +176,9 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
           return;
         }
         const current = transport.loadMembership();
-        if (current?.state.role !== "child") return;
+        if (!current) return;
         try {
-          await sendProgressWrite(current.code, next);
+          await sendProgressWrite(current, next);
           if (next.kind === "activity") lastTallySent.current = Date.now();
           if (readsUnderWay.current > 0) sentDuringRead.current.push(next);
           setOffline(false);
@@ -201,7 +219,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
           // Ignore a late answer once the app closed, or for a code this device has since replaced.
           if (closed || current?.code !== code) return;
           const unconfirmed = [...sentDuringRead.current.slice(sentBefore), ...transport.loadProgressQueue()];
-          join({ ...current, state: state.role === "child" ? afterRead(state, current.state, unconfirmed) : state });
+          join({ ...current, state: afterRead(state, current.state, unconfirmed) });
           setOffline(false);
           void sendQueuedProgress();
         },
@@ -226,11 +244,12 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const wordLists = membership?.state.lists ?? [];
   const activeListId = membership && activeListIdOf(membership);
   const activeList = wordLists.find((l) => l.id === activeListId) ?? null;
-  // Tricky Practice belongs to the list it started on, however the Active List changes.
-  useEffect(() => setPractising(false), [activeList?.id]);
+  // Tricky Practice belongs to the list and the Child it started on.
+  useEffect(() => setPractising(false), [activeList?.id, membership?.playingChildId]);
   const activeWords = useMemo(() => wordsOf(activeList, words), [activeList, words]);
 
-  const progress: Progress = membership?.state.progress ?? guestProgress;
+  const shown = membership && shownChild(membership);
+  const progress: Progress = shown?.progress ?? guestProgress;
   const isTricky = (english: string) => isTrickyIn(progress, english);
   const trickyWords = activeWords.filter((w) => isTricky(w.english));
   const trickyPractice = practising && trickyWords.length > 0;
@@ -242,47 +261,65 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     setGuestProgress(next);
   };
 
-  /** Keeps the Child Device's own progress, queues the writes that record it on the server, and starts sending. */
+  /** Keeps the Playing Child's progress on the device, queues the writes that record it on the server, and starts sending. */
   const enqueue = (next: Membership, ...writes: ProgressWrite[]) => {
     join(next);
     transport.saveProgressQueue(writes.reduce(queued, transport.loadProgressQueue()));
     void sendQueuedProgress();
   };
 
-  /** The Child Device's membership with today's tally counted by `count`, and the write that sends the day's whole tally. */
-  const tallied = (current: Membership, count: (tally: DayTally | undefined, date: string) => DayTally) => {
-    const activity = count(current.activity, localDate());
-    return [{ ...current, activity }, { kind: "activity" as const, ...activity }] as const;
+  /** The device's membership with the Child `childId`'s tally of today counted by `count`, and the write that sends their day's whole tally. */
+  const tallied = (current: Membership, childId: string, count: (tally: DayTally | undefined, date: string) => DayTally) => {
+    const tally = count(current.tallies?.[childId], localDate());
+    return [{ ...current, tallies: { ...current.tallies, [childId]: tally } }, { childId, kind: "activity" as const, ...tally }] as const;
+  };
+
+  /** The device's latest membership and its Playing Child, or null where nothing is recorded (a Guest Device, or a Parent Device with no Child playing). */
+  const playing = () => {
+    // Read the device's latest record, so two answers in quick succession both count.
+    const current = transport.loadMembership();
+    const child = current && playingChild(current);
+    return current && child ? { current, child } : null;
   };
 
   const recordAnswer = (english: string, correct: boolean, level: Level) => {
-    // Read the device's latest record, so two answers in quick succession both count.
-    const current = transport.loadMembership();
-    if (current?.state.role === "parent") return;
-    const next = answered(current ? current.state.progress : transport.loadGuestProgress(), english, correct);
-    if (!current) return next && saveGuestProgress(next);
+    if (!transport.loadMembership()) {
+      const next = answered(transport.loadGuestProgress(), english, correct);
+      return next && saveGuestProgress(next);
+    }
+    const device = playing();
+    if (!device) return;
+    const { current, child } = device;
+    const childId = child.child.id;
+    const next = answered(child.progress, english, correct);
     // Every answer counts in Daily Activity, even a correct one that leaves the Word's progress as it was.
-    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyAnswer(tally, date, level, english, correct));
+    const [counted, tallyWrite] = tallied(current, childId, (tally, date) => tallyAnswer(tally, date, level, english, correct));
     if (!next) return enqueue(counted, tallyWrite);
     const key = wordKey(english);
-    enqueue({ ...counted, state: { ...counted.state, progress: next } }, { kind: "word", word: key, correctStreak: next[key] }, tallyWrite);
+    enqueue(
+      { ...counted, state: withChild(counted.state, childId, (c) => ({ ...c, progress: next })) },
+      { childId, kind: "word", word: key, correctStreak: next[key] },
+      tallyWrite,
+    );
   };
 
   const recordRound = (game: Game) => {
-    const current = transport.loadMembership();
-    if (current?.state.role !== "child") return;
-    enqueue(...tallied(current, (tally, date) => tallyRound(tally, date, game)));
+    const device = playing();
+    if (!device) return;
+    enqueue(...tallied(device.current, device.child.child.id, (tally, date) => tallyRound(tally, date, game)));
   };
 
   const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
-    const current = transport.loadMembership();
-    if (current?.state.role !== "child") return;
+    const device = playing();
+    if (!device) return;
+    const childId = device.child.child.id;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
-    const [counted, tallyWrite] = tallied(current, (tally, date) => tallyRound(tally, date, "mockTest"));
+    const [counted, tallyWrite] = tallied(device.current, childId, (tally, date) => tallyRound(tally, date, "mockTest"));
+    const latest = { ...result, date: new Date().toISOString() };
     enqueue(
-      { ...counted, state: { ...counted.state, mockTests: { ...counted.state.mockTests, [listId]: { ...result, date: new Date().toISOString() } } } },
+      { ...counted, state: withChild(counted.state, childId, (c) => ({ ...c, mockTests: { ...c.mockTests, [listId]: latest } })) },
       tallyWrite,
-      { kind: "mockTest", listId, ...result },
+      { childId, kind: "mockTest", listId, ...result },
     );
   };
 
@@ -314,48 +351,69 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   };
 
   const family: DeviceFamily = membership
-    ? { role: membership.state.role, childNickname: membership.state.child.nickname, shareCodes: membership.shareCodes }
+    ? {
+        role: playingChild(membership) ? "child" : membership.state.role,
+        parentDevice: membership.state.role === "parent",
+        childNickname: shownChild(membership).child.nickname,
+        shareCodes: membership.shareCodes,
+      }
     : { role: "guest", removed };
 
   const store: FamilyStore = {
     family,
-    createFamily: async (childNickname) => {
-      const created = await transport.createFamily(childNickname);
-      join({ code: created.parentCode, state: created.state, shareCodes: { parent: created.parentCode, child: created.childCode } });
+    createFamily: async (childNickname, emoji) => {
+      const created = await transport.createFamily(childNickname, emoji);
+      join({ code: created.parentCode, state: created.state, playingChildId: null, shareCodes: { parent: created.parentCode, child: created.childCode } });
     },
     joinFamily: async (typedCode) => {
-      // Joining again would drop this device's codes; the Child Code may exist nowhere else.
+      // Joining again would drop this device's codes; the Play Code may exist nowhere else.
       if (membership) throw new FamilyError("המכשיר הזה כבר במשפחה");
       const code = typedCode.trim();
       const state = await transport.readFamily(code);
-      join({ code, state, shareCodes: state.role === "parent" ? { parent: code } : {} });
+      join({ code, state, playingChildId: defaultPlayingChildId(state), shareCodes: state.role === "parent" ? { parent: code } : {} });
     },
     resetCodes: () => parentWrite(async (code) => {
       const reset = await transport.resetCodes(code);
       // The old code is dead now, so switch to the new one before the answer is kept.
-      join({ code: reset.parentCode, state: reset.state, shareCodes: { parent: reset.parentCode, child: reset.childCode } });
+      join({ code: reset.parentCode, state: reset.state, playingChildId: membership?.playingChildId ?? null, shareCodes: { parent: reset.parentCode, child: reset.childCode } });
       return reset.state;
     }),
     leaveFamily: () => {
       leave();
       setRemoved(false);
     },
+    children: membership?.state.children.map((c) => c.child) ?? [],
+    addChild: (nickname, emoji) => parentWrite((code) => transport.addChild(code, nickname, emoji)),
+    updateChild: (childId, draft) => parentWrite((code) => transport.updateChild(code, childId, draft)),
+    removeChild: (childId) => parentWrite((code) => transport.removeChild(code, childId)),
+    playingChild: (membership && playingChild(membership)?.child) ?? null,
+    playAs: (childId) => {
+      const current = transport.loadMembership();
+      const known = childId === null ? current?.state.role === "parent" : current?.state.children.some((c) => c.child.id === childId);
+      if (current && known) join({ ...current, playingChildId: childId });
+    },
+    childDifficulty: membership && playingChild(membership) ? membership.difficulties?.[membership.playingChildId!] ?? "easy" : null,
+    setChildDifficulty: (level) => {
+      const current = transport.loadMembership();
+      const id = current && playingChild(current)?.child.id;
+      if (id) join({ ...current, difficulties: { ...current.difficulties, [id]: level } });
+    },
     words,
     wordLists,
     activeList,
     activeWords,
-    listLocked: membership?.state.child.listLocked ?? false,
-    canPickList: !!membership && canPickList(membership.state),
+    listLocked: shown?.child.listLocked ?? false,
+    canPickList: !!membership && canPickList(membership),
     pickList: (id) => {
       const current = transport.loadMembership();
-      if (current && canPickList(current.state)) join({ ...current, listPick: { listId: id } });
+      if (current && canPickList(current)) join({ ...current, listPicks: { ...current.listPicks, [shownChild(current).child.id]: id } });
     },
     saveWordList: (draft, id) => parentWrite((code) => transport.saveWordList(code, draft, id)),
     deleteWordList: (id) => parentWrite((code) => transport.deleteWordList(code, id)),
-    setActiveList: (id, locked) => {
+    setActiveList: (childId, id, locked) => {
       const list = wordLists.find((l) => l.id === id);
       if (list && tooFewToActivate(list)) return Promise.reject(new FamilyError(`רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`));
-      return parentWrite((code) => transport.setActiveList(code, id, locked));
+      return parentWrite((code) => transport.setActiveList(code, childId, id, locked));
     },
     addWords: async (newWords) => changeWordBank(addWords(builtInWords, delta, newWords)),
     editWord: async (previousEnglish, word) => {
@@ -377,9 +435,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     setTrickyPractice: setPractising,
     recordAnswer,
     recordRound,
-    mockTests: membership?.state.mockTests ?? {},
-    mockTestHistory: membership?.state.mockTestHistory ?? {},
-    activity: membership?.state.activity ?? {},
+    mockTests: shown?.mockTests ?? {},
+    childStates: membership?.state.children ?? [],
     saveMockTestResult,
     offline,
   };

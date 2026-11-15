@@ -1,6 +1,7 @@
 /** How answers change the Child's progress: pure rules the Family store applies on a Child or Guest Device. */
 import type { DayTally, FamilyState, Game, Level, Progress, ProgressWrite } from "./transport";
 import { MAX_DAY_MISTAKES, TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
+import { childById } from "./children";
 
 /** Whether a Word is Tricky in `progress`: it has a Mistake and hasn't since been answered correctly twice in a row. */
 export const isTricky = (progress: Progress, english: string) => isTrickyStreak(progress[wordKey(english)]);
@@ -26,18 +27,25 @@ export function renamed(progress: Progress, from: string, to: string): Progress 
 }
 
 /**
- * What a Child Device keeps after reading its Family. The server's progress wins, since a Parent's rename relabels progress there;
+ * What a Play Device keeps after reading its Family. The server's progress wins, since a Parent's rename relabels progress there;
  * but where a write of the device's own may be missing from the read (still queued, or accepted while the read was under way),
  * the device's own value stands: it is the one progress writer (ADR 0001).
  */
 export function afterRead(read: FamilyState, own: FamilyState, unconfirmed: ProgressWrite[]): FamilyState {
-  const progress = { ...read.progress };
-  const mockTests = { ...read.mockTests };
-  for (const write of unconfirmed) {
-    if (write.kind === "word" && own.progress[write.word] !== undefined) progress[write.word] = own.progress[write.word];
-    if (write.kind === "mockTest" && own.mockTests[write.listId]) mockTests[write.listId] = own.mockTests[write.listId];
-  }
-  return { ...read, progress, mockTests };
+  return {
+    ...read,
+    children: read.children.map((c) => {
+      const mine = childById(own.children, c.child.id);
+      if (!mine) return c;
+      const progress = { ...c.progress };
+      const mockTests = { ...c.mockTests };
+      for (const write of unconfirmed.filter((w) => w.childId === c.child.id)) {
+        if (write.kind === "word" && mine.progress[write.word] !== undefined) progress[write.word] = mine.progress[write.word];
+        if (write.kind === "mockTest" && mine.mockTests[write.listId]) mockTests[write.listId] = mine.mockTests[write.listId];
+      }
+      return { ...c, progress, mockTests };
+    }),
+  };
 }
 
 /** Today's tally so far: `tally` if it is for `date`, else a fresh day. */
@@ -59,8 +67,8 @@ export function tallyRound(tally: DayTally | undefined, date: string, game: Game
   return { ...day, rounds: { ...day.rounds, [game]: (day.rounds[game] ?? 0) + 1 } };
 }
 
-/** The progress queue with `write` added: a day's tally replaces one still queued for that date, in its place, so the queue holds one per date. */
+/** The progress queue with `write` added: a day's tally replaces one still queued for that Child and date, in its place, so the queue holds one per Child and date. */
 export function queued(queue: ProgressWrite[], write: ProgressWrite): ProgressWrite[] {
-  const at = write.kind === "activity" ? queue.findIndex((w) => w.kind === "activity" && w.date === write.date) : -1;
+  const at = write.kind === "activity" ? queue.findIndex((w) => w.kind === "activity" && w.date === write.date && w.childId === write.childId) : -1;
   return at < 0 ? [...queue, write] : queue.map((w, i) => (i === at ? write : w));
 }

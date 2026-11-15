@@ -4,7 +4,7 @@ import { vocabularyWords } from "./data/learningData";
 import { createDeviceTransport } from "./family/transport";
 import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { afterDelay, createActiveList, createFamily, createList, familyWithList, joinedDevice, listRow, openDevice, pickList, reopenApp } from "./test/familyApp";
+import { afterDelay, createActiveList, createFamily, createList, familyWithList, joinedDevice, openDevice, pickList, progressListRow, reopenApp } from "./test/familyApp";
 
 /** Progress writes the app sent to the fake server, as JSON bodies. */
 let progressWrites: unknown[] = [];
@@ -49,7 +49,7 @@ const tile = (letter: string) => screen.getAllByRole("button", { name: letter })
 describe("Mistakes and Tricky Words", () => {
   afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; vi.restoreAllMocks(); });
 
-  it("a wrong Match pairing makes a Tricky Word, which the Parent Device sees on the list", async () => {
+  it("a wrong Match pairing makes a Tricky Word, which the Parent Device counts on the Child's progress", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat"]);
     await joinedDevice(serverFetch(kv), childCode, "/match");
@@ -58,8 +58,8 @@ describe("Mistakes and Tricky Words", () => {
     await pair("Dog", "חתול");
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
 
-    await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(listRow("Test")).getByText("🔁 Dog")).toBeTruthy();
+    await joinedDevice(serverFetch(kv), parentCode, "/progress");
+    expect(progressListRow("Test").textContent).toMatch(/🔁 1/);
   });
 
   it("2 correct answers in a row clear a Tricky Word", async () => {
@@ -101,7 +101,7 @@ describe("Mistakes and Tricky Words", () => {
     }
     for (const letter of word) fireEvent.click(tile(letter));
 
-    expect(progressWrites).toEqual([{ word: word.toLowerCase(), correctStreak: 0 }]);
+    expect(progressWrites).toMatchObject([{ word: word.toLowerCase(), correctStreak: 0 }]);
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
   });
 
@@ -153,7 +153,7 @@ describe("Mistakes and Tricky Words", () => {
     expect(screen.getByRole("img", { name: "Clue" })).toBeTruthy();
   });
 
-  it("renaming a Tricky Word keeps it Tricky, on the Parent and Child Devices", async () => {
+  it("renaming a Tricky Word keeps it Tricky, on the Parent and Play Devices", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat"]);
     await joinedDevice(serverFetch(kv), childCode, "/match");
@@ -161,13 +161,15 @@ describe("Mistakes and Tricky Words", () => {
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
     await renameWord("Dog", "Puppy");
-    expect(await within(listRow("Test")).findByText("🔁 Puppy")).toBeTruthy();
+    reopenApp(serverFetch(kv), "/progress");
+    // The list now holds Puppy, so its count shows the progress moved with the rename.
+    await waitFor(() => expect(progressListRow("Test").textContent).toMatch(/🔁 1/));
 
     await joinedDevice(serverFetch(kv), childCode, "/match");
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
   });
 
-  it("merging a Tricky Word onto a cleared one keeps it Tricky on the Child Device that cleared it", async () => {
+  it("merging a Tricky Word onto a cleared one keeps it Tricky on the Play Device that cleared it", async () => {
     const kv = memoryKV();
     const api = callApi(kv);
     const { parentCode, childCode } = await createFamily(serverFetch(kv));
@@ -176,7 +178,7 @@ describe("Mistakes and Tricky Words", () => {
     await screen.findByRole("group", { name: "Rocket" });
     await createActiveList(["Rocket", "Cat", "Dog"]);
 
-    // On the Child Device, Cat is cleared (2 correct in a row since its Mistake) and Rocket is still Tricky.
+    // On the Play Device, Cat is cleared (2 correct in a row since its Mistake) and Rocket is still Tricky.
     await joinedDevice(serverFetch(kv), childCode, "/match");
     await pair("Cat", hebrewOf("Dog"));
     await pair("Cat", hebrewOf("Cat"));
@@ -230,7 +232,7 @@ describe("Mistakes and Tricky Words", () => {
   });
 });
 
-describe("Progress while the Child Device is offline", () => {
+describe("Progress while the Play Device is offline", () => {
   afterEach(() => { cleanup(); localStorage.clear(); progressWrites = []; });
 
   it("keeps playing offline, then sends the progress in order once back online, nothing lost or doubled", async () => {
@@ -257,10 +259,13 @@ describe("Progress while the Child Device is offline", () => {
     online = true;
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(progressWrites).toHaveLength(3));
+    // Each write names the Child it was given for.
+    const read = await callApi(kv)("GET", "/api/family", { code: childCode });
+    const childId = ((await read.json()) as { children: { child: { id: string } }[] }).children[0].child.id;
     expect(progressWrites).toEqual([
-      { word: "dog", correctStreak: 0 },
-      { word: "dog", correctStreak: 1 },
-      { word: "cat", correctStreak: 0 },
+      { childId, word: "dog", correctStreak: 0 },
+      { childId, word: "dog", correctStreak: 1 },
+      { childId, word: "cat", correctStreak: 0 },
     ]);
     await waitFor(() => expect(screen.queryByRole("status", { name: "Offline" })).toBeNull());
 
@@ -269,7 +274,7 @@ describe("Progress while the Child Device is offline", () => {
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(progressWrites).toHaveLength(3);
 
-    await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(listRow("Test")).getByText("🔁 Dog, Cat")).toBeTruthy();
+    await joinedDevice(serverFetch(kv), parentCode, "/progress");
+    expect(progressListRow("Test").textContent).toMatch(/🔁 2/);
   });
 });

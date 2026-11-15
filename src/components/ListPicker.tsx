@@ -1,7 +1,7 @@
 import { useFamily } from "@/family/FamilyStore";
 import { playableLists } from "@/family/wordLists";
 
-/** Lets a Child Device pick its Active List: All Words or any Word List with enough Words. Hidden while the Active List is locked. */
+/** Lets a Play Device pick its Active List: All Words or any Word List with enough Words. Hidden while the Active List is locked. */
 export default function ListPicker() {
   const { canPickList, wordLists, activeList, pickList } = useFamily();
   const lists = playableLists(wordLists);

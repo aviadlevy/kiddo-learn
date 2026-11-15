@@ -1,10 +1,11 @@
 import type { Context, KV } from "./family";
 import { findRoute } from "./routes";
 
-/** Workers KV held in memory, for tests. */
-export function memoryKV(): KV {
+/** Workers KV held in memory, for tests. `keys` lists what is stored, to check a delete left nothing behind. */
+export function memoryKV(): KV & { keys(): string[] } {
   const data = new Map<string, string>();
   return {
+    keys: () => [...data.keys()],
     get: async (key) => data.get(key) ?? null,
     put: async (key, value) => { data.set(key, value); },
     delete: async (key) => { data.delete(key); },

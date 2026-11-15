@@ -3,11 +3,10 @@ import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
-import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, reopenApp, settled, takeMockTest, tile } from "./test/familyApp";
+import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "Next test" });
-const listRow = (name: string) => within(screen.getByRole("region", { name: "Every Word List" })).getByRole("group", { name });
 
 /** Lets a day pass on every device's clock. */
 const nextDay = () => vi.setSystemTime(new Date(Date.now() + 24 * 60 * 60 * 1000));
@@ -158,8 +157,8 @@ describe("Daily Activity", () => {
 
     // The 9th, at Hard: a Memory game, then two Spelling Words, the first misspelled.
     nextDay();
-    localStorage.setItem("difficulty-level", "hard");
     reopenApp(countingFetch(kv), "/memory");
+    setLevel("hard");
     await playMemory();
     reopenApp(countingFetch(kv), "/spelling");
     spell(true);
@@ -320,8 +319,8 @@ describe("Problem Words", () => {
     fireEvent.click(screen.getByRole("button", { name: "חתול" }));
     await pause(850);
     // At Hard there's no letter-by-letter help, so a misspelled Word finishes as one wrong answer.
-    localStorage.setItem("difficulty-level", "hard");
     reopenApp(countingFetch(kv), "/spelling");
+    setLevel("hard");
     const misspelled = askedWord();
     spell(true);
     await settled(kv);
@@ -339,7 +338,7 @@ describe("Problem Words", () => {
   it("shows only the 10 Words with the most Mistakes", async () => {
     const kv = memoryKV();
     const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
-    // 12 Words with Mistakes, w1 once up to w12 twelve times, as a Child Device would send the day.
+    // 12 Words with Mistakes, w1 once up to w12 twelve times, as a Play Device would send the day.
     const mistakes = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`w${i + 1}`, i + 1]));
     const body = JSON.stringify({ date: "2026-11-08", levels: {}, rounds: {}, mistakes });
     expect((await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body })).status).toBe(204);
@@ -358,5 +357,64 @@ describe("Problem Words", () => {
     await settled(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     expect(within(await screen.findByRole("region", { name: "Problem Words" })).getByText(/אין טעויות ב-30 הימים האחרונים/)).toBeTruthy();
+  });
+});
+
+describe("Several Children", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 8, 10, 0));
+  });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
+
+  const switcher = () => screen.queryByRole("radiogroup", { name: "Child" });
+  const problemRows = () => within(screen.getByRole("region", { name: "Problem Words" })).getAllByRole("listitem").map((li) => li.textContent);
+  const daysPlayed = () => within(screen.getByRole("region", { name: "Activity" })).queryAllByRole("listitem")
+    .map((d) => d.getAttribute("aria-label")).filter((label) => label?.includes("✅"));
+  const scores = () => within(screen.getByRole("region", { name: "Next test" })).queryByRole("img", { name: /ציוני מבחני תרגול/ })?.getAttribute("aria-label") ?? null;
+
+  /** Records for `childId` what a Play Device would send: a Mock Test on `listId` with `wrong` missed, and the day's tally. */
+  async function played(kv: KV, childCode: string, childId: string, listId: string, date: string, wrong: string[]) {
+    const put = async (path: string, body: object) =>
+      expect((await callApi(kv)("PUT", path, { code: childCode, body: JSON.stringify({ childId, ...body }) })).status).toBe(204);
+    await put("/api/family/mock-test", { listId, score: 3 - wrong.length, total: 3, wrong });
+    for (const word of wrong) await put("/api/family/progress", { word, correctStreak: 0 });
+    const mistakes = Object.fromEntries(wrong.map((w) => [w, 1]));
+    await put("/api/family/activity", { date, levels: { easy: { answers: 3, correct: 3 - wrong.length } }, rounds: { mockTest: 1 }, mistakes });
+  }
+
+  it("switching Child shows each Child's own Mock Tests, Tricky Words, Daily Activity and Problem Words", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"], "2026-11-12");
+    const api = callApi(kv);
+    expect((await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊" }) })).status).toBe(201);
+    const { children, lists } = await (await api("GET", "/api/family", { code: parentCode })).json() as { children: { child: { id: string } }[]; lists: { id: string }[] };
+    const [noa, tom] = children.map((c) => c.child.id);
+    await played(kv, childCode, noa, lists[0].id, "2026-11-07", ["dog"]);
+    await played(kv, childCode, tom, lists[0].id, "2026-11-08", ["cat", "sun"]);
+
+    reopenApp(countingFetch(kv), "/progress");
+    await waitFor(() => expect(switcher()).toBeTruthy());
+    const choice = (name: string) => within(switcher()!).getByRole("radio", { name });
+    expect(choice("🧒 Noa").getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(scores()).toBe("ציוני מבחני תרגול: 2/3"));
+    expect(listRow("Test").textContent).toMatch(/🔁 1/);
+    expect(daysPlayed()).toEqual(["7/11 שיחקו ✅"]);
+    expect(problemRows()).toEqual(["Dog · כלב×1🔁"]);
+
+    fireEvent.click(choice("🦊 Tom"));
+    expect(choice("🦊 Tom").getAttribute("aria-checked")).toBe("true");
+    expect(scores()).toBe("ציוני מבחני תרגול: 1/3");
+    expect(listRow("Test").textContent).toMatch(/🔁 2/);
+    expect(daysPlayed()).toEqual(["8/11 שיחקו ✅"]);
+    expect(problemRows().sort()).toEqual(["Cat · חתול×1🔁", "Sun · שמש×1🔁"]);
+  });
+
+  it("with one Child there is no switcher", async () => {
+    const kv = memoryKV();
+    await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
+    reopenApp(countingFetch(kv), "/progress");
+    await screen.findByRole("region", { name: "Every Word List" });
+    expect(switcher()).toBeNull();
   });
 });

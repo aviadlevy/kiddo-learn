@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
-import { familyErrorOf, WordList } from "@/family/transport";
-import { wordKey } from "@/family/wordBank";
+import { familyErrorOf, MockTestResult, WordList } from "@/family/transport";
+import { BankWord, wordKey } from "@/family/wordBank";
 import { isPlainObject } from "@/lib/isPlainObject";
 import { photoRows } from "@/lib/photoRows";
 import { addRows, changeRow, ReviewRow, reviewSave, shownRows, startRows } from "@/lib/reviewRows";
@@ -147,30 +147,29 @@ function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draf
   );
 }
 
-function ListRow({ label, name, detail, mockTest, tricky = [], active, busy, onActivate, onEdit, onDelete }: {
-  label: string; name: string; detail: string; mockTest?: string; tricky?: string[]; active: boolean; busy: boolean;
-  onActivate(): void; onEdit?(): void; onDelete?(): void;
-}) {
+function ListRow({ name, detail, busy, onEdit, onDelete }: { name: string; detail: string; busy: boolean; onEdit(): void; onDelete(): void }) {
   return (
-    <div role="group" aria-label={label} className={`flex flex-wrap items-center gap-2 rounded-xl px-4 py-3 ${active ? "bg-primary/15 ring-2 ring-primary" : "bg-accent/50"}`}>
+    <div role="group" aria-label={name} className="flex flex-wrap items-center gap-2 rounded-xl bg-accent/50 px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-display font-bold text-foreground">{name}</p>
         <p className="text-sm text-muted-foreground">{detail}</p>
-        {mockTest && <p className="text-sm font-semibold text-foreground" dir="ltr">{mockTest}</p>}
-        {tricky.length > 0 && <p className="text-sm font-semibold text-foreground" dir="ltr">{`🔁 ${tricky.join(", ")}`}</p>}
       </div>
-      {active
-        ? <span className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">פעילה</span>
-        : <button onClick={onActivate} disabled={busy} className={smallButton}>הפעלה</button>}
-      {onEdit && <button onClick={onEdit} disabled={busy} className={smallButton}>עריכה</button>}
-      {onDelete && <button onClick={onDelete} disabled={busy} className={`${smallButton} text-destructive`}>מחיקה</button>}
+      <button onClick={onEdit} disabled={busy} className={smallButton}>עריכה</button>
+      <button onClick={onDelete} disabled={busy} className={`${smallButton} text-destructive`}>מחיקה</button>
     </div>
   );
 }
 
-/** Settings → Word Lists: a Parent Device prepares lists and picks the Active List. */
+/** A Mock Test Result as one line, e.g. "📊 8/10 · 2026-11-01 · ❌ Dog, Cat", naming Words as the Word Bank spells them. */
+export function mockTestLine(result: MockTestResult, words: BankWord[]) {
+  const englishOf = new Map(words.map((w) => [wordKey(w.english), w.english]));
+  const wrong = result.wrong.map((key) => englishOf.get(key) ?? key);
+  return [`📊 ${result.score}/${result.total}`, result.date.slice(0, 10), wrong.length > 0 && `❌ ${wrong.join(", ")}`].filter(Boolean).join(" · ");
+}
+
+/** Settings → Word Lists: a Parent Device prepares lists; each Child's Active List is set in their row under Children. */
 export default function WordListsSection() {
-  const { family, words, wordLists, activeList, listLocked, setActiveList, deleteWordList, isTricky, mockTests } = useFamily();
+  const { family, wordLists, deleteWordList } = useFamily();
   // Reopen a list left mid-edit, unless the list it edits is gone.
   const [draft, setDraft] = useState(() => {
     const saved = loadDraft();
@@ -196,16 +195,6 @@ export default function WordListsSection() {
     setBusy(false);
   };
 
-  const englishOf = new Map(words.map((w) => [wordKey(w.english), w.english]));
-  const trickyIn = (list: WordList) => list.words.filter(isTricky).map((key) => englishOf.get(key) ?? key);
-  /** The list's latest Mock Test Result, e.g. "📊 8/10 · 2026-11-01 · ❌ dog, cat". */
-  const mockTestOf = (list: WordList) => {
-    const result = mockTests[list.id];
-    if (!result) return undefined;
-    const wrong = result.wrong.map((key) => englishOf.get(key) ?? key);
-    return [`📊 ${result.score}/${result.total}`, result.date.slice(0, 10), wrong.length > 0 && `❌ ${wrong.join(", ")}`].filter(Boolean).join(" · ");
-  };
-
   const remove = (list: WordList) => {
     if (window.confirm(`למחוק את הרשימה "${list.name}"?`)) run(() => deleteWordList(list.id));
   };
@@ -224,17 +213,10 @@ export default function WordListsSection() {
       {family.role === "parent" && !editing && (
         <div className="flex flex-col gap-2">
           {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
-          <label className="flex items-center gap-2 rounded-xl bg-accent/50 px-4 py-3 font-bold text-foreground">
-            <input type="checkbox" checked={listLocked} disabled={busy} className="h-5 w-5"
-              onChange={(e) => run(() => setActiveList(activeList?.id ?? null, e.target.checked))} />
-            🔒 נעילת הרשימה הפעילה (בלי נעילה הילד/ה בוחר/ת רשימה בעצמו/ה)
-          </label>
-          <ListRow label="All Words" name="🌍 כל המילים" detail={`${words.length} מילים`} active={!activeList} busy={busy}
-            onActivate={() => run(() => setActiveList(null))} />
           {wordLists.map((list) => (
-            <ListRow key={list.id} label={list.name} name={list.name} busy={busy} active={activeList?.id === list.id} tricky={trickyIn(list)} mockTest={mockTestOf(list)}
+            <ListRow key={list.id} name={list.name} busy={busy}
               detail={[`${list.words.length} מילים`, list.testDate && `📅 ${list.testDate}`].filter(Boolean).join(" · ")}
-              onActivate={() => run(() => setActiveList(list.id))} onEdit={() => setEditing(list)} onDelete={() => remove(list)} />
+              onEdit={() => setEditing(list)} onDelete={() => remove(list)} />
           ))}
           <button onClick={() => { setError(null); setEditing("new"); }}
             className="mt-2 rounded-2xl border-2 border-dashed border-primary/30 p-4 font-bold text-primary">➕ רשימה חדשה</button>

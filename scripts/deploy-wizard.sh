@@ -191,7 +191,7 @@ finish() {
 
 TOTAL_STAGES=6
 
-banner "English Fun: first deploy to Cloudflare Pages + KV"
+banner "Kiddo Learn: first deploy to Cloudflare Pages + KV"
 
 stage "Cloudflare account"
 say "Pages and KV both live in a Cloudflare account; the free plan is enough."
@@ -210,7 +210,7 @@ pause "Namespace created? Press Enter."
 stage "Pages project connected to GitHub"
 say "Git integration makes every push to main deploy automatically."
 open_url "https://dash.cloudflare.com/?to=/:account/workers-and-pages/create/pages"
-step "Pages → Connect to Git → authorize GitHub → pick aviadlevy/kiddo-english-trainer."
+step "Pages → Connect to Git → authorize GitHub → pick aviadlevy/kiddo-learn."
 note "If the page offers Workers first, switch to the Pages tab / 'Get started' with Pages."
 step "Production branch: main"
 step "Framework preset: Vite (or None; the two fields below are what matter)"
@@ -240,7 +240,7 @@ pause "The app loads? Press Enter."
 stage "Check on two phones"
 say "Proves the KV binding works in production."
 step "Parent phone: open $PAGES_URL and create a Family."
-step "Child phone: scan the Child Code's QR from the Parent phone and join."
+step "Child phone: scan the Play Code's QR from the Parent phone and join."
 step "Parent phone: make a Word List the Active List; the Child phone should show it."
 note "If creating a Family fails, recheck the FAMILY_KV binding name and that you redeployed."
 step "Then push any commit to main and see a new build appear under Deployments."

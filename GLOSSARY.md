@@ -1,6 +1,6 @@
-# English Fun
+# Kiddo Learn
 
-An English trainer for a Hebrew-speaking child. A parent prepares what to practise; the child plays.
+A learning app for Hebrew-speaking children; English is its first subject. A parent prepares what to practise; the children play.
 
 ## People
 
@@ -9,32 +9,36 @@ The adult who prepares Word Lists, chooses the Active List and may lock it.
 _Avoid_: admin, teacher, user
 
 **Child**:
-The learner who plays the Word Games.
-_Avoid_: kid, student, player, user
+A learner in the Family who plays the Word Games. A Family may have several; only a Parent adds, renames or removes them. Each has their own progress, Active List and Difficulty.
+_Avoid_: kid, student, player, user, profile
 
 **Family**:
-One or more Parents and their Child, sharing one Word Bank, set of Word Lists and progress across their devices.
+One or more Parents and their Children, sharing one Word Bank and set of Word Lists across their devices; each Child's progress is their own.
 _Avoid_: account, household, group
 
 **Parent Code**:
 The secret that joins a device to a Family as a Parent Device.
 _Avoid_: password, pin, admin code
 
-**Child Code**:
-The secret that joins a device to a Family as a Child Device.
-_Avoid_: password, pin, invite
+**Play Code**:
+The one secret, shared by the whole Family, that joins a device to it as a Play Device.
+_Avoid_: Child Code, password, pin, invite
 
 **Join Link**:
-The link that joins a device with a code: the app's address, then `/join#` and the Parent Code or Child Code. A Parent Device shows it as a QR and can share it.
+The link that joins a device with a code: the app's address, then `/join#` and the Parent Code or Play Code. A Parent Device shows it as a QR and can share it.
 _Avoid_: share link, invite link
 
 **Parent Device**:
-A device joined with the Parent Code; it prepares Word Lists. A Family may have several.
+A device joined with the Parent Code; it prepares Word Lists. A Family may have several. A Child may also play on it as the Playing Child; it then records their progress like a Play Device, and only a deliberate hold switches it back to the Parent.
 _Avoid_: admin phone, parent phone
 
-**Child Device**:
-A device joined with the Child Code, used only to play; it records progress and cannot change Word Lists.
-_Avoid_: kid phone, child phone
+**Play Device**:
+A device joined with the Play Code, used only to play; it may be shared by several Children. It records the Playing Child's progress and cannot change Word Lists.
+_Avoid_: Child Device, kid phone, child phone
+
+**Playing Child**:
+The Child a Play Device, or a Parent Device a Child is playing on, is playing as now. The device remembers the last one and greets them by name when the app opens; any Child of the Family can switch to themselves by tapping their name, with no PIN.
+_Avoid_: current user, active profile, logged-in child
 
 **Guest Device**:
 A device not joined to any Family; it plays All Words and keeps its progress to itself.
@@ -61,7 +65,7 @@ A named selection of Words from the Word Bank, optionally with a Test Date. It r
 _Avoid_: test list, set, deck, lesson
 
 **Active List**:
-The one Word List the Word Games currently draw from. The Parent chooses it; while it isn't a Locked List, the Child may pick another Word List (or All Words) on the Child Device, and that pick is the Active List there.
+The one Word List a Child's Word Games currently draw from; each Child has their own. The Parent chooses it; while it isn't a Locked List, the Child may pick another Word List (or All Words) on a Play Device, and that pick is their Active List there.
 _Avoid_: current list, selected list, enabled words
 
 **Locked List**:
@@ -87,7 +91,7 @@ An activity built on the fixed A–Z alphabet or fixed sentences, independent of
 _Avoid_: game (alone)
 
 **Difficulty**:
-The Child's level: easy, medium, hard or expert. It sets how much help a Word Game gives (Clues, Hebrew, locked letters; on expert, Spelling is typed with no letter tiles). On All Words it also filters what Vocabulary, Match and Memory play: each level adds its Words to those of the levels below, and a Word with no level counts as easy. An Active List always plays every Word, and Spelling and the Mock Test are never filtered.
+Each Child's own level, kept on each device the Child plays on (a Play Device, or a Parent Device while the Child plays there): easy, medium, hard or expert. It sets how much help a Word Game gives (Clues, Hebrew, locked letters; on expert, Spelling is typed with no letter tiles). On All Words it also filters what Vocabulary, Match and Memory play: each level adds its Words to those of the levels below, and a Word with no level counts as easy. An Active List always plays every Word, and Spelling and the Mock Test are never filtered.
 _Avoid_: level
 
 ## Progress
@@ -113,7 +117,7 @@ The score and date of one Mock Test on a Word List, with the Words that were wro
 _Avoid_: grade, report
 
 **Daily Activity**:
-The Child's tally of one local day on the Child Device: answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). The device always sends the day's whole totals; the newest 90 days are kept and only a Parent sees them. A Guest Device and a Parent Device record none.
+One Child's tally of one local day on whichever device the Child plays on (a Play Device, or a Parent Device while the Child plays there): answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). Each device always sends its own whole totals for the day, and the server sums the devices; the newest 90 days are kept and only a Parent sees them. A Guest Device, and a Parent Device with no Playing Child, record none.
 _Avoid_: stats, usage, log
 
 **Problem Word**:

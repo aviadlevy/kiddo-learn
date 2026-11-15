@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { createFamily, createList, joinedDevice as childDevice, listRow, listsSection, lockActiveList, openDevice, pickList, reopenApp } from "./test/familyApp";
+import { activeListName, createFamily, createList, joinedDevice as childDevice, listRow, listsSection, lockActiveList, makeActive, openDevice, pickList, reopenApp } from "./test/familyApp";
 import { readPhotos } from "./lib/ocr";
 import type { OcrWord } from "./lib/photoRows";
 import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
@@ -10,7 +10,7 @@ import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
 // The real OCR engine is a phone check; here a photo reads as the recorded worksheet output.
 vi.mock("./lib/ocr", () => ({ readPhotos: vi.fn() }));
 
-/** A Parent Device that created a Family; returns the Child Code for the Child's phone. */
+/** A Parent Device that created a Family; returns the Play Code for the Child's phone. */
 const parentDevice = async (kv: KV) => (await createFamily(kv)).childCode;
 
 /** Creates a Word List on the Parent Device by typing its Words, giving each new Word its Hebrew. */
@@ -30,10 +30,6 @@ async function editBankWord(english: string, newEnglish: string) {
   fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: newEnglish } });
   fireEvent.click(screen.getByRole("button", { name: /שמירה/ }));
   await waitFor(() => expect(screen.queryByPlaceholderText("English")).toBeNull());
-}
-
-async function makeActive(name: string) {
-  fireEvent.click(within(listRow(name)).getByRole("button", { name: "הפעלה" }));
 }
 
 const banner = () => screen.queryByRole("status", { name: "Active List" })?.textContent ?? null;
@@ -106,13 +102,12 @@ describe("Word Lists", () => {
     expect(screen.getByLabelText<HTMLInputElement>("שם הרשימה").value).toBe("");
   });
 
-  it("a Parent ticks Words into a list and makes it active; the Child Device shows the banner and plays only those Words", async () => {
+  it("a Parent ticks Words into a list and makes it active; the Play Device shows the banner and plays only those Words", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await createList("Test Nov 5", ["Dog", "Cat", "Sun"]);
     expect(within(listRow("Test Nov 5")).getByText(/3 מילים/)).toBeTruthy();
     await makeActive("Test Nov 5");
-    await within(listRow("Test Nov 5")).findByText("פעילה");
 
     await childDevice(kv, childCode, "/");
     expect(await screen.findByText("📝 Practising: Test Nov 5 (3 words)")).toBeTruthy();
@@ -132,7 +127,7 @@ describe("Word Lists", () => {
     expect(screen.getByText(/^(כלב|חתול|שמש)$/)).toBeTruthy();
   });
 
-  it("a Parent types a list mixing known and new Words; new Words need Hebrew, then play on the Child Device", async () => {
+  it("a Parent types a list mixing known and new Words; new Words need Hebrew, then play on the Play Device", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
@@ -153,20 +148,18 @@ describe("Word Lists", () => {
     fireEvent.click(save);
     expect(within(await within(listsSection()).findByRole("group", { name: "Typed" })).getByText("3 מילים")).toBeTruthy();
     await makeActive("Typed");
-    await within(listRow("Typed")).findByText("פעילה");
 
     await childDevice(kv, childCode, "/vocabulary");
     for (const word of ["Dog", "Rocket", "Pencil case"]) expect(await screen.findByText(word)).toBeTruthy();
     expect(screen.queryByText("Fish")).toBeNull();
   });
 
-  it("renaming a Word that's in two lists updates both, and the Child Device plays the new name", async () => {
+  it("renaming a Word that's in two lists updates both, and the Play Device plays the new name", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await createList("Monday", ["Dog", "Cat"]);
     await createList("Tuesday", ["Dog", "Sun"]);
     await makeActive("Monday");
-    await within(listRow("Monday")).findByText("פעילה");
     await editBankWord("Dog", "Puppy");
 
     for (const name of ["Monday", "Tuesday"]) {
@@ -281,7 +274,6 @@ describe("Word Lists", () => {
     await parentDevice(kv);
     await typeList("Monday", ["Rocket", "Dog"], { Rocket: "חללית" });
     await makeActive("Monday");
-    await within(listRow("Monday")).findByText("פעילה");
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
 
@@ -316,7 +308,6 @@ describe("Word Lists", () => {
     await createList("Space", ["Sun", "Moon"]);
     await createList("Tiny", ["Fish"]);
     await makeActive("Test");
-    await within(listRow("Test")).findByText("פעילה");
 
     await childDevice(kv, childCode, "/");
     const picker = await screen.findByRole("group", { name: "Pick a list" });
@@ -336,13 +327,12 @@ describe("Word Lists", () => {
     expect(banner()).toBeNull();
   });
 
-  it("a Parent locks the Active List, so the Child Device plays it with no choice", async () => {
+  it("a Parent locks the Active List, so the Play Device plays it with no choice", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await createList("Test", ["Dog", "Cat"]);
     await createList("Space", ["Sun", "Moon"]);
     await makeActive("Test");
-    await within(listRow("Test")).findByText("פעילה");
     await lockActiveList();
 
     await childDevice(kv, childCode, "/");
@@ -359,16 +349,6 @@ describe("Word Lists", () => {
     await childDevice(kv, childCode, "/");
     expect(await screen.findByText(/^📝 Practising: All Words \(\d+ words\) 🔒$/)).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
-  });
-
-  it("refuses to make a list with 1 Word active", async () => {
-    const kv = memoryKV();
-    await parentDevice(kv);
-    await createList("Tiny", ["Dog"]);
-    await makeActive("Tiny");
-
-    expect((await within(listsSection()).findByRole("alert")).textContent).toContain("לפחות 2");
-    expect(within(listRow("All Words")).getByText("פעילה")).toBeTruthy();
   });
 
   it("edits a list: rename and change its Words", async () => {
@@ -392,25 +372,17 @@ describe("Word Lists", () => {
     const childCode = await parentDevice(kv);
     await createList("Test", ["Dog", "Cat"]);
     await makeActive("Test");
-    await within(listRow("Test")).findByText("פעילה");
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(within(listRow("Test")).getByRole("button", { name: "מחיקה" }));
 
-    await within(listRow("All Words")).findByText("פעילה");
+    await waitFor(() => expect(activeListName()).toBe("🌍 כל המילים"));
     expect(within(listsSection()).queryByRole("group", { name: "Test" })).toBeNull();
     await childDevice(kv, childCode, "/vocabulary");
     expect(banner()).toBeNull();
     expect(screen.getByText("Fish")).toBeTruthy();
   });
 
-  it("All Words can't be deleted or edited", async () => {
-    const kv = memoryKV();
-    await parentDevice(kv);
-    expect(within(listRow("All Words")).queryByRole("button", { name: "מחיקה" })).toBeNull();
-    expect(within(listRow("All Words")).queryByRole("button", { name: "עריכה" })).toBeNull();
-  });
-
-  it("a Child Device can't change Word Lists, and a Guest Device is told how to get them", async () => {
+  it("a Play Device can't change Word Lists, and a Guest Device is told how to get them", async () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await childDevice(kv, childCode, "/settings");

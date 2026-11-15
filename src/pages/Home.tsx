@@ -103,7 +103,7 @@ function CardGrid({ items, startDelay = 0 }: { items: typeof learningItems; star
 }
 
 export default function Home() {
-  const { family, activeList } = useFamily();
+  const { activeList, playingChild: greeted } = useFamily();
   return (
     <div className="container mx-auto px-4 py-12">
       <motion.div
@@ -119,10 +119,11 @@ export default function Home() {
           🌟
         </motion.div>
         <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl">
-          !English Fun
+          !Kiddo Learn
         </h1>
+        <p className="mt-2 font-display text-2xl text-primary" dir="rtl">לומדים בכיף</p>
         <p className="mt-4 font-body text-xl text-muted-foreground" dir="rtl">
-          {family.role !== "guest" && <>👋 שלום {family.childNickname}! </>}בואו ללמוד אנגלית בכיף! 🎉
+          {greeted && <>👋 שלום {greeted.nickname} {greeted.emoji}! </>}בואו ללמוד אנגלית בכיף! 🎉
         </p>
       </motion.div>
 

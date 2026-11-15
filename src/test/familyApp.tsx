@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import App from "@/App";
-import { createDeviceTransport } from "@/family/transport";
+import { createDeviceTransport, type Level } from "@/family/transport";
 import { fakeFetch } from "../../server/testServer";
 import type { KV } from "../../server/family";
 
@@ -30,19 +30,23 @@ export function openDevice(server: Server, route = "/settings") {
 const CODE = /^[0-9a-z]{4}(-[0-9a-z]{4}){6}$/;
 
 /** The code a Parent Device shows as text under its QR. */
-export const shownCode = (name: "Parent Code" | "Child Code") =>
+export const shownCode = (name: "Parent Code" | "Play Code") =>
   within(screen.getByRole("figure", { name })).getByText(CODE).textContent!;
 
 export const listsSection = () => screen.getByRole("region", { name: "Word Lists" });
 export const listRow = (name: string) => within(listsSection()).getByRole("group", { name });
+/** A Child's row under Children on a Parent Device's Settings. */
+export const childRow = (nickname: string) => within(screen.getByRole("region", { name: "Children" })).getByRole("group", { name: nickname });
+/** A Word List's row on the Progress page, for the Child it shows. */
+export const progressListRow = (name: string) => within(screen.getByRole("region", { name: "Every Word List" })).getByRole("group", { name });
 
 /** A Parent Device that created a Family for "Noa", left on Settings; returns both codes. */
 export async function createFamily(server: Server, nickname = "Noa") {
   openDevice(server);
   fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
   fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-  await screen.findByRole("figure", { name: "Child Code" });
-  return { parentCode: shownCode("Parent Code"), childCode: shownCode("Child Code") };
+  await screen.findByRole("figure", { name: "Play Code" });
+  return { parentCode: shownCode("Parent Code"), childCode: shownCode("Play Code") };
 }
 
 /** A Family whose Active List is "Test" with `words`, ticked from the Word Bank; returns its codes. */
@@ -65,21 +69,33 @@ export async function createList(name: string, words: string[], testDate?: strin
   await within(listsSection()).findByRole("group", { name });
 }
 
+/** The first Child's row in a Parent Device's Settings, where their Active List and lock are set. */
+const firstChildRow = () => within(screen.getByRole("region", { name: "Children" })).getAllByRole("group")[0];
+const activeListSelect = () => within(firstChildRow()).getByRole<HTMLSelectElement>("combobox", { name: "רשימה פעילה" });
+/** The first Child's Active List as their row shows it: a list's name, or "🌍 כל המילים". */
+export const activeListName = () => activeListSelect().selectedOptions[0].textContent;
+
+/** On a Parent Device's Settings, makes the Word List `name` the first Child's Active List and waits for it to take. */
+export async function makeActive(name: string) {
+  const option = within(activeListSelect()).getByRole<HTMLOptionElement>("option", { name });
+  fireEvent.change(activeListSelect(), { target: { value: option.value } });
+  await waitFor(() => expect(activeListName()).toBe(name));
+}
+
 /** On a Parent Device's Settings, creates the Word List "Test" with `words` from the Word Bank and makes it the Active List. */
 export async function createActiveList(words: string[], testDate?: string) {
   await createList("Test", words, testDate);
-  fireEvent.click(within(listRow("Test")).getByRole("button", { name: "הפעלה" }));
-  await within(listRow("Test")).findByText("פעילה");
+  await makeActive("Test");
 }
 
-/** On a Child Device's Home, picks the Active List by its button's name. */
+/** On a Play Device's Home, picks the Active List by its button's name. */
 export async function pickList(name: string) {
   fireEvent.click(within(await screen.findByRole("group", { name: "Pick a list" })).getByRole("button", { name }));
 }
 
-/** On a Parent Device's Settings, locks or unlocks the Active List. */
+/** On a Parent Device's Settings, locks the first Child's Active List. */
 export async function lockActiveList() {
-  const lock = within(listsSection()).getByRole<HTMLInputElement>("checkbox", { name: /נעילת הרשימה הפעילה/ });
+  const lock = within(firstChildRow()).getByRole<HTMLInputElement>("checkbox", { name: /נעילת הרשימה הפעילה/ });
   fireEvent.click(lock);
   await waitFor(() => expect(lock.checked).toBe(true));
 }
@@ -87,7 +103,8 @@ export async function lockActiveList() {
 /** Opens a device joined with `code` to Noa's Family, on `route`. */
 export async function joinedDevice(server: Server, code: string, route: string) {
   openDevice(server, `/join#${code}`);
-  await screen.findByText(/שלום Noa/);
+  // Joined: the nav bar shows who's playing (the Parent, on a Parent Device), or a Play Device asks.
+  await waitFor(() => expect(screen.queryByRole("button", { name: /^משחק\/ת עכשיו/ }) ?? screen.queryByRole("dialog", { name: "מי משחק/ת?" })).toBeTruthy());
   reopenApp(server, route);
 }
 
@@ -138,7 +155,7 @@ export const tile = (letter: string) => screen.getAllByRole("button", { name: le
 export const askedWord = () => Object.keys(HEBREW).find((english) => screen.queryByText(HEBREW[english]))!;
 
 /**
- * On a Child Device's Home, runs a whole Mock Test on Words among Dog, Cat and Sun, spelling the Words in `misspell` backwards;
+ * On a Play Device's Home, runs a whole Mock Test on Words among Dog, Cat and Sun, spelling the Words in `misspell` backwards;
  * returns the Words in the order asked. Online, waits until the server `kv` saved the result (the device talks through `countingFetch`).
  */
 export async function takeMockTest(kv: KV, misspell: string[] = [], { online = true } = {}) {
@@ -152,7 +169,18 @@ export async function takeMockTest(kv: KV, misspell: string[] = [], { online = t
     for (const letter of misspell.includes(english) ? letters.reverse() : letters) fireEvent.click(tile(letter));
     fireEvent.click(screen.getByRole("button", { name: /הבא|סיום/ }));
   }
-  // The result reaches the server through the Child Device's progress queue.
+  // The result reaches the server through the Play Device's progress queue.
   if (online) await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
   return asked;
 }
+
+const LEVEL_NAMES: Record<Level, string> = { easy: "קל", medium: "בינוני", hard: "קשה", expert: "מומחה" };
+/** The Difficulty buttons, opening their section if it's closed. */
+function levelButtons() {
+  if (!screen.queryByRole("button", { name: /בינוני/ })) fireEvent.click(screen.getByRole("button", { name: "רמת קושי" }));
+  return screen.getAllByRole("button").filter((b) => Object.values(LEVEL_NAMES).some((name) => b.textContent!.endsWith(name)));
+}
+/** Chooses a Difficulty on a page that shows the Difficulty buttons. */
+export const setLevel = (level: Level) => fireEvent.click(levelButtons().find((b) => b.textContent!.endsWith(LEVEL_NAMES[level]))!);
+/** The Hebrew name of the chosen Difficulty. */
+export const level = () => Object.values(LEVEL_NAMES).find((name) => levelButtons().find((b) => b.getAttribute("aria-pressed") === "true")!.textContent!.endsWith(name));
