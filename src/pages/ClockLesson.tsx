@@ -1,0 +1,24 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import ClockFace from "@/math/ClockFace";
+import { sayHour } from "@/math/clock";
+import { speakHebrew } from "@/lib/speech";
+
+/** The Clock Lesson at /math/clock: the Child moves the hour hand and sees and hears the time. No right or wrong answers. */
+export default function ClockLesson() {
+  const [hour, setHour] = useState(12);
+  const move = (h: number) => {
+    setHour(h);
+    speakHebrew(`השעה ${sayHour(h)}`);
+  };
+
+  return (
+    <section aria-label="Clock Lesson" dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
+      <h1 className="font-display text-3xl font-bold text-foreground">🕰️ השעון</h1>
+      <p className="font-body text-lg text-muted-foreground">הזיזו את המחוג הקצר</p>
+      <ClockFace hour={hour} onHourChange={move} />
+      <p role="status" aria-label="Time" dir="ltr" className="font-display text-6xl font-bold text-primary">{hour}:00</p>
+      <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow">🏠 חזרה לחשבון</Link>
+    </section>
+  );
+}

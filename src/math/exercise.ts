@@ -12,6 +12,8 @@ interface ExerciseBase {
   show: string;
   /** The Hebrew sentence read aloud: digits stay digits, operators become words. */
   spoken: string;
+  /** A clock face at this whole hour (1-12), shown with the Exercise. */
+  clock?: number;
 }
 
 /** An Exercise answered on the number pad. */
@@ -20,11 +22,18 @@ export interface NumberExercise extends ExerciseBase {
   answer: number;
 }
 
+/** An Exercise answered by tapping one of a few choices (e.g. clock times "3:00"). */
+export interface ChoiceExercise extends ExerciseBase {
+  kind: "choice";
+  choices: string[];
+  answer: string;
+}
+
 /**
- * One Math question, by answer kind. A new kind (comparison, quotient-and-remainder, fraction, choice)
+ * One Math question, by answer kind. A new kind (comparison, quotient-and-remainder, fraction)
  * adds its interface to this union, a case to `isCorrect`, and an input to AnswerInput.
  */
-export type Exercise = NumberExercise;
+export type Exercise = NumberExercise | ChoiceExercise;
 export type AnswerKind = Exercise["kind"];
 /** What a Child answers to an Exercise of kind K. */
 export type Given<K extends AnswerKind = AnswerKind> = Extract<Exercise, { kind: K }>["answer"];
@@ -33,6 +42,7 @@ export type Given<K extends AnswerKind = AnswerKind> = Extract<Exercise, { kind:
 export function isCorrect(exercise: Exercise, given: Given): boolean {
   switch (exercise.kind) {
     case "number":
+    case "choice":
       return given === exercise.answer;
   }
 }

@@ -30,6 +30,12 @@ export default function MathHub() {
         </>
       )}
       {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
+      {grade === 1 && (
+        <div className="mt-6 w-full">
+          <h2 className="mb-6 font-display text-3xl font-bold text-foreground">📘 למידה</h2>
+          <CardGrid items={[{ to: "/math/clock", emoji: "🕰️", title: "השעון", titleEn: "", description: "", color: "bg-fun-blue" }]} />
+        </div>
+      )}
       {topics.length > 0 && (
         <div className="mt-6 w-full">
           <h2 className="mb-6 font-display text-3xl font-bold text-foreground">🎮 תרגול</h2>
