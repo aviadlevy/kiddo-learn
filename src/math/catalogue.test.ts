@@ -2,10 +2,15 @@ import { describe, it, expect } from "vitest";
 import { allTopics, topicById, topicsForGrade } from "./catalogue";
 import { isCorrect, type NumberExercise } from "./exercise";
 import { draw } from "@/test/seededRandom";
+import { TOPIC_IDS } from "./topicIds";
 
 const HEBREW = /[֐-׿]/;
 
 describe("The Topic catalogue", () => {
+  it("lists every Topic's id, in catalogue order, where the server reads them", () => {
+    expect(allTopics.map((t) => t.id)).toEqual(TOPIC_IDS);
+  });
+
   it("Topic ids are unique", () => {
     const ids = allTopics.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);

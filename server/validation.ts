@@ -2,7 +2,7 @@
 import { isDate } from "../src/family/dates";
 import { GAMES, GRADES, LEVELS, MAX_DAY_MISTAKES, wordKey, type Grade } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
-import { allTopics, mathRoundIds } from "../src/math/catalogue";
+import { MATH_ROUND_IDS, TOPIC_IDS } from "../src/math/topicIds";
 import type { DailyActivity, Word, WordKind } from "./types";
 
 /** A request the API refuses, with the HTTP status and message to answer with. */
@@ -164,7 +164,7 @@ export function readDailyActivity(body: Record<string, unknown>): { deviceId?: s
   const activity: DailyActivity = { levels, rounds, mistakes };
   if (body.math !== undefined) {
     const math = readKeyed(body.math, ["topics", "rounds"], "math");
-    activity.math = { topics: readTallies(math.topics, allTopics.map((t) => t.id), "math.topics"), rounds: readCounts(math.rounds, mathRoundIds, "math.rounds") };
+    activity.math = { topics: readTallies(math.topics, TOPIC_IDS, "math.topics"), rounds: readCounts(math.rounds, MATH_ROUND_IDS, "math.rounds") };
   }
   return { deviceId, date, activity };
 }
@@ -173,8 +173,8 @@ export function readDailyActivity(body: Record<string, unknown>): { deviceId?: s
 const readTallies = (raw: unknown, known: readonly string[], field: string) =>
   Object.fromEntries(Object.entries(readKeyed(raw, known, field)).map(([key, v]) => {
     const counts = isPlainObject(v) ? v : {};
-    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
-    return [key, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
+    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, `${field}.answers`);
+    return [key, { answers, correct: readInt(counts.correct, 0, answers, `${field}.correct`) }];
   }));
 
 /** Counts keyed by `known` keys, or 400. */

@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { memoryKV, callApi } from "./testServer";
 import { vocabularyWords } from "../src/data/learningData";
-import { allTopics, mathRoundIds } from "../src/math/catalogue";
+import { MATH_ROUND_IDS, TOPIC_IDS } from "../src/math/topicIds";
 
 async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
   const res = await api("POST", "/api/family", { body: JSON.stringify({ nickname }) });
@@ -848,18 +848,20 @@ describe("Daily Activity API", () => {
     });
 
     it.each([
-      ["an unknown Topic's answers", { topics: { chess: { answers: 1, correct: 1 } }, rounds: {} }],
-      ["an unknown Topic's rounds", { topics: {}, rounds: { chess: 1 } }],
-      ["a Clock Lesson's answers", { topics: { "clock-lesson": { answers: 1, correct: 1 } }, rounds: {} }],
-      ["more correct answers than answers", { topics: { "add-subtract-10": { answers: 1, correct: 2 } }, rounds: {} }],
-      ["a negative round count", { topics: {}, rounds: { "add-subtract-10": -1 } }],
-      ["a count past the bound", { topics: { "add-subtract-10": { answers: 100_001, correct: 0 } }, rounds: {} }],
-      ["a Math part that isn't an object", []],
-      ["Topics that aren't an object", { topics: [], rounds: {} }],
-    ])("rejects %s", async (_, m) => {
+      ["an unknown Topic's answers", { topics: { chess: { answers: 1, correct: 1 } }, rounds: {} }, "math.topics"],
+      ["an unknown Topic's rounds", { topics: {}, rounds: { chess: 1 } }, "math.rounds"],
+      ["a Clock Lesson's answers", { topics: { "clock-lesson": { answers: 1, correct: 1 } }, rounds: {} }, "math.topics"],
+      ["more correct answers than answers", { topics: { "add-subtract-10": { answers: 1, correct: 2 } }, rounds: {} }, "math.topics"],
+      ["a negative round count", { topics: {}, rounds: { "add-subtract-10": -1 } }, "math.rounds"],
+      ["a count past the bound", { topics: { "add-subtract-10": { answers: 100_001, correct: 0 } }, rounds: {} }, "math.topics"],
+      ["a Math part that isn't an object", [], "math"],
+      ["Topics that aren't an object", { topics: [], rounds: {} }, "math.topics"],
+    ])("rejects %s, naming the field", async (_, m, field) => {
       const api = callApi(memoryKV());
       const { childCode } = await createFamily(api);
-      expect((await save(api, childCode, day(m))).status).toBe(400);
+      const res = await save(api, childCode, day(m));
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toMatch(new RegExp(`^${field.replace(".", "\\.")}\\b`));
     });
   });
 
@@ -928,8 +930,8 @@ describe("Daily Activity API", () => {
       mistakes: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${i}`.padStart(60, "a"), most])),
       // Every Topic of every Grade, and the Clock Lesson.
       math: {
-        topics: Object.fromEntries(allTopics.map((t) => [t.id, { answers: most, correct: most }])),
-        rounds: Object.fromEntries(mathRoundIds.map((id) => [id, most])),
+        topics: Object.fromEntries(TOPIC_IDS.map((id) => [id, { answers: most, correct: most }])),
+        rounds: Object.fromEntries(MATH_ROUND_IDS.map((id) => [id, most])),
       },
     };
     expect((await save(api, childCode, body)).status).toBe(204);
