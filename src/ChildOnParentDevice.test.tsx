@@ -27,6 +27,8 @@ async function playAs(nickname: string) {
   fireEvent.click(playingButton());
   fireEvent.click(within(picker()).getByRole("button", { name: new RegExp(nickname) }));
   await waitFor(() => expect(playingButton().textContent).toContain(nickname));
+  // Games deal from the Active List, which the device knows only once a read has come back.
+  await waitFor(() => expect(screen.getByRole("status", { name: "Active List" }).textContent).toContain("Animals"));
 }
 
 /** In Match, pairs an English Word with a wrong Hebrew one. */
