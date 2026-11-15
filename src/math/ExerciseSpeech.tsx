@@ -39,10 +39,10 @@ export function useMathMute(): [muted: boolean, toggle: () => void] {
 export default function ExerciseSpeech({ spoken, muted, onToggleMute }: { spoken: string; muted: boolean; onToggleMute(): void }) {
   const hasVoice = useHebrewVoice();
 
-  // Queued, so a "כל הכבוד" for the previous Exercise finishes first.
+  // Queued, so a "כל הכבוד" for the previous Exercise finishes first. Not on `muted`: turning 🔇 off doesn't read the shown Exercise again.
   useEffect(() => {
     if (hasVoice && !muted) speakHebrew(spoken, { queue: true });
-  }, [hasVoice, muted, spoken]);
+  }, [hasVoice, spoken]);
 
   if (!hasVoice) return null;
   return (

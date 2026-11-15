@@ -152,6 +152,17 @@ describe("Hebrew voice in Math", () => {
     expect(mute().getAttribute("aria-checked")).toBe("true");
   });
 
+  it("turning 🔇 off doesn't read the shown Exercise again; the next one is read", async () => {
+    speech.voices = [HEBREW];
+    await guestRound();
+    fireEvent.click(mute());
+    fireEvent.click(mute());
+    expect(mute().getAttribute("aria-checked")).toBe("false");
+    expect(speech.texts()).toEqual([spokenNow()]);
+    answer(rightAnswer());
+    expect(speech.texts()).toEqual([expect.any(String), "כל הכבוד", spokenNow()]);
+  });
+
   it("🔇 works for the round even when the device's storage refuses writes", async () => {
     speech.voices = [HEBREW];
     await guestRound();
