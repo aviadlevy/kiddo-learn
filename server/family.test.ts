@@ -210,21 +210,44 @@ describe("Several Children", () => {
     expect([noa.progress, tom.progress, noa.mockTests, tom.mockTests]).toEqual([{}, {}, {}, {}]);
   });
 
-  it("Parent writes on a Word List or a Word apply to every Child", async () => {
+  it("saving a list too short is refused when it is any Child's Active List, not only the first's", async () => {
     const { api, parentCode, listId, tomId, put } = await setup();
     await put("/api/family/active", { childId: tomId, listId }, parentCode);
-    // The list is Tom's Active List, so it can't be cut below 2 Words.
     expect((await put(`/api/family/lists/${listId}`, { name: "T", testDate: null, words: ["cat"] }, parentCode)).status).toBe(409);
+    expect((await readFamily(api, parentCode)).lists).toMatchObject([{ words: ["cat", "dog"] }]);
+  });
 
+  it("deleting a Word List resets it for every Child who had it and removes every Child's Mock Test history for it", async () => {
+    const { api, parentCode, listId, tomId, put } = await setup();
+    const other = await api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "U", testDate: null, words: ["cat", "dog"] }) });
+    const otherId = ((await other.json()) as { list: { id: string } }).list.id;
+    for (const childId of [undefined, tomId]) {
+      await put("/api/family/active", { childId, listId, locked: true }, parentCode);
+      await put("/api/family/mock-test", { childId, listId, score: 2, total: 2, wrong: [] });
+      await put("/api/family/mock-test", { childId, listId: otherId, score: 1, total: 2, wrong: ["cat"] });
+    }
+
+    expect((await api("DELETE", `/api/family/lists/${listId}`, { code: parentCode })).status).toBe(200);
+
+    for (const { child, mockTests, mockTestHistory } of (await readFamily(api, parentCode)).children) {
+      expect(child.activeListId).toBeNull();
+      expect(Object.keys(mockTests)).toEqual([otherId]);
+      expect(Object.keys(mockTestHistory ?? {})).toEqual([otherId]);
+    }
+  });
+
+  it("renaming or merging a Word moves every Child's progress on it", async () => {
+    const { api, parentCode, tomId, put } = await setup();
+    await put("/api/family/progress", { word: "dog", correctStreak: 2 });
     await put("/api/family/progress", { childId: tomId, word: "dog", correctStreak: 1 });
-    await put("/api/family/progress/move", { from: "dog", to: "cat" }, parentCode);
-    await put("/api/family/mock-test", { childId: tomId, listId, score: 2, total: 2, wrong: [] });
-    expect((await readFamily(api, parentCode)).children[1].progress).toEqual({ cat: 1 });
+    await put("/api/family/progress", { childId: tomId, word: "cat", correctStreak: 2 });
 
-    await api("DELETE", `/api/family/lists/${listId}`, { code: parentCode });
-    const tom = (await readFamily(api, parentCode)).children[1];
-    expect(tom.child.activeListId).toBeNull();
-    expect(tom.mockTestHistory).toEqual({});
+    expect((await put("/api/family/progress/move", { from: "dog", to: "cat" }, parentCode)).status).toBe(200);
+
+    const [noa, tom] = (await readFamily(api, parentCode)).children;
+    expect(noa.progress).toEqual({ cat: 2 });
+    // A merge keeps the lower count.
+    expect(tom.progress).toEqual({ cat: 1 });
   });
 });
 
