@@ -1,7 +1,7 @@
 /** Family sync request handling for the Pages Functions in /functions (ADR 0001): who may call, and what each call does. */
 import { vocabularyWords as builtInWords } from "../src/data/learningData";
 import { MAX_CHILDREN, MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
-import { FamilyRecord, FamilyRepository, readFamilyRecord, writeFamilyRecord } from "./repository";
+import { FamilyRecord, FamilyRepository, LEGACY_DEVICE, readFamilyRecord, writeFamilyRecord } from "./repository";
 import { DEFAULT_CHILD_EMOJI } from "./types";
 import type { Child, ChildState, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
 import { HttpError, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readChildEmoji, readDailyActivity, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
@@ -357,12 +357,12 @@ export async function saveMockTestResult(request: Request, env: Env) {
   return new Response(null, { status: 204 });
 }
 
-/** PUT /api/family/activity {childId?, date, levels, rounds, mistakes}: either code (ADR 0001: a Parent Device records for a Child playing on it). Sets that local day's whole Daily Activity, so a resend can't double-count. */
+/** PUT /api/family/activity {deviceId?, childId?, date, levels, rounds, mistakes}: either code (ADR 0001: a Parent Device records for a Child playing on it). Sets the device's whole tally for that local day, so a resend can't double-count; the Parent reads the devices' sum. */
 export async function saveActivity(request: Request, env: Env) {
   const caller = await authenticate(request, env);
   const body = await readBody(request);
-  const { date, activity } = readDailyActivity(body);
+  const { deviceId = LEGACY_DEVICE, date, activity } = readDailyActivity(body);
   const { id: childId } = await childOf(caller, body.childId);
-  await caller.repo.writeActivity(childId, date, activity, MAX_ACTIVITY_DAYS);
+  await caller.repo.writeActivity(childId, date, deviceId, activity, MAX_ACTIVITY_DAYS);
   return new Response(null, { status: 204 });
 }

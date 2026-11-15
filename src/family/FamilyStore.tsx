@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId } from "./transport";
+import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId, newDeviceId } from "./transport";
 import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
@@ -119,8 +119,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const [removed, setRemoved] = useState(false);
 
   const join = (joined: Membership) => {
-    // A membership without Difficulties is a new one: its Children start at easy.
-    const next = stillPlaying({ ...joined, difficulties: joined.difficulties ?? {} });
+    // A membership without Difficulties is a new one: its Children start at easy; one without a device id gets one.
+    const next = stillPlaying({ ...joined, difficulties: joined.difficulties ?? {}, deviceId: joined.deviceId ?? newDeviceId() });
     transport.saveMembership(next);
     setMembership(next);
     setRemoved(false);
@@ -138,7 +138,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   /** A request that got no answer (no connection, or the server is down) is worth retrying later. */
   const unanswered = (e: unknown) => !(e instanceof FamilyError) || e.status === undefined || e.status >= 500;
 
-  const sendProgressWrite = (code: string, write: ProgressWrite) => {
+  const sendProgressWrite = ({ code, deviceId }: Membership, write: ProgressWrite) => {
     switch (write.kind) {
       case "word": return transport.saveProgress(code, write.childId, write.word, write.correctStreak);
       case "mockTest": {
@@ -147,7 +147,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
       }
       case "activity": {
         const { kind: _, childId, ...tally } = write;
-        return transport.saveActivity(code, childId, tally);
+        return transport.saveActivity(code, childId, deviceId, tally);
       }
     }
   };
@@ -178,7 +178,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
         const current = transport.loadMembership();
         if (!current) return;
         try {
-          await sendProgressWrite(current.code, next);
+          await sendProgressWrite(current, next);
           if (next.kind === "activity") lastTallySent.current = Date.now();
           if (readsUnderWay.current > 0) sentDuringRead.current.push(next);
           setOffline(false);

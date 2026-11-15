@@ -745,6 +745,45 @@ describe("Daily Activity API", () => {
     expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": later, "2026-11-09": tally });
   });
 
+  it("each device sends its own whole tally for a Child's day, and the Parent reads the devices' sum", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode, childCode } = await createFamily(api);
+    const childId = await firstChildId(api, parentCode);
+    const parentDevice = { levels: { easy: { answers: 1, correct: 1 }, medium: { answers: 3, correct: 2 } }, rounds: { match: 2, spelling: 1 }, mistakes: { dog: 1, cat: 4 } };
+    await save(api, childCode, { deviceId: "play-1", date: "2026-11-08", ...tally });
+    await save(api, parentCode, { deviceId: "parent-1", childId, date: "2026-11-08", ...parentDevice });
+    // A resend from either device replaces that device's tally.
+    await save(api, childCode, { deviceId: "play-1", date: "2026-11-08", ...tally });
+    await save(api, parentCode, { deviceId: "parent-1", childId, date: "2026-11-08", ...parentDevice });
+    expect((await read(api, parentCode)).activity).toEqual({
+      "2026-11-08": {
+        levels: { easy: { answers: 6, correct: 5 }, medium: { answers: 3, correct: 2 }, hard: { answers: 2, correct: 0 } },
+        rounds: { match: 3, memory: 2, spelling: 1 },
+        mistakes: { dog: 3, "ice cream": 1, cat: 4 },
+      },
+    });
+  });
+
+  it("a day kept before devices were told apart reads as one device's tally, and adds to a new device's", async () => {
+    const kv = memoryKV();
+    const api = callApi(kv);
+    const { parentCode, childCode } = await createFamily(api);
+    await save(api, childCode, { date: "2026-11-09", ...tally });
+    const activityKey = kv.keys().find((k) => k.endsWith(":activity"))!;
+    await kv.put(activityKey, JSON.stringify({ "2026-11-08": tally }));
+    expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": tally });
+
+    await save(api, childCode, { deviceId: "play-1", date: "2026-11-08", levels: {}, rounds: { match: 1 }, mistakes: {} });
+    expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": { ...tally, rounds: { match: 2, memory: 2 } } });
+  });
+
+  it.each([["an empty device id", ""], ["a device id too long", "a".repeat(41)], ["a device id with unsafe characters", "a:b/c"], ["a device id that isn't a string", 7]])(
+    "rejects a tally with %s", async (_, deviceId) => {
+      const api = callApi(memoryKV());
+      const { childCode } = await createFamily(api);
+      expect((await save(api, childCode, { deviceId, date: "2026-11-08", ...tally })).status).toBe(400);
+    });
+
   it("keeps only the newest 90 days", async () => {
     const api = callApi(memoryKV());
     const { parentCode, childCode } = await createFamily(api);

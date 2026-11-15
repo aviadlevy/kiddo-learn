@@ -29,6 +29,7 @@ export const MAX_PROGRESS_WORDS = 400;
 export const MAX_MOCK_TEST_HISTORY = 20;
 /** Days of Daily Activity kept, all in one KV item, so a Family read costs one more operation. */
 export const MAX_ACTIVITY_DAYS = 90;
+const DEVICE_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DAYS_AHEAD = 2;
 // Far past any real day's play; only there so a count is bounded.
@@ -141,8 +142,10 @@ function readKeyed(raw: unknown, known: readonly string[], field: string): Recor
   return raw;
 }
 
-/** Reads `{date, levels, rounds, mistakes}`: one local day's whole Daily Activity. */
-export function readDailyActivity(body: Record<string, unknown>): { date: string; activity: DailyActivity } {
+/** Reads `{deviceId?, date, levels, rounds, mistakes}`: one device's whole Daily Activity for a local day. No device id is an older app's write. */
+export function readDailyActivity(body: Record<string, unknown>): { deviceId?: string; date: string; activity: DailyActivity } {
+  if (body.deviceId !== undefined && (typeof body.deviceId !== "string" || !DEVICE_ID.test(body.deviceId))) throw new HttpError(400, "deviceId must be 1-40 letters, digits, - or _");
+  const deviceId = body.deviceId as string | undefined;
   const date = readDate(body.date, "date");
   // Two days' slack covers every timezone; a device whose clock is far ahead would leave a day that sorts newest forever.
   if (Date.parse(date) > Date.now() + MAX_DAYS_AHEAD * DAY_MS) throw new HttpError(400, `date must be at most ${MAX_DAYS_AHEAD} days ahead`);
@@ -156,7 +159,7 @@ export function readDailyActivity(body: Record<string, unknown>): { date: string
   const entries = Object.entries(body.mistakes);
   if (entries.length > MAX_DAY_MISTAKES) throw new HttpError(400, `mistakes can count at most ${MAX_DAY_MISTAKES} Words`);
   const mistakes = Object.fromEntries(entries.map(([word, n]) => [readWordKey(word, "each Mistake's Word"), readInt(n, 0, MAX_DAILY_COUNT, "mistakes")]));
-  return { date, activity: { levels, rounds, mistakes } };
+  return { deviceId, date, activity: { levels, rounds, mistakes } };
 }
 
 /** A list id from the URL; anything that isn't one of ours can't name a list. */
