@@ -33,7 +33,7 @@ function ParentChoice({ current, onChosen }: { current: boolean; onChosen: () =>
 
 /**
  * The "who's playing?" picker: the Family's Children, no PIN, plus the Parent on a Parent Device. Picking one makes them the Playing Child.
- * Without `onClose` it can't be dismissed, for a Child Device that must know who's playing first.
+ * Without `onClose` it can't be dismissed, for a Play Device that must know who's playing first.
  */
 export function WhosPlayingPicker({ onClose }: { onClose?: () => void }) {
   const { family, children, playingChild, playAs } = useFamily();
@@ -61,7 +61,7 @@ export function WhosPlayingPicker({ onClose }: { onClose?: () => void }) {
 
 /**
  * The Playing Child in the nav bar (or the Parent, on a Parent Device); tapping it opens the picker when there's someone to switch to.
- * A Child Device with no Playing Child asks who's playing until one is picked.
+ * A Play Device with no Playing Child asks who's playing until one is picked.
  */
 export function PlayingChild() {
   const { family, children, playingChild } = useFamily();

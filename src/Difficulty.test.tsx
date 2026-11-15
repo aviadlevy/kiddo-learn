@@ -246,11 +246,11 @@ describe("Difficulty per Child", () => {
     expect(level()).toBe("בינוני");
   });
 
-  it("a Child Device saved by the single-Child app keeps its Difficulty for its Child, and a Child added later plays at Easy", async () => {
+  it("a Play Device saved by the single-Child app keeps its Difficulty for its Child, and a Child added later plays at Easy", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
     const family = await (await callApi(kv)("GET", "/api/family", { code: parentCode })).json() as { children: { child: object }[] };
-    // What the app before several Children kept on a Child Device.
+    // What the app before several Children kept on a Play Device.
     cleanup();
     localStorage.clear();
     localStorage.setItem("family-device", JSON.stringify({

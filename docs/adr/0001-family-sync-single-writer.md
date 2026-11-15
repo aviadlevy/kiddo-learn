@@ -11,7 +11,7 @@ Progress history is Child-written and Parent-read: every Mock Test Result is kep
 
 Daily Activity follows the same rule: the Play Device alone writes each local day's whole tally (`PUT /api/family/activity`, the newest 90 days kept in one item), and only a Parent's Family read carries it. Since every write is the day's full totals rather than an increment, a retried send can't double-count, and the Play Device's own tally never needs a server read.
 
-Picking the Active List is not an exception: the Parent writes the Active List and whether it is a Locked List; while it is unlocked, the Child's own pick is kept only on the Play Device and never sent, so the Parent Devices see the Parent's choice (and the Mock Test Results of every list), not the Child's pick.
+Picking the Active List is not an exception: the Parent writes the Active List and whether it is a Locked List; while it is unlocked, the Child's own pick is kept only on the device they play on (a Play Device, or a Parent Device they play on) and never sent, so the Parent Devices see the Parent's choice (and the Mock Test Results of every list), not the Child's pick.
 
 ## Considered Options
 

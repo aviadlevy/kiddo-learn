@@ -1,6 +1,7 @@
 /** How answers change the Child's progress: pure rules the Family store applies on a Child or Guest Device. */
 import type { DayTally, FamilyState, Game, Level, Progress, ProgressWrite } from "./transport";
 import { MAX_DAY_MISTAKES, TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
+import { childById } from "./children";
 
 /** Whether a Word is Tricky in `progress`: it has a Mistake and hasn't since been answered correctly twice in a row. */
 export const isTricky = (progress: Progress, english: string) => isTrickyStreak(progress[wordKey(english)]);
@@ -26,7 +27,7 @@ export function renamed(progress: Progress, from: string, to: string): Progress 
 }
 
 /**
- * What a Child Device keeps after reading its Family. The server's progress wins, since a Parent's rename relabels progress there;
+ * What a Play Device keeps after reading its Family. The server's progress wins, since a Parent's rename relabels progress there;
  * but where a write of the device's own may be missing from the read (still queued, or accepted while the read was under way),
  * the device's own value stands: it is the one progress writer (ADR 0001).
  */
@@ -34,7 +35,7 @@ export function afterRead(read: FamilyState, own: FamilyState, unconfirmed: Prog
   return {
     ...read,
     children: read.children.map((c) => {
-      const mine = own.children.find((o) => o.child.id === c.child.id);
+      const mine = childById(own.children, c.child.id);
       if (!mine) return c;
       const progress = { ...c.progress };
       const mockTests = { ...c.mockTests };
