@@ -58,6 +58,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
       <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
       <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
+      {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
       <p role="math" aria-label="Exercise" dir="ltr" className="font-display text-6xl font-bold text-foreground">{exercise.show}</p>
       <ExerciseSpeech key={index} spoken={exercise.spoken} />
       {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}

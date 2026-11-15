@@ -28,12 +28,15 @@ function answer(n: number) {
 describe("The Math hub's Topics", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
 
-  it("Grade 2 plays Grade 1's Topics; Grade 4 has no Topics yet and shows no cards", async () => {
+  it("Grade 2 plays Grade 1's Topics; Grades 4 and 6 play Grade 4's", async () => {
     guestMathHub("ב׳");
     expect(await screen.findByRole("link", { name: TOPIC })).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: "ד׳" }));
-    expect((await screen.findByRole("status", { name: "Grade" })).textContent).toBe("כיתה ד׳");
-    expect(screen.queryByRole("link", { name: TOPIC })).toBeNull();
+    for (const letter of ["ד׳", "ו׳"]) {
+      fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
+      expect((await screen.findByRole("status", { name: "Grade" })).textContent).toBe(`כיתה ${letter}`);
+      expect(await screen.findByRole("link", { name: /חילוק עם שארית/ })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: TOPIC })).toBeNull();
+    }
   });
 });
 
@@ -106,6 +109,44 @@ describe("A Math round", () => {
     fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
 
     for (let i = 3; i <= 10; i++) press(rightSign());
+    expect(screen.getByRole("status", { name: "Round summary" }).textContent).toContain("8 / 10");
+  });
+
+  it("divides with remainder in two boxes, מנה and שארית, with the same retry and reveal", async () => {
+    guestMathHub("ד׳");
+    fireEvent.click(await screen.findByRole("link", { name: /חילוק עם שארית/ }));
+
+    const boxes = () => screen.getByRole("group", { name: "Quotient and remainder" });
+    const box = (name: string) => within(boxes()).getByRole("button", { name });
+    const rightPair = () => {
+      const [, a, d] = exercise().textContent!.match(/^(\d+) : (\d+) = \?$/)!.map(Number);
+      return [Math.floor(a / d), a % d];
+    };
+    /** Types the quotient into מנה and the remainder into שארית, then checks. */
+    const answerPair = ([quotient, remainder]: number[]) => {
+      for (const [name, n] of [["מנה", quotient], ["שארית", remainder]] as const) {
+        fireEvent.click(box(name));
+        for (const digit of String(n)) fireEvent.click(within(boxes()).getByRole("button", { name: digit }));
+      }
+      fireEvent.click(within(boxes()).getByRole("button", { name: "בדיקה" }));
+    };
+
+    // A right quotient with a wrong remainder is wrong, and allows a retry.
+    const [q, r] = rightPair();
+    answerPair([q, r + 1]);
+    expect(exerciseNumber()).toBe("1 / 10");
+    answerPair([q, r]);
+    expect(exerciseNumber()).toBe("2 / 10");
+
+    const right = rightPair();
+    answerPair([right[0] + 1, right[1]]);
+    answerPair([right[0] + 2, right[1]]);
+    expect(screen.getByText("התשובה הנכונה:")).toBeTruthy();
+    expect([box("מנה").textContent, box("שארית").textContent]).toEqual(right.map(String));
+    expect((within(boxes()).getByRole("button", { name: "1" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
+
+    for (let i = 3; i <= 10; i++) answerPair(rightPair());
     expect(screen.getByRole("status", { name: "Round summary" }).textContent).toContain("8 / 10");
   });
 });
