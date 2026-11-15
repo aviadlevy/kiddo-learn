@@ -1,6 +1,6 @@
 /** Where a Family's records live in Workers KV, and the only code that reads or writes them. */
 import { DEFAULT_CHILD_EMOJI } from "./types";
-import { isGrade } from "../src/family/rules";
+import { addTally, emptyMath, isGrade } from "../src/family/rules";
 import type { Child, DailyActivity, FamilyWordBank, KV, Level, LevelTally, MockTestResult, Progress, Word, WordKind, WordList } from "./types";
 
 /** A Family's own record: its code hashes and its Children. Never sent to a device. */
@@ -36,17 +36,13 @@ function sumActivity(tallies: DailyActivity[]): DailyActivity {
   const sum: DailyActivity = { levels: {}, rounds: {}, mistakes: {} };
   for (const t of tallies) {
     for (const [level, tally] of Object.entries(t.levels) as [Level, LevelTally][]) {
-      const was = sum.levels[level] ?? { answers: 0, correct: 0 };
-      sum.levels[level] = { answers: was.answers + tally.answers, correct: was.correct + tally.correct };
+      sum.levels[level] = addTally(sum.levels[level], tally);
     }
     add(sum.rounds, t.rounds);
     add(sum.mistakes, t.mistakes);
     if (t.math) {
-      const math = (sum.math ??= { topics: {}, rounds: {} });
-      for (const [id, tally] of Object.entries(t.math.topics)) {
-        const was = math.topics[id] ?? { answers: 0, correct: 0 };
-        math.topics[id] = { answers: was.answers + tally.answers, correct: was.correct + tally.correct };
-      }
+      const math = (sum.math ??= emptyMath());
+      for (const [id, tally] of Object.entries(t.math.topics)) math.topics[id] = addTally(math.topics[id], tally);
       add(math.rounds, t.math.rounds);
     }
   }

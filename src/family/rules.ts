@@ -1,5 +1,5 @@
 /** The Family's domain rules, shared by the app and the sync server so both enforce the same numbers. Pure functions only. */
-import type { Game } from "../../server/types";
+import type { Game, LevelTally, MathActivity } from "../../server/types";
 
 /** The Difficulty levels, easiest first. */
 export const LEVELS = ["easy", "medium", "hard", "expert"] as const;
@@ -11,6 +11,13 @@ export const MAX_CHILDREN = 8;
 /** The school years a Child's Grade can be. */
 export const GRADES = [1, 2, 3, 4, 5, 6] as const;
 export const isGrade = (v: unknown): v is number => (GRADES as readonly unknown[]).includes(v);
+
+/** A day's Math with nothing counted yet. */
+export const emptyMath = (): MathActivity => ({ topics: {}, rounds: {} });
+
+/** Two tallies of answers and correct answers added up; a missing one counts as none. */
+export const addTally = (was: LevelTally | undefined, more: LevelTally): LevelTally =>
+  ({ answers: (was?.answers ?? 0) + more.answers, correct: (was?.correct ?? 0) + more.correct });
 
 /** Every game whose finished rounds Daily Activity counts. */
 export const GAMES: readonly Game[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"];

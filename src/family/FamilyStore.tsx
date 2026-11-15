@@ -286,6 +286,12 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     return current && child ? { current, child } : null;
   };
 
+  /** Counts `count` in the Playing Child's tally of today; nothing where no Child is playing. */
+  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally) => {
+    const device = playing();
+    if (device) enqueue(...tallied(device.current, device.child.child.id, count));
+  };
+
   const recordAnswer = (english: string, correct: boolean, level: Level) => {
     if (!transport.loadMembership()) {
       const next = answered(transport.loadGuestProgress(), english, correct);
@@ -307,17 +313,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     );
   };
 
-  const recordRound = (game: Game) => {
-    const device = playing();
-    if (!device) return;
-    enqueue(...tallied(device.current, device.child.child.id, (tally, date) => tallyRound(tally, date, game)));
-  };
+  const recordRound = (game: Game) => recordTally((tally, date) => tallyRound(tally, date, game));
 
-  /** Counts `count` in the Playing Child's tally of today; nothing where no Child is playing. */
-  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally) => {
-    const device = playing();
-    if (device) enqueue(...tallied(device.current, device.child.child.id, count));
-  };
   const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct));
   const recordMathRound = (id: string) => recordTally((tally, date) => tallyMathRound(tally, date, id));
 

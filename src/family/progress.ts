@@ -1,6 +1,6 @@
 /** How answers change the Child's progress: pure rules the Family store applies on a Child or Guest Device. */
 import type { DayTally, FamilyState, Game, Level, Progress, ProgressWrite } from "./transport";
-import { MAX_DAY_MISTAKES, TRICKY_CLEARED, isTrickyStreak, mergedStreak, wordKey } from "./rules";
+import { MAX_DAY_MISTAKES, TRICKY_CLEARED, addTally, emptyMath, isTrickyStreak, mergedStreak, wordKey } from "./rules";
 import { childById } from "./children";
 
 /** Whether a Word is Tricky in `progress`: it has a Mistake and hasn't since been answered correctly twice in a row. */
@@ -51,11 +51,12 @@ export function afterRead(read: FamilyState, own: FamilyState, unconfirmed: Prog
 /** Today's tally so far: `tally` if it is for `date`, else a fresh day. */
 const dayOf = (tally: DayTally | undefined, date: string): DayTally => (tally?.date === date ? tally : { date, levels: {}, rounds: {}, mistakes: {} });
 
+const oneAnswer = (correct: boolean) => ({ answers: 1, correct: correct ? 1 : 0 });
+
 /** The day's tally after one answer about `english` at `level`; a wrong one is a Mistake on that Word. */
 export function tallyAnswer(tally: DayTally | undefined, date: string, level: Level, english: string, correct: boolean): DayTally {
   const day = dayOf(tally, date);
-  const { answers = 0, correct: right = 0 } = day.levels[level] ?? {};
-  const counted = { ...day, levels: { ...day.levels, [level]: { answers: answers + 1, correct: right + (correct ? 1 : 0) } } };
+  const counted = { ...day, levels: { ...day.levels, [level]: addTally(day.levels[level], oneAnswer(correct)) } };
   const key = wordKey(english);
   const room = key in day.mistakes || Object.keys(day.mistakes).length < MAX_DAY_MISTAKES;
   return correct || !room ? counted : { ...counted, mistakes: { ...day.mistakes, [key]: (day.mistakes[key] ?? 0) + 1 } };
@@ -70,15 +71,14 @@ export function tallyRound(tally: DayTally | undefined, date: string, game: Game
 /** The day's tally after one Math answer on the Topic `topicId`. */
 export function tallyMathAnswer(tally: DayTally | undefined, date: string, topicId: string, correct: boolean): DayTally {
   const day = dayOf(tally, date);
-  const math = day.math ?? { topics: {}, rounds: {} };
-  const { answers = 0, correct: right = 0 } = math.topics[topicId] ?? {};
-  return { ...day, math: { ...math, topics: { ...math.topics, [topicId]: { answers: answers + 1, correct: right + (correct ? 1 : 0) } } } };
+  const math = day.math ?? emptyMath();
+  return { ...day, math: { ...math, topics: { ...math.topics, [topicId]: addTally(math.topics[topicId], oneAnswer(correct)) } } };
 }
 
 /** The day's tally after a finished Math round of `id`: a Topic, or the Clock Lesson. */
 export function tallyMathRound(tally: DayTally | undefined, date: string, id: string): DayTally {
   const day = dayOf(tally, date);
-  const math = day.math ?? { topics: {}, rounds: {} };
+  const math = day.math ?? emptyMath();
   return { ...day, math: { ...math, rounds: { ...math.rounds, [id]: (math.rounds[id] ?? 0) + 1 } } };
 }
 

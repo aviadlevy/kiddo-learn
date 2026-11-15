@@ -1,7 +1,7 @@
 /** Stats the Progress page derives on a Parent Device from the Family's read. */
 import type { DailyActivity, Game, Level, LevelTally, MockTestResult, WordList } from "./transport";
 import { localDate } from "./dates";
-import { GAMES, LEVELS } from "./rules";
+import { GAMES, LEVELS, addTally } from "./rules";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -58,7 +58,7 @@ export function topicSummaries(activity: Record<string, DailyActivity>, days: st
     const math = activity[day]?.math;
     for (const [id, t] of Object.entries(math?.topics ?? {})) {
       const was = totals.get(id) ?? { answers: 0, correct: 0, rounds: 0 };
-      totals.set(id, { ...was, answers: was.answers + t.answers, correct: was.correct + t.correct });
+      totals.set(id, { ...was, ...addTally(was, t) });
     }
     for (const [id, n] of Object.entries(math?.rounds ?? {})) {
       const was = totals.get(id) ?? { answers: 0, correct: 0, rounds: 0 };
