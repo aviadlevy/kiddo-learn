@@ -17,8 +17,8 @@ const value = (a: number, op: string, b: number) => (op === "+" ? a + b : a - b)
 describe("Grade 1's Topics", () => {
   it("are listed in school-year order", () => {
     expect(topicsForGrade(1).map((t) => t.id)).toEqual([
-      "counting-20", "compare-100", "before-after", "add-subtract-10", "splits-10",
-      "missing-number", "add-subtract-20", "whole-tens", "crossing-ten", "sequences", "what-time", "word-problems-grade1",
+      "counting-20", "compare-20", "before-after", "add-subtract-10", "splits-10", "missing-number-10",
+      "add-subtract-20", "missing-number-20", "whole-tens", "compare-100", "crossing-ten", "sequences", "what-time", "word-problems-grade1",
     ]);
   });
 });
@@ -33,19 +33,21 @@ describe("Counting to 20", () => {
   });
 });
 
-describe("Compare numbers", () => {
-  const exercises = drawOf("compare-100");
+describe.each([
+  { id: "compare-20", max: 20 },
+  { id: "compare-100", max: 100 },
+])("Compare numbers ($id)", ({ id, max }) => {
+  const exercises = drawOf(id);
 
-  it("answers each pair with its sign, both in 0-100, drawing all three signs and pairs within 20", () => {
+  it(`answers each pair with its sign, both in 0-${max}, drawing all three signs and numbers near the top`, () => {
     for (const e of exercises) {
       const [a, b] = numbers(e.show);
       expect(e.show).toBe(`${a} ◯ ${b}`);
       expect(e.answer).toBe(a < b ? "<" : a > b ? ">" : "=");
-      for (const n of [a, b]) expect(inRange(n, 0, 100)).toBe(true);
+      for (const n of [a, b]) expect(inRange(n, 0, max)).toBe(true);
     }
     expect(new Set(exercises.map((e) => e.answer))).toEqual(new Set(["<", "=", ">"]));
-    expect(exercises.some((e) => numbers(e.show).every((n) => n <= 20))).toBe(true);
-    expect(exercises.some((e) => numbers(e.show).some((n) => n > 20))).toBe(true);
+    expect(exercises.some((e) => numbers(e.show).some((n) => n > max / 2))).toBe(true);
   });
 
   it("checks a sign", () => {
@@ -81,10 +83,13 @@ describe("Splits of 10", () => {
   });
 });
 
-describe("Missing number", () => {
-  const exercises = drawOf("missing-number");
+describe.each([
+  { id: "missing-number-10", max: 10 },
+  { id: "missing-number-20", max: 20 },
+])("Missing number ($id)", ({ id, max }) => {
+  const exercises = drawOf(id);
 
-  it("is solvable by its answer, within 20, with = on either side", () => {
+  it(`is solvable by its answer, within ${max}, with = on either side`, () => {
     for (const e of exercises) {
       const filled = e.show.replace("?", String(e.answer));
       const [left, right] = filled.split(" = ");
@@ -94,8 +99,9 @@ describe("Missing number", () => {
       };
       expect(evaluate(left)).toBe(evaluate(right));
       expect(e.show.split("?").length).toBe(2);
-      for (const n of numbers(filled)) expect(inRange(n, 0, 20)).toBe(true);
+      for (const n of numbers(filled)) expect(inRange(n, 0, max)).toBe(true);
     }
+    expect(exercises.some((e) => numbers(e.show).some((n) => n > max / 2))).toBe(true);
     expect(exercises.some((e) => /^\d+ = /.test(e.show))).toBe(true);
     expect(exercises.some((e) => / = \d+$/.test(e.show))).toBe(true);
   });

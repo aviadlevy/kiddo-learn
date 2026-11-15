@@ -5,13 +5,15 @@
 export const TOPIC_IDS: readonly string[] = [
   // Grade 1
   "counting-20",
-  "compare-100",
+  "compare-20",
   "before-after",
   "add-subtract-10",
   "splits-10",
-  "missing-number",
+  "missing-number-10",
   "add-subtract-20",
+  "missing-number-20",
   "whole-tens",
+  "compare-100",
   "crossing-ten",
   "sequences",
   "what-time",

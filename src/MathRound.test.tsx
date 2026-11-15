@@ -112,7 +112,7 @@ describe("A Math round", () => {
 
   it("compares two numbers with the < = > buttons, with the same retry and reveal", async () => {
     guestMathHub("א׳");
-    fireEvent.click(await screen.findByRole("link", { name: /השוואת מספרים/ }));
+    fireEvent.click(await screen.findByRole("link", { name: /השוואת מספרים עד 20/ }));
 
     const signs = () => screen.getByRole("group", { name: "Compare" });
     const rightSign = () => {

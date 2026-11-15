@@ -1,13 +1,12 @@
-import { pick, randomInt, type Topic } from "../exercise";
+import { randomInt, type Topic } from "../exercise";
 
-/** Grade 1: a missing number within 10 or 20, the = on either side (`? + 3 = 10`, `15 = 19 − ?`). */
-export const missingNumber: Topic = {
-  id: "missing-number",
-  name: "המספר החסר",
+/** Grade 1: a missing number within `max`, the = on either side (`? + 3 = 10`, `15 = 19 − ?`). */
+const missingNumberWithin = (max: number): Topic => ({
+  id: `missing-number-${max}`,
+  name: `המספר החסר עד ${max}`,
   emoji: "❓",
   kind: "number",
   generate(random) {
-    const max = pick(random, [10, 20]);
     const plus = random() < 0.5;
     // a op b = c, every number within 0..max.
     const a = randomInt(random, 0, max);
@@ -20,4 +19,9 @@ export const missingNumber: Topic = {
     const show = random() < 0.5 ? `${x} ${op} ${y} = ${z}` : `${z} = ${x} ${op} ${y}`;
     return { kind: "number", show, spoken: `איזה מספר חסר? ${sx} ${word} ${sy} שווה ${sz}`, answer: numbers[blank] };
   },
-};
+});
+
+/** With add and subtract within 10. */
+export const missingNumber10 = missingNumberWithin(10);
+/** With add and subtract within 20. */
+export const missingNumber20 = missingNumberWithin(20);
