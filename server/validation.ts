@@ -1,6 +1,6 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
 import { isDate } from "../src/family/dates";
-import { GAMES, GRADES, LEVELS, MAX_DAY_MISTAKES, wordKey, type Grade } from "../src/family/rules";
+import { GAMES, GRADES, LEVELS, MAX_DAY_MISTAKES, wordKey, isGrade, type Grade } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
 import { MATH_ROUND_IDS, TOPIC_IDS } from "../src/math/topicIds";
 import type { DailyActivity, Word, WordKind } from "./types";
@@ -95,8 +95,11 @@ export function readChildEmoji(body: Record<string, unknown>) {
 }
 
 /** A Child's Grade, 1-6, or undefined when the body has none (an older app), or 400. */
-export const readGrade = (body: Record<string, unknown>) =>
-  body.grade === undefined ? undefined : (readInt(body.grade, GRADES[0], GRADES[GRADES.length - 1], "grade") as Grade);
+export function readGrade(body: Record<string, unknown>): Grade | undefined {
+  if (body.grade === undefined) return undefined;
+  if (!isGrade(body.grade)) throw new HttpError(400, `grade must be a whole number ${GRADES[0]}-${GRADES[GRADES.length - 1]}`);
+  return body.grade;
+}
 
 export function readWordListBody(body: Record<string, unknown>) {
   const name = trimmed(body.name);
