@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import App from "./App";
 
-const routes = ["/", "/letters", "/vocabulary", "/reading", "/memory", "/match", "/spelling", "/settings", "/nope"];
+const routes = ["/", "/english", "/math", "/letters", "/vocabulary", "/reading", "/memory", "/match", "/spelling", "/settings", "/nope"];
 
 describe("every page renders", () => {
   afterEach(() => {
@@ -18,7 +18,7 @@ describe("every page renders", () => {
   });
 
   it("Home greets with the Kiddo Learn heading and its tagline", () => {
-    window.history.pushState({}, "", "/");
+    window.history.pushState({}, "", "/english");
     const { getByRole, getByText } = render(<App />);
     expect(getByRole("heading", { level: 1 }).textContent).toContain("Kiddo Learn");
     expect(getByText("לומדים בכיף")).toBeTruthy();

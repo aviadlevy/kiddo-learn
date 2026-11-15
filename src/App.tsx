@@ -4,6 +4,8 @@ import { FamilyTransport, deviceTransport } from "./family/transport";
 import { DifficultyProvider } from "./context/DifficultyContext";
 import NavBar from "./components/NavBar";
 import Home from "./pages/Home";
+import SubjectPicker from "./pages/SubjectPicker";
+import MathHub from "./pages/MathHub";
 import Letters from "./pages/Letters";
 import Vocabulary from "./pages/Vocabulary";
 import Reading from "./pages/Reading";
@@ -52,7 +54,9 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
           <RemovedNotice />
           <OfflineNotice />
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<SubjectPicker />} />
+            <Route path="/english" element={<Home />} />
+            <Route path="/math" element={<MathHub />} />
             <Route path="/letters" element={<Letters />} />
             <Route path="/vocabulary" element={<Vocabulary />} />
             <Route path="/reading" element={<Reading />} />

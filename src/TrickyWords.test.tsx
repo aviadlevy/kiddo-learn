@@ -127,7 +127,7 @@ describe("Mistakes and Tricky Words", () => {
     fireEvent.click(trickyButton()!);
     expect(trickyButton()?.getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     expect(trickyButton()?.getAttribute("aria-pressed")).toBe("true");
     await pickList("Pets");
     expect(trickyButton()?.getAttribute("aria-pressed")).toBe("false");

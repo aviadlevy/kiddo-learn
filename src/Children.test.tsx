@@ -121,7 +121,7 @@ describe("Each Child's Active List", () => {
     ]);
 
     // Until a Play Device can switch Children, it plays as the first Child.
-    await joinedDevice(kv, childCode, "/");
+    await joinedDevice(kv, childCode, "/english");
     expect((await screen.findByRole("status", { name: "Active List" })).textContent).toBe("📝 Practising: Test (2 words)");
   });
 

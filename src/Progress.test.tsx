@@ -21,7 +21,7 @@ describe("Progress page", () => {
 
   it("the Progress button shows on a Parent Device only", async () => {
     const kv = memoryKV();
-    openDevice(countingFetch(kv), "/");
+    openDevice(countingFetch(kv), "/english");
     expect(progressLink()).toBeNull();
 
     const { childCode } = await createFamily(countingFetch(kv));
@@ -31,7 +31,7 @@ describe("Progress page", () => {
     expect(screen.getByText(/עוד אין נתונים/)).toBeTruthy();
     expect(nextTest()).toBeNull();
 
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     expect(progressLink()).toBeNull();
   });
 
@@ -42,13 +42,13 @@ describe("Progress page", () => {
     await createList("Past", ["Dog", "Sun"], "2026-11-01");
     await createList("Later", ["Cat", "Sun"], "2026-12-01");
 
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv, ["Dog", "Cat"]);
     nextDay();
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     await takeMockTest(kv);
     nextDay();
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     // Dog and Cat are now answered right twice in a row, so only Sun stays Tricky.
     await takeMockTest(kv, ["Sun"]);
 
@@ -71,9 +71,9 @@ describe("Progress page", () => {
   it("the trend arrow points up after a better Mock Test, and is level after an equal one", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv, ["Dog"]);
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     await takeMockTest(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
@@ -82,7 +82,7 @@ describe("Progress page", () => {
     // No list has a Test Date ahead, so there's no next test.
     expect(nextTest()).toBeNull();
 
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "Every Word List" });
@@ -151,7 +151,7 @@ describe("Daily Activity", () => {
     // The 8th, at Easy: a Match round all right, then a Mock Test with Dog wrong.
     await joinedDevice(countingFetch(kv), childCode, "/match");
     playMatchRound();
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     await takeMockTest(kv, ["Dog"]);
     await settled(kv);
 
@@ -233,7 +233,7 @@ describe("Daily Activity", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
     const server = flakyServer(kv);
-    await joinedDevice(server.fetchFn, childCode, "/");
+    await joinedDevice(server.fetchFn, childCode, "/english");
     reopenApp(server.fetchFn, "/match", 60_000);
     playMatchRound();
     await settled(kv);
@@ -278,7 +278,7 @@ async function renameWord(english: string, newEnglish: string) {
 }
 const problemWords = () => screen.getByRole("region", { name: "Problem Words" });
 const problemRows = () => within(problemWords()).getAllByRole("listitem").map((li) => li.textContent);
-const home = () => fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+const home = () => fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
 
 describe("Problem Words", () => {
   beforeEach(() => {
@@ -291,12 +291,12 @@ describe("Problem Words", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
     // 30 days before the Parent looks, so a day past the window: Sun wrong, which has aged out.
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv, ["Sun"]);
     await settled(kv);
 
     for (let i = 0; i < 30; i++) nextDay();
-    reopenApp(countingFetch(kv), "/");
+    reopenApp(countingFetch(kv), "/english");
     await takeMockTest(kv, ["Dog", "Cat"]);
     home();
     await takeMockTest(kv, ["Dog"]);

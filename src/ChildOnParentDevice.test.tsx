@@ -43,7 +43,7 @@ describe("A Child plays on a Parent Device", () => {
   it("the Parent picks a Child, who is greeted and whose answers land on their progress", async () => {
     const kv = memoryKV();
     const { parentCode } = await parentDevice(kv);
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
     expect(screen.queryByText(/שלום Noa/)).toBeNull();
 
@@ -62,7 +62,7 @@ describe("A Child plays on a Parent Device", () => {
   it("a Child's day counts what they played on both the Parent Device and their Play Device", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await parentDevice(kv);
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     await playAs("Noa");
     await screen.findByText(/שלום Noa/);
     reopenApp(kv, "/match");
@@ -84,7 +84,7 @@ describe("A Child plays on a Parent Device", () => {
     const { parentCode } = await parentDevice(kv);
     const { deviceId: _, ...saved } = JSON.parse(localStorage.getItem("family-device")!);
     localStorage.setItem("family-device", JSON.stringify({ ...saved, playingChildId: null }));
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     await playAs("Noa");
     await screen.findByText(/שלום Noa/);
     reopenApp(kv, "/match");
@@ -102,7 +102,7 @@ describe("A Child plays on a Parent Device", () => {
   it("a tap on Parent doesn't switch back; holding it for 2 seconds does", async () => {
     const kv = memoryKV();
     await parentDevice(kv);
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     await playAs("Noa");
     fireEvent.click(playingButton());
     expect(parentChoice().getAttribute("aria-label")).toMatch(/החזיקו 2 שניות/);
@@ -131,7 +131,7 @@ describe("A Child plays on a Parent Device", () => {
   it("holding Enter on Parent switches back too, for the keyboard", async () => {
     const kv = memoryKV();
     await parentDevice(kv);
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     await playAs("Noa");
     fireEvent.click(playingButton());
 
@@ -154,7 +154,7 @@ describe("A Child plays on a Parent Device", () => {
   it("as the Parent again, answers record nothing", async () => {
     const kv = memoryKV();
     const { parentCode } = await parentDevice(kv);
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     await playAs("Noa");
     fireEvent.click(playingButton());
     afterDelay(2000, () => fireEvent.pointerDown(parentChoice()));
@@ -172,7 +172,7 @@ describe("A Child plays on a Parent Device", () => {
     const kv = memoryKV();
     const { parentCode } = await parentDevice(kv);
     await callApi(kv)("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "Space", testDate: null, words: ["sun", "moon"] }) });
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
 
@@ -187,7 +187,7 @@ describe("A Child plays on a Parent Device", () => {
   it("while a Child plays, Settings can't edit Word Lists or Children", async () => {
     const kv = memoryKV();
     await parentDevice(kv);
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     await playAs("Noa");
     reopenApp(kv, "/settings");
     expect(await screen.findByText(/המכשיר של Noa/)).toBeTruthy();
