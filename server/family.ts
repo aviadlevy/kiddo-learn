@@ -83,13 +83,18 @@ async function authenticateParent(request: Request, env: Env) {
 
 /**
  * The Child a Child-scoped call names by `childId`, or 404 if they aren't in the caller's Family.
- * No `childId` means the first Child: writes queued by an app from before several Children carry none.
+ * No `childId` from the Play Code means the first Child: writes queued by an app from before several Children carry none.
+ * A Parent Code call must name one (400).
  */
-async function childOf({ repo, family }: Caller, childId: unknown): Promise<Child> {
-  if (childId === undefined) return repo.readChild(family.childIds[0]);
+async function childOf({ repo, family, role }: Caller, childId: unknown): Promise<Child> {
+  if (childId === undefined && role === "child") return repo.readChild(family.childIds[0]);
+  if (childId === undefined) throw new HttpError(400, "childId is required");
   if (typeof childId !== "string" || !family.childIds.includes(childId)) throw new HttpError(404, "No such Child");
   return repo.readChild(childId);
 }
+
+/** The nickname and emoji an Add Child or Edit Child call sets. */
+const readChildFields = (body: Record<string, unknown>) => ({ nickname: readNickname(body), emoji: readChildEmoji(body) });
 
 const readChildren = ({ repo, family }: Caller) => Promise.all(family.childIds.map((id) => repo.readChild(id)));
 
@@ -116,7 +121,7 @@ async function childState({ repo, role }: Caller, child: Child, lists: WordList[
   const [progress, mockTestHistory] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
   const mockTests = Object.fromEntries(Object.entries(mockTestHistory).map(([id, results]) => [id, results[results.length - 1]]));
   const state: ChildState = { child, progress, mockTests };
-  // Only a Parent's read carries history and Daily Activity, so the Child Device's sync stays as small as before.
+  // Only a Parent's read carries history and Daily Activity, so the Play Device's sync stays as small as before.
   return role === "parent" ? { ...state, mockTestHistory, activity: await repo.readActivity(child.id) } : state;
 }
 
@@ -194,7 +199,7 @@ export async function readFamily(request: Request, env: Env) {
 export async function addChild(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const body = await readBody(request);
-  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname: readNickname(body), emoji: readChildEmoji(body), activeListId: null, listLocked: false };
+  const child: Child = { id: randomString(FAMILY_ID_LENGTH), ...readChildFields(body), activeListId: null, listLocked: false };
   requireRoom(caller.family.childIds.length, MAX_CHILDREN, "Children");
   await caller.repo.writeChild(child);
   // shortcut: like the list index, two Parents adding or removing Children in the same instant can drop one update.
@@ -206,9 +211,8 @@ export async function addChild(request: Request, env: Env) {
 /** PUT /api/family/children/:id {nickname, emoji}: Parent Code only. Renames the Child and sets their emoji. */
 export async function updateChild(request: Request, env: Env, childId: unknown) {
   const caller = await authenticateParent(request, env);
-  const body = await readBody(request);
-  const [nickname, emoji] = [readNickname(body), readChildEmoji(body)];
-  await caller.repo.writeChild({ ...(await childOf(caller, childId)), nickname, emoji });
+  const fields = readChildFields(await readBody(request));
+  await caller.repo.writeChild({ ...(await childOf(caller, childId)), ...fields });
   return json(200, await familyState(caller));
 }
 
@@ -262,13 +266,13 @@ export async function deleteWordList(request: Request, env: Env, rawId: unknown)
   return json(200, await familyState(caller));
 }
 
-/** PUT /api/family/active {childId?, listId, locked?}: Parent Code only; null means All Words. Without `locked`, the lock stays as it was. */
+/** PUT /api/family/active {childId, listId, locked?}: Parent Code only; null means All Words. Without `locked`, the lock stays as it was. */
 export async function setActiveList(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const { childId, listId, locked } = await readBody(request);
-  const child = await childOf(caller, childId);
   if (listId === undefined) throw new HttpError(400, "listId must be a list id or null");
   if (locked !== undefined && typeof locked !== "boolean") throw new HttpError(400, "locked must be true or false");
+  const child = await childOf(caller, childId);
   let activeListId: string | null = null;
   if (listId !== null) {
     const list = await readListOf(caller, listId);
