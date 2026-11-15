@@ -572,11 +572,12 @@ describe("Progress API", () => {
     expect(await progress()).toEqual({ dog: 0 });
   });
 
-  it("needs the Child Code: a Parent Code or no code can't write progress", async () => {
+  it("takes progress from the Parent Code too, for a Child playing on a Parent Device; no code can't write", async () => {
     const { api, parentCode, progress } = await setup();
-    expect((await api("PUT", "/api/family/progress", { code: parentCode, body: answer("cat", 0) })).status).toBe(403);
     expect((await api("PUT", "/api/family/progress", { body: answer("cat", 0) })).status).toBe(401);
     expect(await progress()).toEqual({});
+    expect((await api("PUT", "/api/family/progress", { code: parentCode, body: answer("cat", 0) })).status).toBe(204);
+    expect(await progress()).toEqual({ cat: 0 });
   });
 
   it.each([
@@ -671,11 +672,12 @@ describe("Mock Test Result API", () => {
     expect([...keys].filter((k) => k.includes(listId))).toEqual([]);
   });
 
-  it("needs the Child Code", async () => {
+  it("takes a result from either code, but not from no code", async () => {
     const { api, parentCode, listId, mockTests } = await setup();
-    expect((await api("PUT", "/api/family/mock-test", { code: parentCode, body: result(listId, 3, 3, []) })).status).toBe(403);
     expect((await api("PUT", "/api/family/mock-test", { body: result(listId, 3, 3, []) })).status).toBe(401);
     expect(await mockTests()).toEqual({});
+    expect((await api("PUT", "/api/family/mock-test", { code: parentCode, body: result(listId, 3, 3, []) })).status).toBe(204);
+    expect(Object.keys(await mockTests())).toEqual([listId]);
   });
 
   it("rejects a result for a Word List the Family doesn't have", async () => {
@@ -750,11 +752,12 @@ describe("Daily Activity API", () => {
     expect(Object.keys((await read(api, parentCode)).activity as object)).toEqual([daysAhead(1)]);
   });
 
-  it("needs the Child Code", async () => {
+  it("takes Daily Activity from either code, but not from no code", async () => {
     const api = callApi(memoryKV());
     const { parentCode } = await createFamily(api);
-    expect((await save(api, parentCode, { date: "2026-11-08", ...tally })).status).toBe(403);
     expect((await api("PUT", "/api/family/activity", { body: JSON.stringify({ date: "2026-11-08", ...tally }) })).status).toBe(401);
+    expect((await save(api, parentCode, { date: "2026-11-08", ...tally })).status).toBe(204);
+    expect(Object.keys((await read(api, parentCode)).activity as object)).toEqual(["2026-11-08"]);
   });
 
   it.each([
