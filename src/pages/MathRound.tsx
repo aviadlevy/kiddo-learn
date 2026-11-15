@@ -1,0 +1,86 @@
+import { useState } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { topicById } from "@/math/catalogue";
+import { isCorrect, type Exercise, type Given, type Random, type Topic } from "@/math/exercise";
+import { useMathGrade } from "@/math/useMathGrade";
+import AnswerInput from "@/math/AnswerInput";
+
+const ROUND_LENGTH = 10;
+/** Wrong tries after which the right answer shows. */
+const TRIES = 2;
+
+const newRound = (topic: Topic, random: Random): Exercise[] => Array.from({ length: ROUND_LENGTH }, () => topic.generate(random));
+
+/** A Topic's round at /math/<topicId>; without a Grade, or for an unknown Topic, back to the Math hub. */
+export default function MathRound() {
+  const topic = topicById(useParams().topicId ?? "");
+  const { grade } = useMathGrade();
+  if (!topic || grade === null) return <Navigate to="/math" replace />;
+  return <Round key={topic.id} topic={topic} random={Math.random} />;
+}
+
+function Round({ topic, random }: { topic: Topic; random: Random }) {
+  const [exercises, setExercises] = useState(() => newRound(topic, random));
+  const [index, setIndex] = useState(0);
+  /** Wrong tries on the current Exercise. */
+  const [misses, setMisses] = useState(0);
+  /** Exercises whose first try was wrong. */
+  const [wrong, setWrong] = useState(0);
+
+  const next = () => {
+    setIndex((i) => i + 1);
+    setMisses(0);
+  };
+  const again = () => {
+    setExercises(newRound(topic, random));
+    setIndex(0);
+    setMisses(0);
+    setWrong(0);
+  };
+
+  if (index === ROUND_LENGTH) return <Summary topic={topic} right={ROUND_LENGTH - wrong} onAgain={again} />;
+
+  const exercise = exercises[index];
+  const revealed = misses >= TRIES;
+  // Every try lands here: the first try of each Exercise is the one that counts.
+  const answer = (given: Given) => {
+    if (isCorrect(exercise, given)) return next();
+    if (misses === 0) setWrong((w) => w + 1);
+    setMisses((m) => m + 1);
+  };
+
+  return (
+    <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
+      <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
+      <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
+      <p role="math" aria-label="Exercise" dir="ltr" className="font-display text-6xl font-bold text-foreground">{exercise.show}</p>
+      {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
+      {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
+      <div key={`${index}-${misses}`} className={`w-full ${misses > 0 && !revealed ? "animate-shake" : ""}`}>
+        <AnswerInput exercise={exercise} revealed={revealed} onAnswer={answer} />
+      </div>
+      {revealed && (
+        <button type="button" onClick={next} className="rounded-2xl bg-primary px-8 py-3 font-display text-2xl font-bold text-primary-foreground shadow">
+          הבא ←
+        </button>
+      )}
+    </section>
+  );
+}
+
+const starsFor = (right: number) => (right >= 9 ? 3 : right >= 6 ? 2 : 1);
+
+function Summary({ topic, right, onAgain }: { topic: Topic; right: number; onAgain(): void }) {
+  return (
+    <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-12 text-center">
+      <div role="status" aria-label="Round summary" className="flex flex-col items-center gap-2">
+        <p className="text-7xl">{"⭐".repeat(starsFor(right))}</p>
+        <p className="font-display text-3xl font-bold text-foreground"><span dir="ltr">{right} / {ROUND_LENGTH}</span> נכון בפעם הראשונה</p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-3">
+        <button type="button" onClick={onAgain} className="rounded-2xl bg-primary px-6 py-3 font-display text-xl font-bold text-primary-foreground shadow">🔄 שוב</button>
+        <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow">🏠 חזרה לחשבון</Link>
+      </div>
+    </section>
+  );
+}

@@ -6,6 +6,7 @@ import NavBar from "./components/NavBar";
 import Home from "./pages/Home";
 import SubjectPicker from "./pages/SubjectPicker";
 import MathHub from "./pages/MathHub";
+import MathRound from "./pages/MathRound";
 import Letters from "./pages/Letters";
 import Vocabulary from "./pages/Vocabulary";
 import Reading from "./pages/Reading";
@@ -57,6 +58,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
             <Route path="/" element={<SubjectPicker />} />
             <Route path="/english" element={<Home />} />
             <Route path="/math" element={<MathHub />} />
+            <Route path="/math/:topicId" element={<MathRound />} />
             <Route path="/letters" element={<Letters />} />
             <Route path="/vocabulary" element={<Vocabulary />} />
             <Route path="/reading" element={<Reading />} />

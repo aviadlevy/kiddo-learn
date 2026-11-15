@@ -3,14 +3,19 @@ import GradePicker, { gradeLabel } from "@/components/GradePicker";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
 import { useMathGrade } from "@/math/useMathGrade";
+import { topicsForGrade } from "@/math/catalogue";
+import CardGrid from "@/components/CardGrid";
 
-/** The Math hub: the Grade it plays. shortcut: no Topics yet; they land from #47 on. */
+const CARD_COLORS = ["bg-fun-orange", "bg-fun-blue", "bg-fun-green", "bg-fun-pink", "bg-primary"];
+
+/** The Math hub: the Grade it plays and its Topics. */
 export default function MathHub() {
   const { playingChild } = useFamily();
   const { grade, setGrade } = useMathGrade();
   const [error, setError] = useState<string | null>(null);
   // A Playing Child's Grade is set here only while missing, then in Settings; a device's own can always change here.
   const showPicker = setGrade !== null && (!playingChild || grade === null);
+  const topics = grade === null ? [] : topicsForGrade(grade);
 
   return (
     <section aria-label="Math" className="container mx-auto flex flex-col items-center gap-4 px-4 py-12 text-center" dir="rtl">
@@ -25,6 +30,14 @@ export default function MathHub() {
         </>
       )}
       {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
+      {topics.length > 0 && (
+        <div className="mt-6 w-full">
+          <h2 className="mb-6 font-display text-3xl font-bold text-foreground">🎮 תרגול</h2>
+          <CardGrid items={topics.map((topic, i) => ({
+            to: `/math/${topic.id}`, emoji: topic.emoji, title: topic.name, titleEn: "", description: "", color: CARD_COLORS[i % CARD_COLORS.length],
+          }))} />
+        </div>
+      )}
     </section>
   );
 }
