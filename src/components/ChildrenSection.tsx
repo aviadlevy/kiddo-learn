@@ -3,6 +3,7 @@ import { useFamily } from "@/family/FamilyStore";
 import { Child, familyErrorOf } from "@/family/transport";
 import { MAX_CHILDREN } from "@/family/rules";
 import { DEFAULT_CHILD_EMOJI } from "../../server/types";
+import { mockTestLine } from "./WordListsSection";
 
 /** The emoji a Parent picks from for a Child; the first is the default. */
 const CHILD_EMOJI = [DEFAULT_CHILD_EMOJI, "🦊", "🐼", "🐯", "🦁", "🐨", "🐸", "🐵", "🐰", "🐻", "🦄", "🐙", "🐬", "🦖", "🐢", "🐝"];
@@ -56,7 +57,7 @@ function ChildForm({ child, busy, onSave, onCancel }: { child?: Child; busy: boo
 
 /** Settings → Children: a Parent Device adds, renames and removes the Family's Children. */
 export default function ChildrenSection() {
-  const { family, children, addChild, updateChild, removeChild } = useFamily();
+  const { family, children, addChild, updateChild, removeChild, words, wordLists, setActiveList, childStates } = useFamily();
   /** The Child being changed, "new" while adding one, or null. */
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +71,12 @@ export default function ChildrenSection() {
     setError(failed);
     setBusy(false);
     if (!failed) setEditing(null);
+  };
+
+  /** The latest Mock Test Result on the Child's Active List, as one line. */
+  const latestMockTest = (child: Child) => {
+    const result = child.activeListId && childStates.find((c) => c.child.id === child.id)?.mockTests[child.activeListId];
+    return result ? mockTestLine(result, words) : null;
   };
 
   const remove = (child: Child) => {
@@ -92,6 +99,20 @@ export default function ChildrenSection() {
               <button onClick={() => { setError(null); setEditing(child.id); }} disabled={busy} className={smallButton}>עריכה</button>
               {/* A Family always has a Child to play. */}
               {children.length > 1 && <button onClick={() => remove(child)} disabled={busy} className={`${smallButton} text-destructive`}>הסרה</button>}
+              <div className="flex w-full flex-wrap items-center gap-3">
+                <select aria-label="רשימה פעילה" value={child.activeListId ?? ""} disabled={busy}
+                  onChange={(e) => run(() => setActiveList(child.id, e.target.value || null))}
+                  className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground">
+                  <option value="">🌍 כל המילים</option>
+                  {wordLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+                </select>
+                <label className="flex items-center gap-2 text-sm font-bold text-foreground">
+                  <input type="checkbox" checked={child.listLocked} disabled={busy} className="h-5 w-5"
+                    onChange={(e) => run(() => setActiveList(child.id, child.activeListId, e.target.checked))} />
+                  🔒 נעילת הרשימה הפעילה
+                </label>
+              </div>
+              {latestMockTest(child) && <p className="w-full text-sm font-semibold text-foreground" dir="ltr">{latestMockTest(child)}</p>}
             </div>
           ))}
         {editing === "new" && (

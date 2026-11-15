@@ -65,11 +65,23 @@ export async function createList(name: string, words: string[], testDate?: strin
   await within(listsSection()).findByRole("group", { name });
 }
 
+/** The first Child's row in a Parent Device's Settings, where their Active List and lock are set. */
+const firstChildRow = () => within(screen.getByRole("region", { name: "Children" })).getAllByRole("group")[0];
+const activeListSelect = () => within(firstChildRow()).getByRole<HTMLSelectElement>("combobox", { name: "רשימה פעילה" });
+/** The first Child's Active List as their row shows it: a list's name, or "🌍 כל המילים". */
+export const activeListName = () => activeListSelect().selectedOptions[0].textContent;
+
+/** On a Parent Device's Settings, makes the Word List `name` the first Child's Active List and waits for it to take. */
+export async function makeActive(name: string) {
+  const option = within(activeListSelect()).getByRole<HTMLOptionElement>("option", { name });
+  fireEvent.change(activeListSelect(), { target: { value: option.value } });
+  await waitFor(() => expect(activeListName()).toBe(name));
+}
+
 /** On a Parent Device's Settings, creates the Word List "Test" with `words` from the Word Bank and makes it the Active List. */
 export async function createActiveList(words: string[], testDate?: string) {
   await createList("Test", words, testDate);
-  fireEvent.click(within(listRow("Test")).getByRole("button", { name: "הפעלה" }));
-  await within(listRow("Test")).findByText("פעילה");
+  await makeActive("Test");
 }
 
 /** On a Play Device's Home, picks the Active List by its button's name. */
@@ -77,9 +89,9 @@ export async function pickList(name: string) {
   fireEvent.click(within(await screen.findByRole("group", { name: "Pick a list" })).getByRole("button", { name }));
 }
 
-/** On a Parent Device's Settings, locks or unlocks the Active List. */
+/** On a Parent Device's Settings, locks the first Child's Active List. */
 export async function lockActiveList() {
-  const lock = within(listsSection()).getByRole<HTMLInputElement>("checkbox", { name: /נעילת הרשימה הפעילה/ });
+  const lock = within(firstChildRow()).getByRole<HTMLInputElement>("checkbox", { name: /נעילת הרשימה הפעילה/ });
   fireEvent.click(lock);
   await waitFor(() => expect(lock.checked).toBe(true));
 }
