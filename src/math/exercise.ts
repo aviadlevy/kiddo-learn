@@ -4,12 +4,17 @@ export type Random = () => number;
 /** A whole number from `min` to `max`, both included. */
 export const randomInt = (random: Random, min: number, max: number) => min + Math.floor(random() * (max - min + 1));
 
+/** A number as workbooks print it, with thousands separators: 1257324 → "1,257,324". */
+export const formatNumber = (n: number) => n.toLocaleString("en-US");
+
 /** One of `items`. */
 export const pick = <T>(random: Random, items: readonly T[]): T => items[Math.floor(random() * items.length)];
 
 interface ExerciseBase {
   /** What the Child sees, written left to right as in the workbook, e.g. "3 + 4 = ?". */
   show: string;
+  /** A short Hebrew instruction shown above `show` when it alone can't say what to do, e.g. "עגלו למאות". */
+  prompt?: string;
   /** The Hebrew sentence read aloud: digits stay digits, operators become words. */
   spoken: string;
   /** A clock face at this whole hour (1-12), shown with the Exercise. */
@@ -35,11 +40,17 @@ export interface ComparisonExercise extends ExerciseBase {
   answer: "<" | "=" | ">";
 }
 
+/** A division answered with two boxes, the quotient (מנה) and the remainder (שארית). */
+export interface QuotientRemainderExercise extends ExerciseBase {
+  kind: "quotient-remainder";
+  answer: { quotient: number; remainder: number };
+}
+
 /**
- * One Math question, by answer kind. A new kind (quotient-and-remainder, fraction)
+ * One Math question, by answer kind. A new kind (fraction)
  * adds its interface to this union, a case to `isCorrect`, and an input to AnswerInput.
  */
-export type Exercise = NumberExercise | ComparisonExercise | ChoiceExercise;
+export type Exercise = NumberExercise | ComparisonExercise | ChoiceExercise | QuotientRemainderExercise;
 export type AnswerKind = Exercise["kind"];
 /** What a Child answers to an Exercise of kind K. */
 export type Given<K extends AnswerKind = AnswerKind> = Extract<Exercise, { kind: K }>["answer"];
@@ -51,6 +62,10 @@ export function isCorrect(exercise: Exercise, given: Given): boolean {
     case "choice":
     case "comparison":
       return given === exercise.answer;
+    case "quotient-remainder": {
+      const g = given as Given<"quotient-remainder">;
+      return g.quotient === exercise.answer.quotient && g.remainder === exercise.answer.remainder;
+    }
   }
 }
 

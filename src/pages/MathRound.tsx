@@ -66,6 +66,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
       <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
       <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
+      {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
       {exercise.clock !== undefined && <ClockFace hour={exercise.clock} />}
       {/* A Hebrew story reads right to left (its numbers stay LTR by bidi); an equation reads left to right. */}
       {HEBREW.test(exercise.show)
