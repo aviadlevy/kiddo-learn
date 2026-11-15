@@ -41,13 +41,14 @@ export const wordProblemsGrade1 = wordProblems(
     { op: "+", text: (a, b) => `הדס אספה ${a} צדפים בים. אחיה נתן לה עוד ${b} צדפים. כמה צדפים יש להדס עכשיו?` },
     { op: "−", text: (a, b) => `לנדב היו ${a} קלפים. הוא הפסיד ${b} קלפים במשחק. כמה קלפים נשארו לנדב?` },
   ],
+  // Every number in a story is at least 2: the stories use plural nouns ("1 קוביות" is wrong Hebrew).
   (op, random) => {
     if (op === "+") {
-      const a = randomInt(random, 1, 19);
-      return [a, randomInt(random, 1, 20 - a)];
+      const a = randomInt(random, 2, 18);
+      return [a, randomInt(random, 2, 20 - a)];
     }
-    const a = randomInt(random, 2, 20);
-    return [a, randomInt(random, 1, a - 1)];
+    const a = randomInt(random, 3, 20);
+    return [a, randomInt(random, 2, a - 1)];
   },
 );
 

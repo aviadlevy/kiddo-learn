@@ -31,6 +31,8 @@ describe.each([
       expect(numbers).toHaveLength(2);
       const [x, y] = numbers;
       for (const n of [x, y, e.answer]) expect(n > 0 && n <= max).toBe(true);
+      // Stories count with plural nouns, so a story never says 1.
+      expect(Math.min(x, y)).toBeGreaterThanOrEqual(2);
       // A whole answer equal to x : y means the division had no remainder.
       expect(Number.isInteger(e.answer)).toBe(true);
       expect(ops(x, y)).toContain(e.answer);
