@@ -8,7 +8,7 @@ export const randomInt = (random: Random, min: number, max: number) => min + Mat
 export const pick = <T>(random: Random, items: readonly T[]): T => items[Math.floor(random() * items.length)];
 
 interface ExerciseBase {
-  /** What the Child sees, written left to right as in the workbook, e.g. "3 + 4 = ?". */
+  /** What the Child sees, written left to right as in the workbook, e.g. "3 + 4 = ?"; a fraction token "3/4" shows stacked. */
   show: string;
   /** The Hebrew sentence read aloud: digits stay digits, operators become words. */
   spoken: string;
@@ -26,11 +26,24 @@ export interface ComparisonExercise extends ExerciseBase {
   answer: "<" | "=" | ">";
 }
 
+/** A fraction as school writes it, numerator over denominator. */
+export interface Fraction {
+  numerator: number;
+  denominator: number;
+}
+
+/** An Exercise answered with a stacked fraction; any equal fraction is right. `shaded` draws a shape split into `denominator` parts with `numerator` shaded. */
+export interface FractionExercise extends ExerciseBase {
+  kind: "fraction";
+  answer: Fraction;
+  shaded?: Fraction;
+}
+
 /**
  * One Math question, by answer kind. A new kind (quotient-and-remainder, fraction, choice)
  * adds its interface to this union, a case to `isCorrect`, and an input to AnswerInput.
  */
-export type Exercise = NumberExercise | ComparisonExercise;
+export type Exercise = NumberExercise | ComparisonExercise | FractionExercise;
 export type AnswerKind = Exercise["kind"];
 /** What a Child answers to an Exercise of kind K. */
 export type Given<K extends AnswerKind = AnswerKind> = Extract<Exercise, { kind: K }>["answer"];
@@ -41,6 +54,11 @@ export function isCorrect(exercise: Exercise, given: Given): boolean {
     case "number":
     case "comparison":
       return given === exercise.answer;
+    case "fraction": {
+      // Equal fractions (2/4 for 1/2) are right: reducing is taught only in Grade 5.
+      const { numerator, denominator } = given as Fraction;
+      return denominator > 0 && numerator * exercise.answer.denominator === exercise.answer.numerator * denominator;
+    }
   }
 }
 
