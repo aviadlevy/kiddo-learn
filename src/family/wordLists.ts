@@ -22,15 +22,15 @@ export const playableLists = (lists: WordList[]) => lists.filter((l) => !tooFewT
 export const canPickList = (membership: Membership) => membership.state.role === "child" && !shownChild(membership).child.listLocked;
 
 /**
- * The id of the Active List on this device (null for All Words): the Child's pick on a device that may pick,
+ * The id of the Active List on this device (null for All Words): the shown Child's own pick on a device that may pick,
  * while that list is still playable; otherwise the one the Parent chose for the Child it shows.
  */
 export function activeListIdOf(membership: Membership): string | null {
-  const { state, listPick } = membership;
-  const chosen = shownChild(membership).child.activeListId;
-  if (!canPickList(membership) || !listPick) return chosen;
-  const { listId } = listPick;
-  return listId === null || playableLists(state.lists).some((l) => l.id === listId) ? listId : chosen;
+  const { child } = shownChild(membership);
+  const listId = membership.listPicks?.[child.id];
+  const chosen = child.activeListId;
+  if (!canPickList(membership) || listId === undefined) return chosen;
+  return listId === null || playableLists(membership.state.lists).some((l) => l.id === listId) ? listId : chosen;
 }
 
 /** The lists whose Words `relist` changes, each with its new Words (duplicates merged, as a rename onto an existing Word makes them). */

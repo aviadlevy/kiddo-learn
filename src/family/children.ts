@@ -1,5 +1,5 @@
 /** Which of the Family's Children a device plays as or shows. Pure functions only. */
-import type { ChildState, FamilyState, Membership } from "./transport";
+import { defaultPlayingChildId, type ChildState, type FamilyState, type Membership } from "./transport";
 
 /** The Child playing on this device, or undefined when nobody is (a Parent Device). */
 export const playingChild = ({ state, playingChildId }: Membership): ChildState | undefined =>
@@ -14,3 +14,7 @@ export const withChild = (state: FamilyState, childId: string, change: (c: Child
   ...state,
   children: state.children.map((c) => (c.child.id === childId ? change(c) : c)),
 });
+
+/** The membership after a change of Family state: a Playing Child no longer listed gives way to the only Child, or to asking who's playing. */
+export const stillPlaying = (m: Membership): Membership =>
+  m.playingChildId === null || m.state.children.some((c) => c.child.id === m.playingChildId) ? m : { ...m, playingChildId: defaultPlayingChildId(m.state) };
