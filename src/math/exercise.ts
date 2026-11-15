@@ -29,11 +29,17 @@ export interface ChoiceExercise extends ExerciseBase {
   answer: string;
 }
 
+/** An Exercise comparing two sides, answered with the `<` `=` `>` buttons; `show` marks the gap with ◯. */
+export interface ComparisonExercise extends ExerciseBase {
+  kind: "comparison";
+  answer: "<" | "=" | ">";
+}
+
 /**
- * One Math question, by answer kind. A new kind (comparison, quotient-and-remainder, fraction)
+ * One Math question, by answer kind. A new kind (quotient-and-remainder, fraction)
  * adds its interface to this union, a case to `isCorrect`, and an input to AnswerInput.
  */
-export type Exercise = NumberExercise | ChoiceExercise;
+export type Exercise = NumberExercise | ComparisonExercise | ChoiceExercise;
 export type AnswerKind = Exercise["kind"];
 /** What a Child answers to an Exercise of kind K. */
 export type Given<K extends AnswerKind = AnswerKind> = Extract<Exercise, { kind: K }>["answer"];
@@ -43,6 +49,7 @@ export function isCorrect(exercise: Exercise, given: Given): boolean {
   switch (exercise.kind) {
     case "number":
     case "choice":
+    case "comparison":
       return given === exercise.answer;
   }
 }
