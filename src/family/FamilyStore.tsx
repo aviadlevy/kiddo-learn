@@ -50,8 +50,8 @@ interface FamilyStore {
   saveWordList(draft: WordListDraft, id?: string): Promise<void>;
   /** Deletes a Word List; deleting the Active List falls back to All Words. Parent Device only. */
   deleteWordList(id: string): Promise<void>;
-  /** Makes a Word List (or All Words, for null) the Active List, locking or unlocking it if `locked` is given. Needs at least 2 Words. Parent Device only. */
-  setActiveList(id: string | null, locked?: boolean): Promise<void>;
+  /** Makes a Word List (or All Words, for null) the Child's Active List, locking or unlocking it if `locked` is given. Needs at least 2 Words. Parent Device only. */
+  setActiveList(childId: string, id: string | null, locked?: boolean): Promise<void>;
   /** Adds new Words. Rejects with WordBankError if one is already in the Word Bank. */
   addWords(words: VocabWord[]): Promise<void>;
   /**
@@ -74,6 +74,8 @@ interface FamilyStore {
   recordRound(game: Game): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
+  /** A Child's latest Mock Test Result of each Word List that has one, keyed by list id. */
+  mockTestsOf(childId: string): Record<string, MockTestResult>;
   /** Each Word List's kept Mock Test Results, oldest first, keyed by list id. Parent Device only; empty elsewhere. */
   mockTestHistory: Record<string, MockTestResult[]>;
   /** The Child's Daily Activity of the kept days, keyed by local date. Parent Device only; empty elsewhere. */
@@ -384,11 +386,10 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     },
     saveWordList: (draft, id) => parentWrite((code) => transport.saveWordList(code, draft, id)),
     deleteWordList: (id) => parentWrite((code) => transport.deleteWordList(code, id)),
-    setActiveList: (id, locked) => {
+    setActiveList: (childId, id, locked) => {
       const list = wordLists.find((l) => l.id === id);
       if (list && tooFewToActivate(list)) return Promise.reject(new FamilyError(`רשימה פעילה צריכה לפחות ${MIN_ACTIVE_WORDS} מילים`));
-      // shortcut: sets the shown (first) Child's Active List until Settings has a row per Child (#36).
-      return parentWrite((code) => transport.setActiveList(code, shown!.child.id, id, locked));
+      return parentWrite((code) => transport.setActiveList(code, childId, id, locked));
     },
     addWords: async (newWords) => changeWordBank(addWords(builtInWords, delta, newWords)),
     editWord: async (previousEnglish, word) => {
@@ -411,6 +412,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     recordAnswer,
     recordRound,
     mockTests: shown?.mockTests ?? {},
+    mockTestsOf: (childId) => membership?.state.children.find((c) => c.child.id === childId)?.mockTests ?? {},
     mockTestHistory: shown?.mockTestHistory ?? {},
     activity: shown?.activity ?? {},
     saveMockTestResult,
