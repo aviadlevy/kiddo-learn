@@ -27,10 +27,10 @@ export interface Membership {
   playingChildId: string | null;
   /** Codes this device can show to join other devices. Only the creating device knows the Child Code. */
   shareCodes: { parent?: string; child?: string };
-  /** On a Child Device, the Active List the Child picked (`listId` null for All Words); absent until the Child picks one. */
-  listPick?: { listId: string | null };
-  /** On a Child Device, today's Daily Activity so far; the server never sends it back to the Child. */
-  activity?: DayTally;
+  /** On a Child Device, the Active List each Child picked (null for All Words), keyed by Child id; a Child without one hasn't picked. */
+  listPicks?: Record<string, string | null>;
+  /** On a Child Device, each Child's Daily Activity of their latest day, keyed by Child id; the server never sends it back to the Child. */
+  tallies?: Record<string, DayTally>;
 }
 
 /**
@@ -241,16 +241,25 @@ function parseMembership(v: unknown): Membership | null {
   const m = v as Partial<Membership> | null;
   const state = parseFamilyState(m?.state);
   if (typeof m?.code !== "string" || !state || !isPlainObject(m.shareCodes)) return null;
-  const listId = isPlainObject(m.listPick) ? m.listPick.listId : undefined;
-  const listPickField = listId === null || typeof listId === "string" ? { listPick: { listId } } : {};
-  const activityField = isPlainObject(m.activity) && isDate(m.activity.date) ? { activity: { date: m.activity.date, ...parseDailyActivity(m.activity) } } : {};
   // A membership saved before several Children has no Playing Child: a Child Device was playing as its one Child.
   const playingChildId = typeof m.playingChildId === "string" || m.playingChildId === null ? m.playingChildId : defaultPlayingChildId(state);
-  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, ...listPickField, ...activityField };
+  // One saved before kept a single list pick and tally, the Playing Child's.
+  const old = m as { listPick?: unknown; activity?: unknown };
+  const ownerId = playingChildId ?? state.children[0].child.id;
+  const oldPick = isPlainObject(old.listPick) ? { [ownerId]: old.listPick.listId } : {};
+  const oldTally = isPlainObject(old.activity) ? { [ownerId]: old.activity } : {};
+  const listPicks = Object.fromEntries(Object.entries({ ...oldPick, ...(isPlainObject(m.listPicks) ? m.listPicks : {}) })
+    .filter((e): e is [string, string | null] => e[1] === null || typeof e[1] === "string"));
+  const tallies = Object.fromEntries(Object.entries({ ...oldTally, ...(isPlainObject(m.tallies) ? m.tallies : {}) })
+    .flatMap(([id, t]) => (isPlainObject(t) && isDate(t.date) ? [[id, { date: t.date, ...parseDailyActivity(t) }]] : [])));
+  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, listPicks, tallies };
 }
 
-/** Who plays on a device that just joined: the first Child on a Child Device, nobody (the Parent) on a Parent Device. */
-export const defaultPlayingChildId = ({ role, children }: FamilyState) => (role === "child" ? children[0].child.id : null);
+/**
+ * Who plays on a device with no Playing Child yet: on a Child Device the only Child, or nobody while it must ask who's playing;
+ * nobody (the Parent) on a Parent Device.
+ */
+export const defaultPlayingChildId = ({ role, children }: FamilyState) => (role === "child" && children.length === 1 ? children[0].child.id : null);
 
 // Drop malformed entries one by one, so a single bad entry can't wipe the rest on the next save.
 const readAdded = (): VocabWord[] => {

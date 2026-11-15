@@ -103,7 +103,9 @@ function CardGrid({ items, startDelay = 0 }: { items: typeof learningItems; star
 }
 
 export default function Home() {
-  const { family, activeList } = useFamily();
+  const { family, activeList, playingChild, children } = useFamily();
+  // shortcut: a Parent Device greets the first Child until it can play as one (#39).
+  const greeted = playingChild ?? children[0];
   return (
     <div className="container mx-auto px-4 py-12">
       <motion.div
@@ -123,7 +125,7 @@ export default function Home() {
         </h1>
         <p className="mt-2 font-display text-2xl text-primary" dir="rtl">לומדים בכיף</p>
         <p className="mt-4 font-body text-xl text-muted-foreground" dir="rtl">
-          {family.role !== "guest" && <>👋 שלום {family.childNickname}! </>}בואו ללמוד אנגלית בכיף! 🎉
+          {family.role !== "guest" && <>👋 שלום {greeted.nickname} {greeted.emoji}! </>}בואו ללמוד אנגלית בכיף! 🎉
         </p>
       </motion.div>
 

@@ -10,7 +10,7 @@ const device = (role: FamilyState["role"], listLocked: boolean, pick?: string | 
   shareCodes: {},
   playingChildId: role === "child" ? "c" : null,
   state: { role, children: [{ child: { id: "c", nickname: "Noa", emoji: "🧒", activeListId: "a", listLocked }, progress: {}, mockTests: {} }], lists, wordBank: { added: {}, edits: {} } },
-  ...(pick !== undefined && { listPick: { listId: pick } }),
+  ...(pick !== undefined && { listPicks: { c: pick } }),
 });
 
 describe("the Active List on a device", () => {

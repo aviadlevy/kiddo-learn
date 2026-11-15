@@ -66,8 +66,8 @@ export function tallyRound(tally: DayTally | undefined, date: string, game: Game
   return { ...day, rounds: { ...day.rounds, [game]: (day.rounds[game] ?? 0) + 1 } };
 }
 
-/** The progress queue with `write` added: a day's tally replaces one still queued for that date, in its place, so the queue holds one per date. */
+/** The progress queue with `write` added: a day's tally replaces one still queued for that Child and date, in its place, so the queue holds one per Child and date. */
 export function queued(queue: ProgressWrite[], write: ProgressWrite): ProgressWrite[] {
-  const at = write.kind === "activity" ? queue.findIndex((w) => w.kind === "activity" && w.date === write.date) : -1;
+  const at = write.kind === "activity" ? queue.findIndex((w) => w.kind === "activity" && w.date === write.date && w.childId === write.childId) : -1;
   return at < 0 ? [...queue, write] : queue.map((w, i) => (i === at ? write : w));
 }

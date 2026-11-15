@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
 import { Child, DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId } from "./transport";
-import { playingChild, shownChild, withChild } from "./children";
+import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
@@ -26,6 +26,10 @@ interface FamilyStore {
   updateChild(childId: string, nickname: string, emoji: string): Promise<void>;
   /** Deletes a Child with their progress, Mock Test history and Daily Activity; never the last Child. Parent Device only. */
   removeChild(childId: string): Promise<void>;
+  /** The Child playing on this device, or null: on a Child Device that must ask who's playing, on a Parent Device, and on a Guest Device. */
+  playingChild: Child | null;
+  /** Makes the Child `childId` of this Family the Playing Child, kept on the device. */
+  playAs(childId: string): void;
   /** Joins this Guest Device to a Family with a Parent Code or Child Code. Throws FamilyError for an unknown code, or if the device is already in a Family. */
   joinFamily(code: string): Promise<void>;
   /** Replaces both codes, so every other device is removed; this device keeps the new ones to show. Parent Device only. */
@@ -44,7 +48,7 @@ interface FamilyStore {
   listLocked: boolean;
   /** Whether this device may pick its own Active List: a Child Device while the Active List isn't locked. */
   canPickList: boolean;
-  /** Makes a Word List (or All Words, for null) the Active List on this device only; kept on the device. Only when `canPickList`. */
+  /** Makes a Word List (or All Words, for null) the shown Child's Active List on this device only; kept on the device per Child. Only when `canPickList`. */
   pickList(id: string | null): void;
   /** Creates a Word List, or saves the one with `id`. Parent Device only; throws FamilyError if refused. */
   saveWordList(draft: WordListDraft, id?: string): Promise<void>;
@@ -111,7 +115,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const [removed, setRemoved] = useState(false);
 
-  const join = (next: Membership) => {
+  const join = (joined: Membership) => {
+    const next = stillPlaying(joined);
     transport.saveMembership(next);
     setMembership(next);
     setRemoved(false);
@@ -235,8 +240,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const wordLists = membership?.state.lists ?? [];
   const activeListId = membership && activeListIdOf(membership);
   const activeList = wordLists.find((l) => l.id === activeListId) ?? null;
-  // Tricky Practice belongs to the list it started on, however the Active List changes.
-  useEffect(() => setPractising(false), [activeList?.id]);
+  // Tricky Practice belongs to the list and the Child it started on.
+  useEffect(() => setPractising(false), [activeList?.id, membership?.playingChildId]);
   const activeWords = useMemo(() => wordsOf(activeList, words), [activeList, words]);
 
   const shown = membership && shownChild(membership);
@@ -259,10 +264,10 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     void sendQueuedProgress();
   };
 
-  /** The Child Device's membership with today's tally counted by `count`, and the write that sends the day's whole tally for `childId`. */
+  /** The Child Device's membership with the Child `childId`'s tally of today counted by `count`, and the write that sends their day's whole tally. */
   const tallied = (current: Membership, childId: string, count: (tally: DayTally | undefined, date: string) => DayTally) => {
-    const activity = count(current.activity, localDate());
-    return [{ ...current, activity }, { childId, kind: "activity" as const, ...activity }] as const;
+    const tally = count(current.tallies?.[childId], localDate());
+    return [{ ...current, tallies: { ...current.tallies, [childId]: tally } }, { childId, kind: "activity" as const, ...tally }] as const;
   };
 
   /** The Child Device's latest membership and its Playing Child, or null where nothing is recorded (a Guest or Parent Device). */
@@ -372,6 +377,11 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     addChild: (nickname, emoji) => parentWrite((code) => transport.addChild(code, nickname, emoji)),
     updateChild: (childId, nickname, emoji) => parentWrite((code) => transport.updateChild(code, childId, nickname, emoji)),
     removeChild: (childId) => parentWrite((code) => transport.removeChild(code, childId)),
+    playingChild: (membership && playingChild(membership)?.child) ?? null,
+    playAs: (childId) => {
+      const current = transport.loadMembership();
+      if (current?.state.children.some((c) => c.child.id === childId)) join({ ...current, playingChildId: childId });
+    },
     words,
     wordLists,
     activeList,
@@ -380,7 +390,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     canPickList: !!membership && canPickList(membership),
     pickList: (id) => {
       const current = transport.loadMembership();
-      if (current && canPickList(current)) join({ ...current, listPick: { listId: id } });
+      if (current && canPickList(current)) join({ ...current, listPicks: { ...current.listPicks, [shownChild(current).child.id]: id } });
     },
     saveWordList: (draft, id) => parentWrite((code) => transport.saveWordList(code, draft, id)),
     deleteWordList: (id) => parentWrite((code) => transport.deleteWordList(code, id)),
