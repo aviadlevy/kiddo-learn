@@ -57,7 +57,7 @@ function ChildForm({ child, busy, onSave, onCancel }: { child?: Child; busy: boo
 
 /** Settings → Children: a Parent Device adds, renames and removes the Family's Children. */
 export default function ChildrenSection() {
-  const { family, children, addChild, updateChild, removeChild, words, wordLists, setActiveList, mockTestsOf } = useFamily();
+  const { family, children, addChild, updateChild, removeChild, words, wordLists, setActiveList, childStates } = useFamily();
   /** The Child being changed, "new" while adding one, or null. */
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,7 +75,7 @@ export default function ChildrenSection() {
 
   /** The latest Mock Test Result on the Child's Active List, as one line. */
   const latestMockTest = (child: Child) => {
-    const result = child.activeListId && mockTestsOf(child.id)[child.activeListId];
+    const result = child.activeListId && childStates.find((c) => c.child.id === child.id)?.mockTests[child.activeListId];
     return result ? mockTestLine(result, words) : null;
   };
 
