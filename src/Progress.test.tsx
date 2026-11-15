@@ -3,7 +3,7 @@ import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
-import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, reopenApp, settled, takeMockTest, tile } from "./test/familyApp";
+import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "Next test" });
@@ -158,8 +158,8 @@ describe("Daily Activity", () => {
 
     // The 9th, at Hard: a Memory game, then two Spelling Words, the first misspelled.
     nextDay();
-    localStorage.setItem("difficulty-level", "hard");
     reopenApp(countingFetch(kv), "/memory");
+    setLevel("hard");
     await playMemory();
     reopenApp(countingFetch(kv), "/spelling");
     spell(true);
@@ -320,8 +320,8 @@ describe("Problem Words", () => {
     fireEvent.click(screen.getByRole("button", { name: "חתול" }));
     await pause(850);
     // At Hard there's no letter-by-letter help, so a misspelled Word finishes as one wrong answer.
-    localStorage.setItem("difficulty-level", "hard");
     reopenApp(countingFetch(kv), "/spelling");
+    setLevel("hard");
     const misspelled = askedWord();
     spell(true);
     await settled(kv);
