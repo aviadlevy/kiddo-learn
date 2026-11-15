@@ -4,6 +4,8 @@ import { topicById } from "@/math/catalogue";
 import { isCorrect, type Exercise, type Given, type Random, type Topic } from "@/math/exercise";
 import { useMathGrade } from "@/math/useMathGrade";
 import AnswerInput from "@/math/AnswerInput";
+import ExerciseSpeech from "@/math/ExerciseSpeech";
+import { speakHebrew } from "@/lib/speech";
 
 const ROUND_LENGTH = 10;
 /** Wrong tries after which the right answer shows. */
@@ -45,7 +47,10 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const revealed = misses >= TRIES;
   // Every try lands here: the first try of each Exercise is the one that counts.
   const answer = (given: Given) => {
-    if (isCorrect(exercise, given)) return next();
+    if (isCorrect(exercise, given)) {
+      speakHebrew("כל הכבוד");
+      return next();
+    }
     if (misses === 0) setWrong((w) => w + 1);
     setMisses((m) => m + 1);
   };
@@ -58,6 +63,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
       {HEBREW.test(exercise.show)
         ? <p role="math" aria-label="Exercise" dir="rtl" className="font-display text-2xl font-bold leading-relaxed text-foreground">{exercise.show}</p>
         : <p role="math" aria-label="Exercise" dir="ltr" className="font-display text-6xl font-bold text-foreground">{exercise.show}</p>}
+      <ExerciseSpeech key={index} spoken={exercise.spoken} />
       {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
       {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
       <div key={`${index}-${misses}`} className={`w-full ${misses > 0 && !revealed ? "animate-shake" : ""}`}>
