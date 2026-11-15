@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { openDevice } from "./test/familyApp";
@@ -166,6 +166,22 @@ describe("Set the clock", () => {
     while (hourHand().getAttribute("aria-valuenow") !== String(hour)) press(hourHand(), "ArrowRight");
   };
   const check = () => fireEvent.click(screen.getByRole("button", { name: "✓" }));
+
+  it("never starts the hands on the asked time, so ✓ alone isn't right (12:00 asked)", async () => {
+    // Draws alternate so the hour is 12 and the minute 0: every Exercise asks 12:00.
+    let draw = 1;
+    vi.spyOn(Math, "random").mockImplementation(() => (draw++ % 2 === 0 ? 0.99 : 0));
+    guestMathHub("א׳");
+    fireEvent.click(await screen.findByRole("link", { name: /כוונו את השעון/ }));
+    expect(shownDigits()).toBe("12:00");
+    check();
+    expect(exerciseNumber()).toBe("1 / 10");
+    // The first try was wrong: the hands start elsewhere, and moving them to 12:00 is right.
+    setHands("12:00");
+    check();
+    expect(exerciseNumber()).toBe("2 / 10");
+    vi.restoreAllMocks();
+  });
 
   it("plays a round of setting both hands, with a retry and a reveal after two misses", async () => {
     speech.voices = [HEBREW];

@@ -15,7 +15,7 @@ export default function AnswerInput({ exercise, revealed, onAnswer }: { exercise
     case "choice":
       return <Choices exercise={exercise} revealed={revealed} onAnswer={onAnswer} />;
     case "clock":
-      return revealed ? <ClockFace time={exercise.answer} /> : <ClockInput onAnswer={onAnswer} />;
+      return revealed ? <ClockFace time={exercise.answer} /> : <ClockInput asked={exercise.answer} onAnswer={onAnswer} />;
     case "comparison":
       return <ComparisonButtons onAnswer={onAnswer} shown={revealed ? exercise.answer : undefined} />;
     case "quotient-remainder":
@@ -41,9 +41,9 @@ function Choices({ exercise, revealed, onAnswer }: { exercise: ChoiceExercise; r
   );
 }
 
-/** A clock whose hands the Child sets, from 12:00, then checks with ✓. */
-function ClockInput({ onAnswer }: { onAnswer(given: Time): void }) {
-  const [time, setTime] = useState<Time>({ hour: 12, minute: 0 });
+/** A clock whose hands the Child sets, then checks with ✓. It starts at 12:00, or 6:00 when 12:00 is asked, so ✓ alone is never right. */
+function ClockInput({ asked, onAnswer }: { asked: Time; onAnswer(given: Time): void }) {
+  const [time, setTime] = useState<Time>(() => (asked.hour === 12 && asked.minute === 0 ? { hour: 6, minute: 0 } : { hour: 12, minute: 0 }));
   return (
     <div className="flex flex-col items-center gap-4">
       <ClockFace time={time} onChange={setTime} />
