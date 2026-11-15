@@ -1,3 +1,5 @@
+import type { Time } from "./clock";
+
 /** A random source like Math.random: a number in [0, 1). Generators take it so tests can seed it. */
 export type Random = () => number;
 
@@ -17,8 +19,8 @@ interface ExerciseBase {
   prompt?: string;
   /** The Hebrew sentence read aloud: digits stay digits, operators become words. */
   spoken: string;
-  /** A clock face at this whole hour (1-12), shown with the Exercise. */
-  clock?: number;
+  /** A clock face showing this time, shown with the Exercise. */
+  clock?: Time;
 }
 
 /** An Exercise answered on the number pad. */
@@ -27,11 +29,19 @@ export interface NumberExercise extends ExerciseBase {
   answer: number;
 }
 
-/** An Exercise answered by tapping one of a few choices (e.g. clock times "3:00"). */
+/** An Exercise answered by tapping one of a few choices (e.g. clock times "3:05"). */
 export interface ChoiceExercise extends ExerciseBase {
   kind: "choice";
   choices: string[];
   answer: string;
+  /** The choices are times ("3:05"), each shown as a clock face. */
+  clockChoices?: boolean;
+}
+
+/** An Exercise answered by setting both hands of a clock. */
+export interface ClockExercise extends ExerciseBase {
+  kind: "clock";
+  answer: Time;
 }
 
 /** An Exercise comparing two sides, answered with the `<` `=` `>` buttons; `show` marks the gap with ◯. */
@@ -63,7 +73,7 @@ export interface FractionExercise extends ExerciseBase {
  * One Math question, by answer kind. A new kind
  * adds its interface to this union, a case to `isCorrect`, and an input to AnswerInput.
  */
-export type Exercise = NumberExercise | ComparisonExercise | ChoiceExercise | QuotientRemainderExercise | FractionExercise;
+export type Exercise = NumberExercise | ComparisonExercise | ChoiceExercise | ClockExercise | QuotientRemainderExercise | FractionExercise;
 export type AnswerKind = Exercise["kind"];
 /** What a Child answers to an Exercise of kind K. */
 export type Given<K extends AnswerKind = AnswerKind> = Extract<Exercise, { kind: K }>["answer"];
@@ -75,6 +85,10 @@ export function isCorrect(exercise: Exercise, given: Given): boolean {
     case "choice":
     case "comparison":
       return given === exercise.answer;
+    case "clock": {
+      const g = given as Given<"clock">;
+      return g.hour === exercise.answer.hour && g.minute === exercise.answer.minute;
+    }
     case "quotient-remainder": {
       const g = given as Given<"quotient-remainder">;
       return g.quotient === exercise.answer.quotient && g.remainder === exercise.answer.remainder;

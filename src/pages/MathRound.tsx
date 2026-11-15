@@ -71,7 +71,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
       <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
       <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
       {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
-      {exercise.clock !== undefined && <ClockFace hour={exercise.clock} />}
+      {exercise.clock !== undefined && <ClockFace time={exercise.clock} />}
       <ExerciseDisplay exercise={exercise} />
       <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
       {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}

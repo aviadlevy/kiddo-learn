@@ -1,36 +1,52 @@
-import type { KeyboardEvent, PointerEvent } from "react";
-import { hourAt } from "./clock";
+import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { addMinutes, dragHour, dragMinute, formatTime, grabbedHand, handAngles, minuteAt, type Time } from "./clock";
 
 const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const C = 100;
+type Hand = "hour" | "minute";
+const KEY_STEP: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
 
 /**
- * A clock face at a whole hour, the minute hand on 12. With `onHourChange` the Child moves the hour hand,
- * by dragging anywhere on the face (it snaps to whole hours) or with the arrow keys.
+ * A clock face showing `time`. With `onChange` the Child moves its hands, by dragging (the long hand snaps
+ * to five minutes and carries the hour across 12; the short hand jumps whole hours) or with the arrow keys.
  */
-export default function ClockFace({ hour, onHourChange }: { hour: number; onHourChange?(hour: number): void }) {
-  const set = (h: number) => { if (h !== hour) onHourChange?.(h); };
-  const follow = (e: PointerEvent<SVGSVGElement>) => {
+export default function ClockFace({ time, onChange }: { time: Time; onChange?(time: Time): void }) {
+  const angles = handAngles(time);
+  const label = formatTime(time);
+  const set = (t: Time) => { if (t.hour !== time.hour || t.minute !== time.minute) onChange?.(t); };
+  // The hand grabbed on pointer down, kept while dragging.
+  const dragging = useRef<Hand>("minute");
+  const follow = (e: PointerEvent<SVGSVGElement>, grab: boolean) => {
     const r = e.currentTarget.getBoundingClientRect();
-    set(hourAt(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)));
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    // The face is 200 units across, whatever its size on screen.
+    if (grab) dragging.current = grabbedHand(time, dx, dy, (Math.hypot(dx, dy) * 200) / r.width);
+    set(dragging.current === "hour" ? dragHour(time, dx, dy) : dragMinute(time, minuteAt(dx, dy)));
   };
-  const step = (e: KeyboardEvent) => {
-    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-    if (!by) return;
-    e.preventDefault();
-    set(((hour - 1 + by + 12) % 12) + 1);
+  const interactive = !!onChange;
+  const handProps = (hand: Hand) => interactive && {
+    role: "slider", tabIndex: 0, "aria-valuetext": label,
+    ...(hand === "hour"
+      ? { "aria-label": "מחוג השעות", "aria-valuemin": 1, "aria-valuemax": 12, "aria-valuenow": time.hour }
+      : { "aria-label": "מחוג הדקות", "aria-valuemin": 0, "aria-valuemax": 55, "aria-valuenow": time.minute }),
+    onKeyDown: (e: KeyboardEvent) => {
+      const by = KEY_STEP[e.key];
+      if (!by) return;
+      e.preventDefault();
+      set(addMinutes(time, by * (hand === "hour" ? 60 : 5)));
+    },
   };
-  const interactive = !!onHourChange;
 
   return (
     <svg
       viewBox="0 0 200 200"
-      // An image's children are hidden from assistive tech, so the movable clock is no image: its hand is a slider.
+      // An image's children are hidden from assistive tech, so the movable clock is no image: its hands are sliders.
       role={interactive ? undefined : "img"}
-      aria-label={interactive ? undefined : `${hour}:00`}
+      aria-label={interactive ? undefined : label}
       className={`w-full max-w-xs ${interactive ? "cursor-grab touch-none select-none" : ""}`}
-      onPointerDown={interactive ? (e) => { e.currentTarget.setPointerCapture(e.pointerId); follow(e); } : undefined}
-      onPointerMove={interactive ? (e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) follow(e); } : undefined}
+      onPointerDown={interactive ? (e) => { e.currentTarget.setPointerCapture(e.pointerId); follow(e, true); } : undefined}
+      onPointerMove={interactive ? (e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) follow(e, false); } : undefined}
     >
       <circle cx={C} cy={C} r={96} className="fill-card stroke-primary" strokeWidth={6} />
       {HOURS.map((h) => {
@@ -40,14 +56,11 @@ export default function ClockFace({ hour, onHourChange }: { hour: number; onHour
             className="fill-foreground font-display text-[20px] font-bold">{h}</text>
         );
       })}
-      <line x1={C} y1={C} x2={C} y2={C - 70} className="stroke-muted-foreground" strokeWidth={4} strokeLinecap="round" />
-      <g
-        transform={`rotate(${hour * 30} ${C} ${C})`}
-        {...(interactive && {
-          role: "slider", "aria-label": "מחוג השעות", "aria-valuemin": 1, "aria-valuemax": 12, "aria-valuenow": hour,
-          "aria-valuetext": `${hour}:00`, tabIndex: 0, onKeyDown: step,
-        })}
-      >
+      <g transform={`rotate(${angles.minute} ${C} ${C})`} {...handProps("minute")}>
+        <line x1={C} y1={C} x2={C} y2={C - 70} className="stroke-muted-foreground" strokeWidth={5} strokeLinecap="round" />
+        {interactive && <circle cx={C} cy={C - 70} r={9} className="fill-muted-foreground" />}
+      </g>
+      <g transform={`rotate(${angles.hour} ${C} ${C})`} {...handProps("hour")}>
         <line x1={C} y1={C} x2={C} y2={C - 48} className="stroke-primary" strokeWidth={9} strokeLinecap="round" />
         {interactive && <circle cx={C} cy={C - 48} r={11} className="fill-primary" />}
       </g>

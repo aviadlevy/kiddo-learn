@@ -18,7 +18,7 @@ describe("Grade 1's Topics", () => {
   it("are listed in school-year order", () => {
     expect(topicsForGrade(1).map((t) => t.id)).toEqual([
       "counting-20", "compare-20", "before-after-20", "add-subtract-10", "splits-10", "missing-number-10",
-      "add-subtract-20", "missing-number-20", "whole-tens", "compare-100", "before-after-100", "crossing-ten", "sequences", "what-time", "word-problems-grade1",
+      "add-subtract-20", "missing-number-20", "whole-tens", "compare-100", "before-after-100", "crossing-ten", "sequences", "what-time", "set-clock", "match-clock", "word-problems-grade1",
     ]);
   });
 });
