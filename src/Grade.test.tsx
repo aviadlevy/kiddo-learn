@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
@@ -80,6 +80,17 @@ describe("The Math hub's Grade", () => {
     reopenApp(kv, "/math");
     expect((await shownGrade()).textContent).toBe("כיתה ו׳");
     expect(within(gradePicker()).getByRole("radio", { name: "ו׳" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("a Guest Device whose storage refuses writes still plays the Grade it picked", async () => {
+    openDevice(memoryKV(), "/math");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    try {
+      pickGrade(screen.getByRole("region", { name: "Math" }), "ד׳");
+      expect((await shownGrade()).textContent).toBe("כיתה ד׳");
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it("a Parent Device with no Playing Child picks a Grade on the hub without changing any Child's", async () => {

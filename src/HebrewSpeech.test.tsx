@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { createFamily, openDevice, reopenApp } from "./test/familyApp";
@@ -141,6 +141,18 @@ describe("Hebrew voice in Math", () => {
     await playAs("Noa");
     expect(speech.spoken).toEqual([]);
     expect(mute().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("🔇 works for the round even when the device's storage refuses writes", async () => {
+    speech.voices = [HEBREW];
+    await guestRound();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    try {
+      fireEvent.click(mute());
+      expect(mute().getAttribute("aria-checked")).toBe("true");
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it("🔇 on a Guest Device is remembered for the device", async () => {

@@ -30,7 +30,11 @@ export function useMathGrade(): { grade: number | null; setGrade: ((grade: numbe
   return {
     grade: deviceGrade,
     setGrade: async (grade) => {
-      localStorage.setItem(DEVICE_GRADE_KEY, String(grade));
+      try {
+        localStorage.setItem(DEVICE_GRADE_KEY, String(grade));
+      } catch {
+        // Not remembered on this device; it plays the Grade until the app closes.
+      }
       setDeviceGrade(grade);
     },
   };

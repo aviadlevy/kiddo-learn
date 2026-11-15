@@ -6,7 +6,7 @@ import { useMathGrade } from "@/math/useMathGrade";
 import { useFamily } from "@/family/FamilyStore";
 import AnswerInput from "@/math/AnswerInput";
 import ExerciseDisplay from "@/math/ExerciseDisplay";
-import ExerciseSpeech from "@/math/ExerciseSpeech";
+import ExerciseSpeech, { useMathMute } from "@/math/ExerciseSpeech";
 import ClockFace from "@/math/ClockFace";
 import { speakHebrew } from "@/lib/speech";
 
@@ -33,6 +33,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const [wrong, setWrong] = useState(0);
   // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
   const { recordMathAnswer, recordMathRound } = useFamily();
+  const [muted, toggleMute] = useMathMute();
 
   const next = () => {
     if (index + 1 === ROUND_LENGTH) recordMathRound(topic.id);
@@ -69,7 +70,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
       {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
       {exercise.clock !== undefined && <ClockFace hour={exercise.clock} />}
       <ExerciseDisplay exercise={exercise} />
-      <ExerciseSpeech key={index} spoken={exercise.spoken} />
+      <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
       {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
       {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
       <div key={`${index}-${misses}`} className={`w-full ${misses > 0 && !revealed ? "animate-shake" : ""}`}>
