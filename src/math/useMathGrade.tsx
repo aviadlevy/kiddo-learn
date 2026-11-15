@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import { isGrade, type Grade } from "@/family/rules";
 
@@ -14,6 +14,22 @@ function readDeviceGrade(): Grade | null {
   }
 }
 
+const DeviceGrade = createContext<{ grade: Grade | null; setGrade(grade: Grade): void } | null>(null);
+
+/** Holds the device's own Math Grade once for the app, so the hub and the nav bar always show the same one. */
+export function DeviceGradeProvider({ children }: { children: ReactNode }) {
+  const [grade, setGrade] = useState(readDeviceGrade);
+  const save = (next: Grade) => {
+    try {
+      localStorage.setItem(DEVICE_GRADE_KEY, String(next));
+    } catch {
+      // Not remembered on this device; it plays the Grade until the app closes.
+    }
+    setGrade(next);
+  };
+  return <DeviceGrade.Provider value={{ grade, setGrade: save }}>{children}</DeviceGrade.Provider>;
+}
+
 /**
  * The Grade Math plays: the Playing Child's, or with no Playing Child the device's own.
  * `setGrade` is null where the Grade can't be set: a Playing Child's, on a device without the Parent Code.
@@ -21,21 +37,12 @@ function readDeviceGrade(): Grade | null {
  */
 export function useMathGrade(): { grade: Grade | null; setGrade: ((grade: Grade) => Promise<void>) | null } {
   const { playingChild, family, updateChild } = useFamily();
-  const [deviceGrade, setDeviceGrade] = useState(readDeviceGrade);
+  const device = useContext(DeviceGrade);
+  if (!device) throw new Error("useMathGrade needs a DeviceGradeProvider");
   if (playingChild) {
     const { id, nickname, emoji } = playingChild;
     const parentDevice = family.role !== "guest" && family.parentDevice;
     return { grade: playingChild.grade ?? null, setGrade: parentDevice ? (grade) => updateChild(id, { nickname, emoji, grade }) : null };
   }
-  return {
-    grade: deviceGrade,
-    setGrade: async (grade) => {
-      try {
-        localStorage.setItem(DEVICE_GRADE_KEY, String(grade));
-      } catch {
-        // Not remembered on this device; it plays the Grade until the app closes.
-      }
-      setDeviceGrade(grade);
-    },
-  };
+  return { grade: device.grade, setGrade: async (grade) => device.setGrade(grade) };
 }

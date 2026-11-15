@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { FamilyProvider, useFamily } from "./family/FamilyStore";
 import { FamilyTransport, deviceTransport } from "./family/transport";
 import { DifficultyProvider } from "./context/DifficultyContext";
+import { DeviceGradeProvider } from "./math/useMathGrade";
 import NavBar from "./components/NavBar";
 import Home from "./pages/Home";
 import SubjectPicker from "./pages/SubjectPicker";
@@ -49,33 +50,35 @@ const OfflineNotice = () => {
 
 const App =({ transport = deviceTransport, activityEveryMs }: { transport?: FamilyTransport; activityEveryMs?: number }) => (
   <FamilyProvider transport={transport} activityEveryMs={activityEveryMs}>
-    <DifficultyProvider>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <div className="min-h-screen bg-background font-body">
-          <NavBar />
-          <RemovedNotice />
-          <OfflineNotice />
-          <Routes>
-            <Route path="/" element={<SubjectPicker />} />
-            <Route path="/english" element={<Home />} />
-            <Route path="/math" element={<MathHub />} />
-            <Route path="/math/clock" element={<ClockLesson />} />
-            <Route path="/math/:topicId" element={<MathRound />} />
-            <Route path="/letters" element={<Letters />} />
-            <Route path="/vocabulary" element={<Vocabulary />} />
-            <Route path="/reading" element={<Reading />} />
-            <Route path="/memory" element={<MemoryGame />} />
-            <Route path="/match" element={<MatchGame />} />
-            <Route path="/spelling" element={<SpellingGame />} />
-            <Route path="/mock-test" element={<MockTest />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/progress" element={<Progress />} />
-            <Route path="/join" element={<Join />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </div>
-      </BrowserRouter>
-    </DifficultyProvider>
+    <DeviceGradeProvider>
+      <DifficultyProvider>
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <div className="min-h-screen bg-background font-body">
+            <NavBar />
+            <RemovedNotice />
+            <OfflineNotice />
+            <Routes>
+              <Route path="/" element={<SubjectPicker />} />
+              <Route path="/english" element={<Home />} />
+              <Route path="/math" element={<MathHub />} />
+              <Route path="/math/clock" element={<ClockLesson />} />
+              <Route path="/math/:topicId" element={<MathRound />} />
+              <Route path="/letters" element={<Letters />} />
+              <Route path="/vocabulary" element={<Vocabulary />} />
+              <Route path="/reading" element={<Reading />} />
+              <Route path="/memory" element={<MemoryGame />} />
+              <Route path="/match" element={<MatchGame />} />
+              <Route path="/spelling" element={<SpellingGame />} />
+              <Route path="/mock-test" element={<MockTest />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/progress" element={<Progress />} />
+              <Route path="/join" element={<Join />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </div>
+        </BrowserRouter>
+      </DifficultyProvider>
+    </DeviceGradeProvider>
   </FamilyProvider>
 );
 

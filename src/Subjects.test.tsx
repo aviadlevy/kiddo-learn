@@ -74,6 +74,21 @@ describe("Subjects", () => {
     expect(navLinks()).not.toContain("🧠 זיכרון");
   });
 
+  it("inside Math, the nav bar shows the playing Grade's Topics and Clock Lesson, following a Grade picked on the hub", async () => {
+    openDevice(memoryKV(), "/math");
+    const pickGrade = (letter: string) =>
+      fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
+    pickGrade("א׳");
+    expect(dropdown("🎮 תרגול")).toEqual(expect.arrayContaining([expect.stringContaining("חיבור וחיסור עד 10")]));
+    expect(dropdown("📘 למידה")).toEqual(expect.arrayContaining([expect.stringContaining("השעון")]));
+
+    pickGrade("ד׳");
+    expect(await screen.findByRole("status", { name: "Grade" })).toBeTruthy();
+    expect(navLinks()).toEqual(expect.arrayContaining([expect.stringContaining("חילוק עם שארית")]));
+    expect(navLinks()).not.toEqual(expect.arrayContaining([expect.stringContaining("חיבור וחיסור עד 10")]));
+    expect(navButtons()).not.toContain("📘 למידה");
+  });
+
   it("Settings and Progress show where they do today", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);

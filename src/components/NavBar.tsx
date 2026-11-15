@@ -4,6 +4,9 @@ import { useState, useRef, useEffect } from "react";
 import { Menu, X, ChevronDown } from "lucide-react";
 import { useFamily } from "@/family/FamilyStore";
 import { PlayingChild } from "./WhosPlaying";
+import { useMathGrade } from "@/math/useMathGrade";
+import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
+import type { Grade } from "@/family/rules";
 
 interface NavSection {
   label: string;
@@ -29,17 +32,26 @@ const englishSections: NavSection[] = [
   },
 ];
 
+/** Math's sections: the playing Grade's Clock Lesson, where it has one, and Topics; none before a Grade is picked. */
+function mathSections(grade: Grade | null): NavSection[] {
+  if (grade === null) return [];
+  const learning = { label: "📘 למידה", items: [{ path: "/math/clock", label: "🕰️ השעון" }] };
+  const practice = { label: "🎮 תרגול", items: topicsForGrade(grade).map((t) => ({ path: `/math/${t.id}`, label: `${t.emoji} ${t.name}` })) };
+  return hasClockLesson(grade) ? [learning, practice] : [practice];
+}
+
 interface Subject {
   hub: { path: string; label: string };
-  sections: NavSection[];
+  /** Its sections, given the Grade Math plays. */
+  sections(grade: Grade | null): NavSection[];
   /** Whether a page belongs to this Subject. */
   owns: (path: string) => boolean;
 }
 
 const englishPaths = ["/english", "/mock-test", ...englishSections.flatMap((s) => s.items.map((i) => i.path))];
 const subjects: Subject[] = [
-  { hub: { path: "/english", label: "🏠 אנגלית" }, sections: englishSections, owns: (path) => englishPaths.includes(path) },
-  { hub: { path: "/math", label: "🏠 חשבון" }, sections: [], owns: (path) => path === "/math" || path.startsWith("/math/") },
+  { hub: { path: "/english", label: "🏠 אנגלית" }, sections: () => englishSections, owns: (path) => englishPaths.includes(path) },
+  { hub: { path: "/math", label: "🏠 חשבון" }, sections: mathSections, owns: (path) => path === "/math" || path.startsWith("/math/") },
 ];
 
 const settingsItem = { path: "/settings", label: "⚙️ הגדרות" };
@@ -116,7 +128,8 @@ export default function NavBar() {
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
   // The Subject picker, Settings and Progress belong to no Subject, so they show no Subject sections.
   const subject = subjects.find((sub) => sub.owns(location.pathname));
-  const sections = subject?.sections ?? [];
+  const { grade } = useMathGrade();
+  const sections = subject?.sections(grade) ?? [];
   const endItems = useFamily().family.role === "parent" ? [settingsItem, progressItem] : [settingsItem];
 
   return (
