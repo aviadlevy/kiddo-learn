@@ -51,7 +51,7 @@ One area of learning the app teaches, with its own activities: English or Math. 
 _Avoid_: topic (kept for the units inside a Subject), course, module, app
 
 **Grade**:
-A Child's school year, 1 to 6, set only by a Parent and changed by hand each year. It decides what Math plays; English ignores it. A Child without a Grade can't play Math until a Parent sets one.
+A Child's school year, 1 to 6, set only by a Parent and changed by hand each year. It decides what Math plays; English ignores it. A Child without a Grade can't play Math until a Parent sets one. A Guest Device, and a Parent Device with no Playing Child, play Math at a Grade picked on the device.
 _Avoid_: level, class, year, Difficulty
 
 **Topic**:
@@ -63,7 +63,7 @@ One Math question made up fresh by the app for a Topic, with one right answer. T
 _Avoid_: question, problem, item
 
 **Clock Lesson**:
-A Math activity for reading a clock at whole hours: the Child moves the hour hand and hears the time. It has no right or wrong answers.
+A Math activity of Grades 1–3 (those playing Grade 1's Topics) for reading a clock at whole hours: the Child moves the hour hand and hears the time. It has no right or wrong answers.
 _Avoid_: clock game, clock quiz
 
 ## Words
