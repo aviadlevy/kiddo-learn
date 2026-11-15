@@ -5,7 +5,7 @@ import { defaultPlayingChildId, type ChildState, type FamilyState, type Membersh
 export const playingChild = ({ state, playingChildId }: Membership): ChildState | undefined =>
   state.children.find((c) => c.child.id === playingChildId);
 
-// shortcut: a Parent Device shows the first Child until the Progress page and Settings show each Child (#36, #37).
+// shortcut: a Parent Device shows the first Child until Settings shows each Child (#36).
 /** The Child this device shows: the Playing Child, else the first Child. */
 export const shownChild = (membership: Membership): ChildState => playingChild(membership) ?? membership.state.children[0];
 

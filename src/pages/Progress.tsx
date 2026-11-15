@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { DIFFICULTIES } from "@/context/DifficultyContext";
 import { useFamily } from "@/family/FamilyStore";
-import { wordKey } from "@/family/rules";
+import { isTrickyStreak, wordKey } from "@/family/rules";
 import { localDate } from "@/family/dates";
 import { Trend, daysUntil, lastDays, nextTestList, playedOn, problemWords, summaryOf, trendOf } from "@/family/stats";
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
@@ -132,14 +133,19 @@ function ScoreChart({ history }: { history: MockTestResult[] }) {
   );
 }
 
-/** Parent Device only: how the Child is doing, led by the nearest test. */
+/** Parent Device only: how one Child is doing, led by the nearest test, with a switcher when there are several Children. */
 export default function Progress() {
-  const { family, words, wordLists, isTricky, mockTestHistory, activity } = useFamily();
+  const { family, words, wordLists, childStates } = useFamily();
+  const [chosenId, setChosenId] = useState<string>();
 
   if (family.role !== "parent") {
     return <p className="p-10 text-center font-display text-xl text-muted-foreground" dir="rtl">ההתקדמות מוצגת במכשיר הורה.</p>;
   }
 
+  // A Child removed since they were chosen falls back to the first Child.
+  const shown = childStates.find((c) => c.child.id === chosenId) ?? childStates[0];
+  const { progress, mockTestHistory = {}, activity = {} } = shown;
+  const isTricky = (key: string) => isTrickyStreak(progress[wordKey(key)]);
   const byKey = new Map(words.map((w) => [wordKey(w.english), w]));
   const trickyIn = (list: WordList) => list.words.filter(isTricky).map((key) => byKey.get(key)?.english ?? key);
   const historyOf = (list: WordList) => mockTestHistory[list.id] ?? [];
@@ -153,9 +159,21 @@ export default function Progress() {
     <div className="container mx-auto px-4 py-8" dir="rtl">
       <h1 className="mb-6 text-center font-display text-4xl font-bold text-foreground">📈 התקדמות</h1>
 
+      {childStates.length > 1 && (
+        <div role="radiogroup" aria-label="Child" className="mx-auto mb-6 flex max-w-2xl flex-wrap justify-center gap-2">
+          {childStates.map(({ child }) => (
+            <button key={child.id} type="button" role="radio" aria-checked={child.id === shown.child.id}
+              onClick={() => setChosenId(child.id)}
+              className={`rounded-full px-4 py-2 font-display font-bold ${child.id === shown.child.id ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-sm hover:bg-muted"}`}>
+              {`${child.emoji} ${child.nickname}`}
+            </button>
+          ))}
+        </div>
+      )}
+
       {empty && (
         <p className={`${card} text-center text-muted-foreground`}>
-          עוד אין נתונים. הכינו רשימת מילים בהגדרות, וכאן תופיע ההתקדמות של {family.childNickname}. 🌱
+          עוד אין נתונים. הכינו רשימת מילים בהגדרות, וכאן תופיע ההתקדמות של {shown.child.nickname}. 🌱
         </p>
       )}
 
