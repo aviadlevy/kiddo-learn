@@ -407,6 +407,20 @@ describe("Math in Daily Activity", () => {
     expect(within(within(english).getByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
   });
 
+  it("a visit to the Clock Lesson counts as one round of it in Daily Activity", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await setGrade("א׳");
+    await joinedDevice(countingFetch(kv), childCode, "/math/clock");
+    await screen.findByRole("region", { name: "Clock Lesson" });
+    await settled(kv);
+    const key = kv.keys().find((k) => k.endsWith(":activity"))!;
+    // Kept per day, then per device.
+    const days: Record<string, Record<string, { math?: { rounds: Record<string, number> } }>> = JSON.parse((await kv.get(key))!);
+    const rounds = Object.values(days).flatMap((devices) => Object.values(devices).map((d) => d.math?.rounds));
+    expect(rounds).toEqual([{ "clock-lesson": 1 }]);
+  });
+
   it("a Guest Device and a Parent Device with no Playing Child record no Math", async () => {
     const kv = memoryKV();
     const server = flakyServer(kv);

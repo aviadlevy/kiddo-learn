@@ -1,12 +1,22 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ClockFace from "@/math/ClockFace";
 import { sayHour } from "@/math/clock";
 import { speakHebrew } from "@/lib/speech";
+import { CLOCK_LESSON_ID } from "@/math/catalogue";
+import { useFamily } from "@/family/FamilyStore";
 
 /** The Clock Lesson at /math/clock: the Child moves the hour hand and sees and hears the time. No right or wrong answers. */
 export default function ClockLesson() {
   const [hour, setHour] = useState(12);
+  const { recordMathRound } = useFamily();
+  // One visit is one round; the ref keeps a re-run effect from counting it twice.
+  const counted = useRef(false);
+  useEffect(() => {
+    if (counted.current) return;
+    counted.current = true;
+    recordMathRound(CLOCK_LESSON_ID);
+  }, [recordMathRound]);
   const move = (h: number) => {
     setHour(h);
     speakHebrew(`השעה ${sayHour(h)}`);
