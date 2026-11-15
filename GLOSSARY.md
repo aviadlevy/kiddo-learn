@@ -91,7 +91,7 @@ An activity built on the fixed A–Z alphabet or fixed sentences, independent of
 _Avoid_: game (alone)
 
 **Difficulty**:
-Each Child's own level, kept on each Play Device: easy, medium, hard or expert. It sets how much help a Word Game gives (Clues, Hebrew, locked letters; on expert, Spelling is typed with no letter tiles). On All Words it also filters what Vocabulary, Match and Memory play: each level adds its Words to those of the levels below, and a Word with no level counts as easy. An Active List always plays every Word, and Spelling and the Mock Test are never filtered.
+Each Child's own level, kept on each device the Child plays on (a Play Device, or a Parent Device while the Child plays there): easy, medium, hard or expert. It sets how much help a Word Game gives (Clues, Hebrew, locked letters; on expert, Spelling is typed with no letter tiles). On All Words it also filters what Vocabulary, Match and Memory play: each level adds its Words to those of the levels below, and a Word with no level counts as easy. An Active List always plays every Word, and Spelling and the Mock Test are never filtered.
 _Avoid_: level
 
 ## Progress
@@ -117,7 +117,7 @@ The score and date of one Mock Test on a Word List, with the Words that were wro
 _Avoid_: grade, report
 
 **Daily Activity**:
-One Child's tally of one local day on a Play Device: answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). The device always sends the day's whole totals; the newest 90 days are kept and only a Parent sees them. A Guest Device and a Parent Device record none.
+One Child's tally of one local day on whichever device the Child plays on (a Play Device, or a Parent Device while the Child plays there): answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). Each device always sends its own whole totals for the day, and the server sums the devices; the newest 90 days are kept and only a Parent sees them. A Guest Device, and a Parent Device with no Playing Child, record none.
 _Avoid_: stats, usage, log
 
 **Problem Word**:
