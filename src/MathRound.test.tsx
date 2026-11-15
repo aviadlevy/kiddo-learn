@@ -36,6 +36,37 @@ describe("The Math hub's Topics", () => {
     expect(screen.queryByRole("link", { name: TOPIC })).toBeNull();
     expect(screen.getByRole("link", { name: /השוואת שברים/ })).toBeTruthy();
   });
+
+  it("word problems come last on the Grade 1 and Grade 4 hubs", async () => {
+    guestMathHub("א׳");
+    await screen.findByRole("link", { name: /בעיות מילוליות/ });
+    const lastTopic = () => screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.startsWith("/math/")).pop()!;
+    expect(lastTopic().textContent).toContain("בעיות מילוליות");
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: "ד׳" }));
+    expect((await screen.findByRole("status", { name: "Grade" })).textContent).toBe("כיתה ד׳");
+    expect(lastTopic().textContent).toContain("בעיות מילוליות");
+  });
+});
+
+describe("A word-problem round", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("shows each Hebrew story right to left and plays a whole round", async () => {
+    guestMathHub("ד׳");
+    fireEvent.click(await screen.findByRole("link", { name: /בעיות מילוליות/ }));
+
+    for (let i = 1; i <= 10; i++) {
+      expect(exerciseNumber()).toBe(`${i} / 10`);
+      expect(exercise().getAttribute("dir")).toBe("rtl");
+      expect(exercise().textContent).toMatch(/^[א-ת].*\d.*\?$/);
+      // Every answer is at least 1, so 0 is wrong: two misses reveal the answer.
+      answer(0);
+      answer(0);
+      expect(Number(within(pad()).getByRole("status", { name: "Answer" }).textContent)).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
+    }
+    expect(screen.getByRole("status", { name: "Round summary" }).textContent).toContain("0 / 10");
+  });
 });
 
 describe("A Math round", () => {

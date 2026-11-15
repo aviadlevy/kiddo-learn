@@ -25,8 +25,17 @@ function ShadedShape({ numerator, denominator }: Fraction) {
   );
 }
 
-/** What the Child sees of an Exercise: its shape, if any, and `show` left to right with fractions stacked. */
+/** A Hebrew word of two letters or more: a story. A lone prefix letter ("3/4 מ-12") stays an equation. */
+const STORY = /[א-ת]{2}/;
+
+/**
+ * What the Child sees of an Exercise: its shape, if any, then `show`. A Hebrew story reads right to left
+ * (its numbers stay LTR by bidi); an equation reads left to right, with fractions stacked.
+ */
 export default function ExerciseDisplay({ exercise }: { exercise: Exercise }) {
+  if (STORY.test(exercise.show)) {
+    return <p role="math" aria-label="Exercise" dir="rtl" className="font-display text-2xl font-bold leading-relaxed text-foreground">{exercise.show}</p>;
+  }
   const parts = exercise.show.split(/(\d+\/\d+)/);
   return (
     <div role="math" aria-label="Exercise" dir="ltr" className="flex w-full flex-col items-center gap-4 font-display text-6xl font-bold text-foreground">
