@@ -86,7 +86,7 @@ export function isCorrect(exercise: Exercise, given: Given): boolean {
     case "comparison":
       return given === exercise.answer;
     case "clock": {
-      const g = given as Time;
+      const g = given as Given<"clock">;
       return g.hour === exercise.answer.hour && g.minute === exercise.answer.minute;
     }
     case "quotient-remainder": {

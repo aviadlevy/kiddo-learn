@@ -1,12 +1,10 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { addMinutes, dragMinute, formatTime, handAngles, hourAt, minuteAt, type Time } from "./clock";
+import { addMinutes, dragHour, dragMinute, formatTime, grabbedHand, handAngles, minuteAt, type Time } from "./clock";
 
 const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const C = 100;
 type Hand = "hour" | "minute";
 const KEY_STEP: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
-/** Degrees between two angles, the short way round. */
-const apart = (a: number, b: number) => Math.min(Math.abs(a - b) % 360, 360 - (Math.abs(a - b) % 360));
 
 /**
  * A clock face showing `time`. With `onChange` the Child moves its hands, by dragging (the long hand snaps
@@ -22,11 +20,9 @@ export default function ClockFace({ time, onChange }: { time: Time; onChange?(ti
     const r = e.currentTarget.getBoundingClientRect();
     const dx = e.clientX - (r.left + r.width / 2);
     const dy = e.clientY - (r.top + r.height / 2);
-    if (grab) {
-      const at = (Math.atan2(dx, -dy) * 180) / Math.PI;
-      dragging.current = apart(at, angles.hour) < apart(at, angles.minute) ? "hour" : "minute";
-    }
-    set(dragging.current === "hour" ? { ...time, hour: hourAt(dx, dy) } : dragMinute(time, minuteAt(dx, dy)));
+    // The face is 200 units across, whatever its size on screen.
+    if (grab) dragging.current = grabbedHand(time, dx, dy, (Math.hypot(dx, dy) * 200) / r.width);
+    set(dragging.current === "hour" ? dragHour(time, dx, dy) : dragMinute(time, minuteAt(dx, dy)));
   };
   const interactive = !!onChange;
   const handProps = (hand: Hand) => interactive && {

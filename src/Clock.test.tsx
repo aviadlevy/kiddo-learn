@@ -89,6 +89,35 @@ describe("The Clock Lesson", () => {
     expect(lastSpoken()).toBe("השעה שתים עשרה");
   });
 
+  it("by touch: near the centre at 12:00 grabs the short hand; the long hand goes the short way; touching the short hand keeps the hour", async () => {
+    guestMathHub("א׳");
+    fireEvent.click(await screen.findByRole("link", { name: LESSON }));
+    // The face drawn 200px across at the page's corner, so pixels are clock-face units from (100, 100).
+    const face = hourHand().closest("svg")!;
+    face.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 }) as DOMRect;
+    let captured = false;
+    Object.assign(face, { setPointerCapture: () => { captured = true; }, hasPointerCapture: () => captured });
+    /** A pointer `distance` units from the centre at `degrees` clockwise from 12. */
+    const at = (degrees: number, distance: number) => {
+      const a = (degrees * Math.PI) / 180;
+      return { pointerId: 1, clientX: 100 + distance * Math.sin(a), clientY: 100 - distance * Math.cos(a) };
+    };
+
+    // The hands overlap at 12:00: a touch near the centre takes the short hand to 3.
+    fireEvent.pointerDown(face, at(0, 35));
+    fireEvent.pointerMove(face, at(90, 35));
+    expect(shownTime()).toBe("3:00");
+
+    // Further out, the long hand: from 12 back to the 9 the short way is 2:45, the short hand now drawn past the 2.
+    captured = false;
+    fireEvent.pointerDown(face, at(270, 68));
+    expect(shownTime()).toBe("2:45");
+    // Touching the short hand where it is drawn leaves the hour alone.
+    captured = false;
+    fireEvent.pointerDown(face, at(2 * 30 + 45 / 2, 35));
+    expect(shownTime()).toBe("2:45");
+  });
+
   it("moves the minute hand by five minutes, carrying the hour across 12; the hour hand keeps the minutes", async () => {
     speech.voices = [HEBREW];
     guestMathHub("א׳");

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { topicById } from "./catalogue";
 import { isCorrect, type ChoiceExercise, type ClockExercise } from "./exercise";
-import { addMinutes, dragMinute, formatTime, handAngles, hourAt, minuteAt, parseTime, sayHour, sayTime } from "./clock";
+import { addMinutes, dragHour, dragMinute, formatTime, grabbedHand, handAngles, hourAt, minuteAt, parseTime, sayHour, sayTime } from "./clock";
 import { draw } from "@/test/seededRandom";
 
 const FIVE_MINUTES = /^([1-9]|1[0-2]):[0-5][05]$/;
@@ -138,5 +138,44 @@ describe("Times every five minutes", () => {
     expect(addMinutes({ hour: 1, minute: 0 }, -5)).toEqual({ hour: 12, minute: 55 });
     expect(addMinutes({ hour: 3, minute: 5 }, 60)).toEqual({ hour: 4, minute: 5 });
     expect(addMinutes({ hour: 12, minute: 5 }, -60)).toEqual({ hour: 11, minute: 5 });
+  });
+});
+
+/** A touch `distance` from the centre (clock-face units: the long hand is 70 long, the short 48) at `degrees` clockwise from 12. */
+const touch = (degrees: number, distance = 60) => {
+  const a = (degrees * Math.PI) / 180;
+  return { dx: distance * Math.sin(a), dy: -distance * Math.cos(a), distance };
+};
+
+describe("Touching the clock's hands", () => {
+  it("dragging the short hand keeps the hour it is drawn at, whatever the minutes (3:45 stays 3:45)", () => {
+    for (let hour = 1; hour <= 12; hour++) {
+      for (let minute = 0; minute < 60; minute += 5) {
+        const time = { hour, minute };
+        const { dx, dy } = touch(handAngles(time).hour);
+        expect(dragHour(time, dx, dy)).toEqual(time);
+      }
+    }
+    // Pointing at the 5 from 3:45 sets 5:45.
+    const { dx, dy } = touch(5 * 30 + 45 / 2);
+    expect(dragHour({ hour: 3, minute: 45 }, dx, dy)).toEqual({ hour: 5, minute: 45 });
+  });
+
+  it("grabs the hand nearest the touch by angle", () => {
+    const threeOClock = { hour: 3, minute: 0 };
+    const at3 = touch(90);
+    const at12 = touch(0);
+    expect(grabbedHand(threeOClock, at3.dx, at3.dy, at3.distance)).toBe("hour");
+    expect(grabbedHand(threeOClock, at12.dx, at12.dy, at12.distance)).toBe("minute");
+  });
+
+  it("when the hands overlap (12:00, 1:05), grabs the short hand near the centre and the long hand further out", () => {
+    for (const time of [{ hour: 12, minute: 0 }, { hour: 1, minute: 5 }]) {
+      const { minute: angle } = handAngles(time);
+      const near = touch(angle, 35);
+      const far = touch(angle, 68);
+      expect(grabbedHand(time, near.dx, near.dy, near.distance)).toBe("hour");
+      expect(grabbedHand(time, far.dx, far.dy, far.distance)).toBe("minute");
+    }
   });
 });
