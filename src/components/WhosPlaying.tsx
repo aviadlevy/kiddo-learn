@@ -23,7 +23,7 @@ function ParentChoice({ current, onChosen }: { current: boolean; onChosen: () =>
       onKeyDown={(e) => { if (isHoldKey(e.key)) { e.preventDefault(); if (!e.repeat) press(); } }}
       onKeyUp={(e) => isHoldKey(e.key) && release()}
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative select-none overflow-hidden rounded-xl px-4 py-3 font-display text-xl font-bold shadow-sm ${current ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
+      className={`relative touch-none select-none overflow-hidden rounded-xl px-4 py-3 font-display text-xl font-bold shadow-sm ${current ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
       <span aria-hidden className="absolute inset-y-0 right-0 bg-primary/30 ease-linear"
         style={{ width: holding ? "100%" : "0%", transitionProperty: "width", transitionDuration: holding ? `${PARENT_HOLD_MS}ms` : "0ms" }} />
       <span className="relative">👤 הורה</span>
