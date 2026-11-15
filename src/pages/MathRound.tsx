@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { topicsForGrade } from "@/math/catalogue";
 import { isCorrect, type Exercise, type Given, type Random, type Topic } from "@/math/exercise";
@@ -35,6 +35,8 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
   const { recordMathAnswer, recordMathRound } = useFamily();
   const [muted, toggleMute] = useMathMute();
+  // Leaving the round silences it; not per Exercise, which would cut off "כל הכבוד".
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
   const next = () => {
     if (index + 1 === ROUND_LENGTH) recordMathRound(topic.id);

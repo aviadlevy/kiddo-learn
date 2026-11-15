@@ -12,7 +12,8 @@ class FakeSpeech extends EventTarget {
   voices: SpeechSynthesisVoice[] = [];
   spoken: { text: string; lang: string; voice: SpeechSynthesisVoice | null }[] = [];
   getVoices = () => this.voices;
-  cancel = () => {};
+  cancels = 0;
+  cancel = () => { this.cancels++; };
   speak = (u: SpeechSynthesisUtterance) => { this.spoken.push({ text: u.text, lang: u.lang, voice: u.voice }); };
   /** A voice arriving after the page loaded, as browsers announce it. */
   load(voices: SpeechSynthesisVoice[]) {
@@ -82,6 +83,14 @@ describe("Hebrew voice in Math", () => {
 
     answer(rightAnswer() + 1);
     expect(speech.texts()).toHaveLength(4);
+  });
+
+  it("leaving a round stops its speech", async () => {
+    speech.voices = [HEBREW];
+    await guestRound();
+    const before = speech.cancels;
+    fireEvent.click(screen.getByRole("link", { name: /Kiddo Learn/ }));
+    expect(speech.cancels).toBeGreaterThan(before);
   });
 
   it("picks up a Hebrew voice that loads after the page", async () => {
