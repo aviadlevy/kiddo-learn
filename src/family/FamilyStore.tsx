@@ -22,8 +22,8 @@ interface FamilyStore {
   /** The Family's Children, the first Child first, as last synced. Empty on a Guest Device. */
   children: Child[];
   /** Adds a Child, on All Words and unlocked. Parent Device only; throws FamilyError if refused. */
-  addChild(nickname: string, emoji: string): Promise<void>;
-  /** Renames a Child and sets their emoji. Parent Device only. */
+  addChild(draft: ChildDraft): Promise<void>;
+  /** Renames a Child and sets their emoji and Grade. Parent Device only. */
   updateChild(childId: string, draft: ChildDraft): Promise<void>;
   /** Deletes a Child with their progress, Mock Test history and Daily Activity; never the last Child. Parent Device only. */
   removeChild(childId: string): Promise<void>;
@@ -383,7 +383,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
       setRemoved(false);
     },
     children: membership?.state.children.map((c) => c.child) ?? [],
-    addChild: (nickname, emoji) => parentWrite((code) => transport.addChild(code, nickname, emoji)),
+    addChild: (draft) => parentWrite((code) => transport.addChild(code, draft)),
     updateChild: (childId, draft) => parentWrite((code) => transport.updateChild(code, childId, draft)),
     removeChild: (childId) => parentWrite((code) => transport.removeChild(code, childId)),
     playingChild: (membership && playingChild(membership)?.child) ?? null,

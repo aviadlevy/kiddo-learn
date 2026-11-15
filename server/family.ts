@@ -4,7 +4,7 @@ import { MAX_CHILDREN, MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey }
 import { FamilyRecord, FamilyRepository, LEGACY_DEVICE, readFamilyRecord, writeFamilyRecord } from "./repository";
 import { DEFAULT_CHILD_EMOJI } from "./types";
 import type { Child, ChildState, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
-import { HttpError, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readChildEmoji, readDailyActivity, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
+import { HttpError, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readChildEmoji, readDailyActivity, readGrade, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
 
@@ -93,8 +93,11 @@ async function childOf({ repo, family, role }: Caller, childId: unknown): Promis
   return repo.readChild(childId);
 }
 
-/** The nickname and emoji an Add Child or Edit Child call sets. */
-const readChildFields = (body: Record<string, unknown>) => ({ nickname: readNickname(body), emoji: readChildEmoji(body) });
+/** The nickname, emoji and Grade an Add Child or Edit Child call sets; no Grade (an older app) leaves it as it was. */
+function readChildFields(body: Record<string, unknown>) {
+  const grade = readGrade(body);
+  return { nickname: readNickname(body), emoji: readChildEmoji(body), ...(grade !== undefined && { grade }) };
+}
 
 const readChildren = ({ repo, family }: Caller) => Promise.all(family.childIds.map((id) => repo.readChild(id)));
 
@@ -195,7 +198,7 @@ export async function readFamily(request: Request, env: Env) {
   return json(200, await familyState(await authenticate(request, env)));
 }
 
-/** POST /api/family/children {nickname, emoji}: Parent Code only → 201 Family state. The new Child is last, on All Words, unlocked. */
+/** POST /api/family/children {nickname, emoji, grade?}: Parent Code only → 201 Family state. The new Child is last, on All Words, unlocked. */
 export async function addChild(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const body = await readBody(request);
@@ -208,7 +211,7 @@ export async function addChild(request: Request, env: Env) {
   return json(201, await familyState({ ...caller, family }));
 }
 
-/** PUT /api/family/children/:id {nickname, emoji}: Parent Code only. Renames the Child and sets their emoji. */
+/** PUT /api/family/children/:id {nickname, emoji, grade?}: Parent Code only. Renames the Child and sets their emoji and Grade. */
 export async function updateChild(request: Request, env: Env, childId: unknown) {
   const caller = await authenticateParent(request, env);
   const fields = readChildFields(await readBody(request));

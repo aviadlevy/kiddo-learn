@@ -8,6 +8,10 @@ export type Level = (typeof LEVELS)[number];
 /** Most Children a Family holds. */
 export const MAX_CHILDREN = 8;
 
+/** The school years a Child's Grade can be. */
+export const GRADES = [1, 2, 3, 4, 5, 6] as const;
+export const isGrade = (v: unknown): v is number => (GRADES as readonly unknown[]).includes(v);
+
 /** Every game whose finished rounds Daily Activity counts. */
 export const GAMES: readonly Game[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"];
 

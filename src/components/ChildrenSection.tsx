@@ -4,6 +4,7 @@ import { Child, ChildDraft, DEFAULT_CHILD_EMOJI, familyErrorOf } from "@/family/
 import { childById } from "@/family/children";
 import { MAX_CHILDREN } from "@/family/rules";
 import { mockTestLine } from "./WordListsSection";
+import GradePicker, { gradeLabel } from "./GradePicker";
 
 /** The emoji a Parent picks from for a Child; the first is the default. */
 const CHILD_EMOJI = [DEFAULT_CHILD_EMOJI, "🦊", "🐼", "🐯", "🦁", "🐨", "🐸", "🐵", "🐰", "🐻", "🦄", "🐙", "🐬", "🦖", "🐢", "🐝"];
@@ -36,13 +37,15 @@ export function ChildFields({ id, label, draft, onChange }: { id: string; label:
 
 /** A form to add a Child (no `child`) or change one. */
 function ChildForm({ child, busy, onSave, onCancel }: { child?: Child; busy: boolean; onSave(draft: ChildDraft): void; onCancel(): void }) {
-  const [draft, setDraft] = useState<ChildDraft>(child ? { nickname: child.nickname, emoji: child.emoji } : newChildDraft());
+  const [draft, setDraft] = useState<ChildDraft>(child ? { nickname: child.nickname, emoji: child.emoji, grade: child.grade } : newChildDraft());
   return (
     <form aria-label={child?.nickname ?? "New Child"} className="flex flex-col gap-2 rounded-xl bg-accent/50 p-4"
       onSubmit={(e) => { e.preventDefault(); onSave({ ...draft, nickname: draft.nickname.trim() }); }}>
       <ChildFields id={`child-nickname-${child?.id ?? "new"}`} label="כינוי" draft={draft} onChange={setDraft} />
+      <GradePicker value={draft.grade} onChange={(grade) => setDraft({ ...draft, grade })} />
       <div className="flex gap-2">
-        <button type="submit" disabled={busy || !draft.nickname.trim()} className={buttonClass}>{child ? "שמירה" : "הוספה"}</button>
+        {/* A new Child needs a Grade; one saved before Grades may stay without until the Parent picks one. */}
+        <button type="submit" disabled={busy || !draft.nickname.trim() || (!child && !draft.grade)} className={buttonClass}>{child ? "שמירה" : "הוספה"}</button>
         <button type="button" onClick={onCancel} disabled={busy} className="rounded-xl bg-muted px-5 py-2.5 font-bold text-muted-foreground">ביטול</button>
       </div>
     </form>
@@ -89,7 +92,7 @@ export default function ChildrenSection() {
               onSave={(draft) => run(() => updateChild(child.id, draft))} />
           : (
             <div key={child.id} role="group" aria-label={child.nickname} className="flex flex-wrap items-center gap-2 rounded-xl bg-accent/50 px-4 py-3">
-              <p className="min-w-0 flex-1 font-display text-lg font-bold text-foreground">{child.emoji} {child.nickname}</p>
+              <p className="min-w-0 flex-1 font-display text-lg font-bold text-foreground">{child.emoji} {child.nickname}{child.grade && <span className="ms-2 text-sm text-muted-foreground">{gradeLabel(child.grade)}</span>}</p>
               <button onClick={() => { setError(null); setEditing(child.id); }} disabled={busy} className={smallButton}>עריכה</button>
               {/* A Family always has a Child to play. */}
               {children.length > 1 && <button onClick={() => remove(child)} disabled={busy} className={`${smallButton} text-destructive`}>הסרה</button>}
@@ -110,7 +113,7 @@ export default function ChildrenSection() {
             </div>
           ))}
         {editing === "new" && (
-          <ChildForm busy={busy} onCancel={() => setEditing(null)} onSave={({ nickname, emoji }) => run(() => addChild(nickname, emoji))} />
+          <ChildForm busy={busy} onCancel={() => setEditing(null)} onSave={(draft) => run(() => addChild(draft))} />
         )}
         {editing !== "new" && children.length < MAX_CHILDREN && (
           <button onClick={() => { setError(null); setEditing("new"); }}

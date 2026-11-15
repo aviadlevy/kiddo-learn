@@ -28,6 +28,8 @@ export interface Child {
   nickname: string;
   /** Shown beside the nickname. A record saved without one reads as DEFAULT_CHILD_EMOJI. */
   emoji: string;
+  /** School year 1-6, which decides what Math plays; absent until a Parent sets it. */
+  grade?: number;
   /** The Active List's id, or null for All Words. */
   activeListId: string | null;
   /** Whether the Child must play the Active List; when false the Play Device may pick another Word List. */

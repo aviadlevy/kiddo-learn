@@ -136,6 +136,44 @@ describe("Managing Children", () => {
     expect((await readFamily(api, other.parentCode)).children).toMatchObject([{ child: { nickname: "Noa" } }]);
   });
 
+  it("the Parent sets a Grade when adding a Child and changes it later; both codes read it", async () => {
+    const { api, parentCode, childCode } = await setup();
+    const add = await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊", grade: 1 }) });
+    const tomId = ((await add.json()) as { children: ChildRead[] }).children[1].child.id;
+    expect((await readFamily(api, childCode)).children[1].child).toMatchObject({ nickname: "Tom", grade: 1 });
+
+    await api("PUT", `/api/family/children/${tomId}`, { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊", grade: 4 }) });
+    expect((await readFamily(api, childCode)).children[1].child).toMatchObject({ grade: 4 });
+
+    // An older app's edit sends no Grade and keeps the one set.
+    await api("PUT", `/api/family/children/${tomId}`, { code: parentCode, body: JSON.stringify({ nickname: "Tommy", emoji: "🦊" }) });
+    expect((await readFamily(api, childCode)).children[1].child).toMatchObject({ nickname: "Tommy", grade: 4 });
+  });
+
+  it("a Child added without a Grade, as an older app does, has none", async () => {
+    const { api, parentCode, childCode } = await setup();
+    await addChild(api, parentCode);
+    const { children } = await readFamily(api, childCode);
+    expect(children.map((c) => "grade" in c.child)).toEqual([false, false]);
+  });
+
+  it.each([0, 7, 2.5, "3", null])("refuses a Grade of %j", async (grade) => {
+    const { api, parentCode } = await setup();
+    const noaId = await firstChildId(api, parentCode);
+    const body = JSON.stringify({ nickname: "Tom", emoji: "🦊", grade });
+    expect((await api("POST", "/api/family/children", { code: parentCode, body })).status).toBe(400);
+    expect((await api("PUT", `/api/family/children/${noaId}`, { code: parentCode, body })).status).toBe(400);
+    expect((await readFamily(api, parentCode)).children).toHaveLength(1);
+    expect("grade" in (await readFamily(api, parentCode)).children[0].child).toBe(false);
+  });
+
+  it("only the Parent Code sets a Grade", async () => {
+    const { api, parentCode, childCode } = await setup();
+    const noaId = await firstChildId(api, parentCode);
+    expect((await api("PUT", `/api/family/children/${noaId}`, { code: childCode, body: JSON.stringify({ nickname: "Noa", emoji: "🧒", grade: 6 }) })).status).toBe(403);
+    expect("grade" in (await readFamily(api, parentCode)).children[0].child).toBe(false);
+  });
+
   it("a Child record saved without an emoji reads with the default one", async () => {
     const { kv, api, parentCode } = await setup();
     const familyId = parentCode.replace(/-/g, "").slice(0, 8);

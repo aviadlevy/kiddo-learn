@@ -1,5 +1,6 @@
 /** Where a Family's records live in Workers KV, and the only code that reads or writes them. */
 import { DEFAULT_CHILD_EMOJI } from "./types";
+import { isGrade } from "../src/family/rules";
 import type { Child, DailyActivity, FamilyWordBank, KV, Level, LevelTally, MockTestResult, Progress, Word, WordKind, WordList } from "./types";
 
 /** A Family's own record: its code hashes and its Children. Never sent to a device. */
@@ -71,7 +72,7 @@ export class FamilyRepository {
   async readChild(childId: string): Promise<Child> {
     const child = await readRecord<Partial<Child>>(this.kv, this.childKey(childId));
     if (!child?.id || !child.nickname) throw new Error("Family has no Child record");
-    return { id: child.id, nickname: child.nickname, emoji: child.emoji || DEFAULT_CHILD_EMOJI, activeListId: child.activeListId ?? null, listLocked: child.listLocked === true };
+    return { id: child.id, nickname: child.nickname, emoji: child.emoji || DEFAULT_CHILD_EMOJI, ...(isGrade(child.grade) && { grade: child.grade }), activeListId: child.activeListId ?? null, listLocked: child.listLocked === true };
   }
 
   writeChild(child: Child) {

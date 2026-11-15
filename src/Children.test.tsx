@@ -15,6 +15,7 @@ async function addChild(nickname: string, emoji: string) {
   fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
   const form = within(childrenSection()).getByRole("form", { name: "New Child" });
   fillChild(form, nickname, emoji);
+  fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
   fireEvent.click(within(form).getByRole("button", { name: "הוספה" }));
   await within(childrenSection()).findByRole("group", { name: nickname });
 }
