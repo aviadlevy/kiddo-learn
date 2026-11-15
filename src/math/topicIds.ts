@@ -23,6 +23,7 @@ export const TOPIC_IDS: readonly string[] = [
   "multiply",
   "division-remainder",
   "order-of-operations",
+  "place-value",
   "big-numbers",
   "rounding",
   "fraction-shaded",

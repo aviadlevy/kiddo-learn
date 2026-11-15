@@ -5,6 +5,7 @@ import { addSubtract1000 } from "./addSubtract1000";
 import { multiply } from "./multiply";
 import { divisionRemainder } from "./divisionRemainder";
 import { orderOfOperations } from "./orderOfOperations";
+import { placeValue } from "./placeValue";
 import { bigNumbers } from "./bigNumbers";
 import { rounding } from "./rounding";
 import { fractionShaded } from "./fractionShaded";
@@ -21,6 +22,7 @@ export const grade4Topics: Topic[] = [
   multiply,
   divisionRemainder,
   orderOfOperations,
+  placeValue,
   bigNumbers,
   rounding,
   fractionShaded,

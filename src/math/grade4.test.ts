@@ -140,6 +140,29 @@ describe("Order of operations", () => {
   });
 });
 
+describe("Place value", () => {
+  const exercises = drawNumbers("place-value");
+
+  it("asks the value of a digit that shows once in a number up to 999,999, separated, and says it in Hebrew", () => {
+    const places = new Set<number>();
+    for (const e of exercises) {
+      const digit = e.prompt!.match(/^מה ערך הספרה (\d)\?$/)![1];
+      const n = parse(e.show);
+      expect(e.show).toMatch(/^[\d,]+$/);
+      expect(separated(e.show)).toBe(true);
+      expect(n).toBeGreaterThanOrEqual(1_000);
+      expect(n).toBeLessThan(1_000_000);
+      const digits = String(n);
+      expect(digits.split(digit)).toHaveLength(2);
+      const place = 10 ** (digits.length - 1 - digits.indexOf(digit));
+      places.add(place);
+      expect(e.answer).toBe(Number(digit) * place);
+      expect(e.spoken).toBe(`מה ערך הספרה ${digit} במספר ${n}?`);
+    }
+    expect(places).toEqual(new Set([1, 10, 100, 1_000, 10_000, 100_000]));
+  });
+});
+
 describe("Place value and compare to a million", () => {
   const exercises = drawOf("big-numbers") as ComparisonExercise[];
 
@@ -179,9 +202,9 @@ describe("Rounding", () => {
 
 describe("Grade 4's whole-number Topics", () => {
   it("come first, in school-year order", () => {
-    expect(topicsForGrade(4).slice(0, 8).map((t) => t.id)).toEqual([
+    expect(topicsForGrade(4).slice(0, 9).map((t) => t.id)).toEqual([
       "times-table", "tens-hundreds", "add-subtract-1000", "multiply",
-      "division-remainder", "order-of-operations", "big-numbers", "rounding",
+      "division-remainder", "order-of-operations", "place-value", "big-numbers", "rounding",
     ]);
   });
 
