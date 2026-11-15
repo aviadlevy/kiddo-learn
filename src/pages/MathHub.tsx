@@ -3,7 +3,7 @@ import GradePicker, { gradeLabel } from "@/components/GradePicker";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
 import { useMathGrade } from "@/math/useMathGrade";
-import { topicsForGrade } from "@/math/catalogue";
+import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
 import CardGrid from "@/components/CardGrid";
 
 const CARD_COLORS = ["bg-fun-orange", "bg-fun-blue", "bg-fun-green", "bg-fun-pink", "bg-primary"];
@@ -30,7 +30,7 @@ export default function MathHub() {
         </>
       )}
       {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
-      {grade === 1 && (
+      {grade !== null && hasClockLesson(grade) && (
         <div className="mt-6 w-full">
           <h2 className="mb-6 font-display text-3xl font-bold text-foreground">📘 למידה</h2>
           <CardGrid items={[{ to: "/math/clock", emoji: "🕰️", title: "השעון", titleEn: "", description: "", color: "bg-fun-blue" }]} />

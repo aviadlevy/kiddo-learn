@@ -42,13 +42,22 @@ const hand = () => screen.getByRole("slider", { name: "מחוג השעות" });
 const shownTime = () => screen.getByRole("status", { name: "Time" }).textContent;
 
 describe("The Clock Lesson", () => {
-  it("is in the Grade 1 hub's learning section only", async () => {
+  it("is in the learning section of every Grade that plays Grade 1's Topics (1-3), not Grades 4-6", async () => {
     guestMathHub("א׳");
     expect(await screen.findByRole("heading", { name: /למידה/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: LESSON })).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: "ב׳" }));
-    expect((await screen.findByRole("status", { name: "Grade" })).textContent).toBe("כיתה ב׳");
-    expect(screen.queryByRole("link", { name: LESSON })).toBeNull();
+    const pick = async (letter: string) => {
+      fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
+      expect((await screen.findByRole("status", { name: "Grade" })).textContent).toBe(`כיתה ${letter}`);
+    };
+    for (const letter of ["ב׳", "ג׳"]) {
+      await pick(letter);
+      expect(screen.getByRole("link", { name: LESSON })).toBeTruthy();
+    }
+    for (const letter of ["ד׳", "ו׳"]) {
+      await pick(letter);
+      expect(screen.queryByRole("link", { name: LESSON })).toBeNull();
+    }
   });
 
   it("moves the hour hand by whole hours, shows the time and says it in Hebrew", async () => {

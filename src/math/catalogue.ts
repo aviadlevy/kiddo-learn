@@ -9,6 +9,9 @@ export const allTopics: readonly Topic[] = [...grade1Topics, ...grade4Topics];
 /** The Topics a Grade plays: Grades 2-3 play Grade 1's, Grades 5-6 Grade 4's. */
 export const topicsForGrade = (grade: Grade): readonly Topic[] => (grade <= 3 ? grade1Topics : grade4Topics);
 
+/** Whether a Grade has the Clock Lesson: every Grade that plays Grade 1's Topics. */
+export const hasClockLesson = (grade: Grade) => topicsForGrade(grade) === grade1Topics;
+
 export { CLOCK_LESSON_ID } from "./topicIds";
 
 export const topicById = (id: string): Topic | undefined => allTopics.find((t) => t.id === id);
