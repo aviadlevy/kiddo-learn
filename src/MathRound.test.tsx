@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, rightMathAnswer as rightAnswer } from "./test/familyApp";
@@ -14,7 +14,7 @@ function guestMathHub(letter: string) {
 const exerciseNumber = () => screen.getByRole("status", { name: "Exercise number" }).textContent;
 
 describe("The Math hub's Topics", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
   it("Grade 2 plays Grade 1's Topics; Grades 4 and 6 play Grade 4's", async () => {
     guestMathHub("ב׳");
@@ -24,6 +24,7 @@ describe("The Math hub's Topics", () => {
       expect((await screen.findByRole("status", { name: "Grade" })).textContent).toBe(`כיתה ${letter}`);
       expect(await screen.findByRole("link", { name: /חילוק עם שארית/ })).toBeTruthy();
       expect(screen.queryByRole("link", { name: TOPIC })).toBeNull();
+      expect(screen.getByRole("link", { name: /השוואת שברים/ })).toBeTruthy();
     }
   });
 
@@ -60,7 +61,7 @@ describe("A word-problem round", () => {
 });
 
 describe("A Math round", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
   it("plays 10 Exercises on the number pad, with a retry and a two-miss reveal, then a star summary", async () => {
     guestMathHub("א׳");
@@ -167,5 +168,33 @@ describe("A Math round", () => {
 
     for (let i = 3; i <= 10; i++) answerPair(rightPair());
     expect(screen.getByRole("status", { name: "Round summary" }).textContent).toContain("8 / 10");
+  });
+
+  it("answers a fraction on the stacked input, accepting an equal fraction (2/4 for 1/2)", async () => {
+    // Every draw at 0 makes "what part is shaded?" show half of a strip of 2.
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    guestMathHub("ד׳");
+    fireEvent.click(await screen.findByRole("link", { name: /איזה חלק צבוע/ }));
+    expect(within(exercise()).getByRole("img").getAttribute("aria-label")).toBe("1 מתוך 2 חלקים צבועים");
+
+    const input = () => screen.getByRole("group", { name: "Fraction" });
+    const box = (name: string) => within(input()).getByRole("button", { name });
+    const fraction = (numerator: number, denominator: number) => {
+      fireEvent.click(box("מונה"));
+      for (const digit of String(numerator)) fireEvent.click(within(input()).getByRole("button", { name: digit }));
+      fireEvent.click(box("מכנה"));
+      for (const digit of String(denominator)) fireEvent.click(within(input()).getByRole("button", { name: digit }));
+      fireEvent.click(within(input()).getByRole("button", { name: "בדיקה" }));
+    };
+
+    fraction(2, 3);
+    expect(exerciseNumber()).toBe("1 / 10");
+    fraction(2, 4);
+    expect(exerciseNumber()).toBe("2 / 10");
+
+    // Two misses reveal the right fraction.
+    fraction(1, 3);
+    fraction(3, 4);
+    expect([box("מונה").textContent, box("מכנה").textContent]).toEqual(["1", "2"]);
   });
 });
