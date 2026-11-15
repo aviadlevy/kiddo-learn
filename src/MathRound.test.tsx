@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
-import { mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, rightMathAnswer as rightAnswer } from "./test/familyApp";
+import { mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, reopenApp, rightMathAnswer as rightAnswer } from "./test/familyApp";
 
 const TOPIC = /חיבור וחיסור עד 10/;
 
@@ -26,6 +26,13 @@ describe("The Math hub's Topics", () => {
       expect(screen.queryByRole("link", { name: TOPIC })).toBeNull();
       expect(screen.getByRole("link", { name: /השוואת שברים/ })).toBeTruthy();
     }
+  });
+
+  it("a Topic outside the playing Grade's Topics goes back to the hub", async () => {
+    guestMathHub("ד׳");
+    reopenApp(memoryKV(), "/math/add-subtract-10");
+    expect(await screen.findByRole("region", { name: "Math" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/math");
   });
 
   it("word problems come last on the Grade 1 and Grade 4 hubs", async () => {
