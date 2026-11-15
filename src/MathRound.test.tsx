@@ -67,4 +67,33 @@ describe("A Math round", () => {
     fireEvent.click(screen.getByRole("link", { name: /חזרה לחשבון/ }));
     expect(await screen.findByRole("link", { name: TOPIC })).toBeTruthy();
   });
+
+  it("compares two numbers with the < = > buttons, with the same retry and reveal", async () => {
+    guestMathHub("א׳");
+    fireEvent.click(await screen.findByRole("link", { name: /השוואת מספרים/ }));
+
+    const signs = () => screen.getByRole("group", { name: "Compare" });
+    const rightSign = () => {
+      const [a, b] = exercise().textContent!.split(" ◯ ").map(Number);
+      return a < b ? "<" : a > b ? ">" : "=";
+    };
+    const wrongSign = (n = 0) => ["<", "=", ">"].filter((s) => s !== rightSign())[n];
+    const press = (sign: string) => fireEvent.click(within(signs()).getByRole("button", { name: sign }));
+    expect(screen.queryByRole("group", { name: "Number pad" })).toBeNull();
+
+    press(wrongSign());
+    expect(exerciseNumber()).toBe("1 / 10");
+    press(rightSign());
+    expect(exerciseNumber()).toBe("2 / 10");
+
+    const right = rightSign();
+    press(wrongSign(0));
+    press(wrongSign(1));
+    expect(within(signs()).getByRole("status", { name: "Answer" }).textContent).toBe(right);
+    for (const button of within(signs()).getAllByRole("button")) expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
+
+    for (let i = 3; i <= 10; i++) press(rightSign());
+    expect(screen.getByRole("status", { name: "Round summary" }).textContent).toContain("8 / 10");
+  });
 });
