@@ -1,0 +1,11 @@
+services:
+  kiddo:
+    image: ghcr.io/aviadlevy/kiddo-learn:latest
+    container_name: kiddo
+    ports: ["8789:8788"]
+    volumes: ["kiddo_config:/data"]
+    restart: unless-stopped
+
+volumes:
+  # external so `docker compose down -v` never deletes Family data
+  kiddo_config: { name: kiddo_config, external: true }
