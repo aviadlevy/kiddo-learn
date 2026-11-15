@@ -202,6 +202,18 @@ function parseDailyActivity(v: unknown): DailyActivity {
     })),
     rounds: Object.fromEntries(GAMES.flatMap((game) => (isCount(rounds[game]) ? [[game, rounds[game]]] : []))),
     mistakes: Object.fromEntries(Object.entries(mistakes).filter((e): e is [string, number] => isCount(e[1]))),
+    ...(isPlainObject(raw.math) && { math: parseMathActivity(raw.math) }),
+  };
+}
+
+/** A day's Math, keeping only well-formed counts. */
+function parseMathActivity(math: Record<string, unknown>) {
+  const topics = isPlainObject(math.topics) ? math.topics : {};
+  const rounds = isPlainObject(math.rounds) ? math.rounds : {};
+  return {
+    topics: Object.fromEntries(Object.entries(topics).flatMap(([id, t]) =>
+      isPlainObject(t) && isCount(t.answers) && isCount(t.correct) ? [[id, { answers: t.answers, correct: t.correct }]] : [])),
+    rounds: Object.fromEntries(Object.entries(rounds).filter((e): e is [string, number] => isCount(e[1]))),
   };
 }
 

@@ -67,6 +67,21 @@ export function tallyRound(tally: DayTally | undefined, date: string, game: Game
   return { ...day, rounds: { ...day.rounds, [game]: (day.rounds[game] ?? 0) + 1 } };
 }
 
+/** The day's tally after one Math answer on the Topic `topicId`. */
+export function tallyMathAnswer(tally: DayTally | undefined, date: string, topicId: string, correct: boolean): DayTally {
+  const day = dayOf(tally, date);
+  const math = day.math ?? { topics: {}, rounds: {} };
+  const { answers = 0, correct: right = 0 } = math.topics[topicId] ?? {};
+  return { ...day, math: { ...math, topics: { ...math.topics, [topicId]: { answers: answers + 1, correct: right + (correct ? 1 : 0) } } } };
+}
+
+/** The day's tally after a finished Math round of `id`: a Topic, or the Clock Lesson. */
+export function tallyMathRound(tally: DayTally | undefined, date: string, id: string): DayTally {
+  const day = dayOf(tally, date);
+  const math = day.math ?? { topics: {}, rounds: {} };
+  return { ...day, math: { ...math, rounds: { ...math.rounds, [id]: (math.rounds[id] ?? 0) + 1 } } };
+}
+
 /** The progress queue with `write` added: a day's tally replaces one still queued for that Child and date, in its place, so the queue holds one per Child and date. */
 export function queued(queue: ProgressWrite[], write: ProgressWrite): ProgressWrite[] {
   const at = write.kind === "activity" ? queue.findIndex((w) => w.kind === "activity" && w.date === write.date && w.childId === write.childId) : -1;

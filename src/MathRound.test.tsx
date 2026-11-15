@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
-import { openDevice } from "./test/familyApp";
+import { mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, rightMathAnswer as rightAnswer } from "./test/familyApp";
 
 const TOPIC = /חיבור וחיסור עד 10/;
 
@@ -11,19 +11,7 @@ function guestMathHub(letter: string) {
   fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
 }
 
-const exercise = () => screen.getByRole("math", { name: "Exercise" });
 const exerciseNumber = () => screen.getByRole("status", { name: "Exercise number" }).textContent;
-/** The right answer to the shown Exercise, worked out from what it shows. */
-function rightAnswer() {
-  const [, a, op, b] = exercise().textContent!.match(/^(\d+) ([+−]) (\d+) = \?$/)!;
-  return op === "+" ? Number(a) + Number(b) : Number(a) - Number(b);
-}
-const pad = () => screen.getByRole("group", { name: "Number pad" });
-/** Types `n` on the number pad and checks it. */
-function answer(n: number) {
-  for (const digit of String(n)) fireEvent.click(within(pad()).getByRole("button", { name: digit }));
-  fireEvent.click(within(pad()).getByRole("button", { name: "בדיקה" }));
-}
 
 describe("The Math hub's Topics", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });

@@ -4,7 +4,7 @@ import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, Fami
 import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
-import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
+import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
 import { localDate } from "./dates";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
@@ -81,6 +81,10 @@ interface FamilyStore {
   recordAnswer(english: string, correct: boolean, level: Level): void;
   /** Reports a finished round of `game`, counted in the Playing Child's Daily Activity. */
   recordRound(game: Game): void;
+  /** Reports a Math answer on the Topic `topicId` (its first try at an Exercise), counted in the Playing Child's Daily Activity. */
+  recordMathAnswer(topicId: string, correct: boolean): void;
+  /** Reports a finished Math round of a Topic, or a Clock Lesson visit, by its id; counted in the Playing Child's Daily Activity. */
+  recordMathRound(id: string): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
   /** Every Child's record and progress, the first Child first; on a Parent Device also their Mock Test history and Daily Activity. Empty on a Guest Device. */
@@ -309,6 +313,14 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     enqueue(...tallied(device.current, device.child.child.id, (tally, date) => tallyRound(tally, date, game)));
   };
 
+  /** Counts `count` in the Playing Child's tally of today; nothing where no Child is playing. */
+  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally) => {
+    const device = playing();
+    if (device) enqueue(...tallied(device.current, device.child.child.id, count));
+  };
+  const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct));
+  const recordMathRound = (id: string) => recordTally((tally, date) => tallyMathRound(tally, date, id));
+
   const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
     const device = playing();
     if (!device) return;
@@ -435,6 +447,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     setTrickyPractice: setPractising,
     recordAnswer,
     recordRound,
+    recordMathAnswer,
+    recordMathRound,
     mockTests: shown?.mockTests ?? {},
     childStates: membership?.state.children ?? [],
     saveMockTestResult,
