@@ -17,8 +17,8 @@ const value = (a: number, op: string, b: number) => (op === "+" ? a + b : a - b)
 describe("Grade 1's Topics", () => {
   it("are listed in school-year order", () => {
     expect(topicsForGrade(1).map((t) => t.id)).toEqual([
-      "counting-20", "compare-20", "before-after", "add-subtract-10", "splits-10", "missing-number-10",
-      "add-subtract-20", "missing-number-20", "whole-tens", "compare-100", "crossing-ten", "sequences", "what-time", "word-problems-grade1",
+      "counting-20", "compare-20", "before-after-20", "add-subtract-10", "splits-10", "missing-number-10",
+      "add-subtract-20", "missing-number-20", "whole-tens", "compare-100", "before-after-100", "crossing-ten", "sequences", "what-time", "word-problems-grade1",
     ]);
   });
 });
@@ -58,15 +58,20 @@ describe.each([
   });
 });
 
-describe("Before, after, between", () => {
-  it("asks the number before, after or between, all within 0-100", () => {
+describe.each([
+  { id: "before-after-20", max: 20 },
+  { id: "before-after-100", max: 100 },
+])("Before, after, between ($id)", ({ id, max }) => {
+  it(`asks the number before, after or between, all within 0-${max}, reaching near the top`, () => {
     const shapes = new Set<string>();
-    for (const e of drawOf("before-after")) {
+    const exercises = drawOf(id);
+    expect(exercises.some((e) => (e.answer as number) > max / 2)).toBe(true);
+    for (const e of exercises) {
       const [n, m] = numbers(e.show);
       if (/^\d+, \?$/.test(e.show)) { shapes.add("after"); expect(e.answer).toBe(n + 1); }
       else if (/^\?, \d+$/.test(e.show)) { shapes.add("before"); expect(e.answer).toBe(n - 1); }
       else { expect(e.show).toMatch(/^\d+, \?, \d+$/); shapes.add("between"); expect(m).toBe(n + 2); expect(e.answer).toBe(n + 1); }
-      for (const x of [...numbers(e.show), e.answer as number]) expect(inRange(x, 0, 100)).toBe(true);
+      for (const x of [...numbers(e.show), e.answer as number]) expect(inRange(x, 0, max)).toBe(true);
     }
     expect(shapes.size).toBe(3);
   });

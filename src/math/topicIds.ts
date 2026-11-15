@@ -6,7 +6,7 @@ export const TOPIC_IDS: readonly string[] = [
   // Grade 1
   "counting-20",
   "compare-20",
-  "before-after",
+  "before-after-20",
   "add-subtract-10",
   "splits-10",
   "missing-number-10",
@@ -14,6 +14,7 @@ export const TOPIC_IDS: readonly string[] = [
   "missing-number-20",
   "whole-tens",
   "compare-100",
+  "before-after-100",
   "crossing-ten",
   "sequences",
   "what-time",
