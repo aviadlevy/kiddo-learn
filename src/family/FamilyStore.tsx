@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { Child, DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId } from "./transport";
+import { Child, ChildState, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId } from "./transport";
 import { playingChild, shownChild, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
@@ -74,10 +74,8 @@ interface FamilyStore {
   recordRound(game: Game): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
-  /** Each Word List's kept Mock Test Results, oldest first, keyed by list id. Parent Device only; empty elsewhere. */
-  mockTestHistory: Record<string, MockTestResult[]>;
-  /** The Child's Daily Activity of the kept days, keyed by local date. Parent Device only; empty elsewhere. */
-  activity: Record<string, DailyActivity>;
+  /** Every Child's record and progress, the first Child first; on a Parent Device also their Mock Test history and Daily Activity. Empty on a Guest Device. */
+  childStates: ChildState[];
   /** Saves the Mock Test Result of the Word List `listId`, as its latest, and counts a Mock Test round. Kept on a Child Device only. */
   saveMockTestResult(listId: string, total: number, wrong: string[]): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
@@ -411,8 +409,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     recordAnswer,
     recordRound,
     mockTests: shown?.mockTests ?? {},
-    mockTestHistory: shown?.mockTestHistory ?? {},
-    activity: shown?.activity ?? {},
+    childStates: membership?.state.children ?? [],
     saveMockTestResult,
     offline,
   };
