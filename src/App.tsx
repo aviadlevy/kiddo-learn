@@ -32,7 +32,7 @@ const RemovedNotice = () => {
   );
 };
 
-/** A small hint, not an error: the Child Device plays on offline and sends its progress once it's back. */
+/** A small hint, not an error: the Play Device plays on offline and sends its progress once it's back. */
 const OfflineNotice = () => {
   const { family, offline } = useFamily();
   if (family.role !== "child" || !offline) return null;

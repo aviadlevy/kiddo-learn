@@ -7,9 +7,16 @@ import { isDate } from "./dates";
 import { GAMES, LEVELS, MIN_ACTIVE_WORDS } from "./rules";
 
 export type { Child, ChildState, DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList };
+export { DEFAULT_CHILD_EMOJI };
 
-/** One local day's Daily Activity on the Child Device, with its date (YYYY-MM-DD). */
+/** One local day's Daily Activity of a Child on this device, with its date (YYYY-MM-DD). */
 export type DayTally = { date: string } & DailyActivity;
+
+/** What a Parent sets when adding or editing a Child. */
+export interface ChildDraft {
+  nickname: string;
+  emoji: string;
+}
 
 /** What a Parent saves for a Word List; the server sets the id of a new list and the updated-at time. */
 export interface WordListDraft {
@@ -25,18 +32,18 @@ export interface Membership {
   state: FamilyState;
   /** The id of the Child playing on this device; null on a Parent Device means the Parent. */
   playingChildId: string | null;
-  /** Codes this device can show to join other devices. Only the creating device knows the Child Code. */
+  /** Codes this device can show to join other devices. Only the creating device knows the Play Code (`child`: the old name stays for saved-data compatibility). */
   shareCodes: { parent?: string; child?: string };
-  /** On a Child Device, the Active List each Child picked (null for All Words), keyed by Child id; a Child without one hasn't picked. */
+  /** The Active List each Child picked on this device (null for All Words), keyed by Child id; a Child without one hasn't picked. */
   listPicks?: Record<string, string | null>;
-  /** On a Child Device, each Child's Daily Activity of their latest day, keyed by Child id; the server never sends it back to the Child. */
+  /** Each Child's Daily Activity of their latest day on this device, keyed by Child id; the server never sends it back to the Child. */
   tallies?: Record<string, DayTally>;
   /** Each Child's Difficulty on this device, keyed by Child id; a Child without one plays at easy. Never synced. */
   difficulties?: Record<string, Level>;
 }
 
 /**
- * Progress the Child Device wrote but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant.
+ * Progress this device recorded for a Playing Child but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant.
  * `childId` is the Child it was given for, fixed at answer time, so a later switch of the Playing Child can't move it.
  */
 export type ProgressWrite = { childId: string } & ProgressWriteKind;
@@ -49,6 +56,7 @@ type ProgressWriteKind =
 
 export interface CreatedFamily {
   parentCode: string;
+  /** The Play Code; the old name stays for wire compatibility. */
   childCode: string;
   state: FamilyState;
 }
@@ -85,7 +93,7 @@ export interface FamilyTransport {
   /** Adds a Child, last, on All Words and unlocked. Parent Code only. */
   addChild(code: string, nickname: string, emoji: string): Promise<FamilyState>;
   /** Renames the Child `childId` and sets their emoji. Parent Code only. */
-  updateChild(code: string, childId: string, nickname: string, emoji: string): Promise<FamilyState>;
+  updateChild(code: string, childId: string, draft: ChildDraft): Promise<FamilyState>;
   /** Deletes the Child `childId` with all their data; never the last Child. Parent Code only. */
   removeChild(code: string, childId: string): Promise<FamilyState>;
   /** Replaces both codes; the old ones stop working. Parent Code only. */
@@ -99,13 +107,13 @@ export interface FamilyTransport {
   writeWord(code: string, write: WordWrite): Promise<FamilyState>;
   /** Moves the Child's progress on a renamed Word to its new name. Parent Device only. */
   moveProgress(code: string, from: string, to: string): Promise<FamilyState>;
-  /** Records a Word's correct answers in a row since its last Mistake, for the Child `childId`. Child Device only. */
+  /** Records a Word's correct answers in a row since its last Mistake, for the Child `childId`. Written by a Play Device, or a Parent Device a Child plays on. */
   saveProgress(code: string, childId: string, word: string, correctStreak: number): Promise<void>;
-  /** Replaces a Word List's Mock Test Result of the Child `childId`; the server sets its date. Child Device only. */
+  /** Replaces a Word List's Mock Test Result of the Child `childId`; the server sets its date. Written by a Play Device, or a Parent Device a Child plays on. */
   saveMockTestResult(code: string, childId: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
-  /** Sets one local day's whole Daily Activity of the Child `childId`. Child Device only. */
+  /** Sets one local day's whole Daily Activity of the Child `childId`. Written by a Play Device, or a Parent Device a Child plays on. */
   saveActivity(code: string, childId: string, tally: DayTally): Promise<void>;
-  /** Child Device progress waiting to reach the server, oldest first, kept on the device. */
+  /** Progress recorded for a Playing Child, waiting to reach the server, oldest first, kept on the device. */
   loadProgressQueue(): ProgressWrite[];
   saveProgressQueue(queue: ProgressWrite[]): void;
   /** A Guest Device's progress, kept on the device. */
@@ -239,7 +247,7 @@ const isProgressWrite = (v: unknown): v is SavedProgressWrite => {
   return w?.kind === "word" && typeof w.word === "string" && Number.isInteger(w.correctStreak) && (w.correctStreak ?? -1) >= 0;
 };
 
-/** The device's Difficulty on a Guest Device or for the Parent; before several Children, also the Child's on a Child Device. */
+/** The device's Difficulty on a Guest Device or for the Parent; before several Children, also the Child's on a Play Device. */
 export const DEVICE_DIFFICULTY_KEY = "difficulty-level";
 export const isLevel = (v: unknown): v is Level => (LEVELS as readonly unknown[]).includes(v);
 
@@ -247,7 +255,7 @@ function parseMembership(v: unknown, deviceDifficulty: string | null): Membershi
   const m = v as Partial<Membership> | null;
   const state = parseFamilyState(m?.state);
   if (typeof m?.code !== "string" || !state || !isPlainObject(m.shareCodes)) return null;
-  // A membership saved before several Children has no Playing Child: a Child Device was playing as its one Child.
+  // A membership saved before several Children has no Playing Child: a Play Device was playing as its one Child.
   const playingChildId = typeof m.playingChildId === "string" || m.playingChildId === null ? m.playingChildId : defaultPlayingChildId(state);
   // One saved before kept a single list pick and tally, the Playing Child's.
   const old = m as { listPick?: unknown; activity?: unknown; difficulties?: unknown };
@@ -265,7 +273,7 @@ function parseMembership(v: unknown, deviceDifficulty: string | null): Membershi
 }
 
 /**
- * Who plays on a device with no Playing Child yet: on a Child Device the only Child, or nobody while it must ask who's playing;
+ * Who plays on a device with no Playing Child yet: on a Play Device the only Child, or nobody while it must ask who's playing;
  * nobody (the Parent) on a Parent Device.
  */
 export const defaultPlayingChildId = ({ role, children }: FamilyState) => (role === "child" && children.length === 1 ? children[0].child.id : null);
@@ -346,7 +354,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     clearMembership: () => localStorage.removeItem(MEMBERSHIP_KEY),
     createFamily: async (nickname, emoji) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname, emoji } })),
     addChild: async (code, nickname, emoji) => familyStateFrom(await requestApi(fetchApi, "POST", "/api/family/children", { code, body: { nickname, emoji } })),
-    updateChild: async (code, childId, nickname, emoji) => familyStateFrom(await requestApi(fetchApi, "PUT", childPath(childId), { code, body: { nickname, emoji } })),
+    updateChild: async (code, childId, { nickname, emoji }) => familyStateFrom(await requestApi(fetchApi, "PUT", childPath(childId), { code, body: { nickname, emoji } })),
     removeChild: async (code, childId) => familyStateFrom(await requestApi(fetchApi, "DELETE", childPath(childId), { code })),
     resetCodes: async (code) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family/codes", { code })),
     readFamily: async (code) => familyStateFrom(await requestApi(fetchApi, "GET", "/api/family", { code })),

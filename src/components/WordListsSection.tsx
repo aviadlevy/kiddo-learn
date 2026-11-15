@@ -147,16 +147,12 @@ function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draf
   );
 }
 
-function ListRow({ name, detail, mockTest, tricky = [], busy, onEdit, onDelete }: {
-  name: string; detail: string; mockTest?: string; tricky?: string[]; busy: boolean; onEdit(): void; onDelete(): void;
-}) {
+function ListRow({ name, detail, busy, onEdit, onDelete }: { name: string; detail: string; busy: boolean; onEdit(): void; onDelete(): void }) {
   return (
     <div role="group" aria-label={name} className="flex flex-wrap items-center gap-2 rounded-xl bg-accent/50 px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-display font-bold text-foreground">{name}</p>
         <p className="text-sm text-muted-foreground">{detail}</p>
-        {mockTest && <p className="text-sm font-semibold text-foreground" dir="ltr">{mockTest}</p>}
-        {tricky.length > 0 && <p className="text-sm font-semibold text-foreground" dir="ltr">{`🔁 ${tricky.join(", ")}`}</p>}
       </div>
       <button onClick={onEdit} disabled={busy} className={smallButton}>עריכה</button>
       <button onClick={onDelete} disabled={busy} className={`${smallButton} text-destructive`}>מחיקה</button>
@@ -173,7 +169,7 @@ export function mockTestLine(result: MockTestResult, words: BankWord[]) {
 
 /** Settings → Word Lists: a Parent Device prepares lists; each Child's Active List is set in their row under Children. */
 export default function WordListsSection() {
-  const { family, words, wordLists, deleteWordList, isTricky, mockTests } = useFamily();
+  const { family, wordLists, deleteWordList } = useFamily();
   // Reopen a list left mid-edit, unless the list it edits is gone.
   const [draft, setDraft] = useState(() => {
     const saved = loadDraft();
@@ -199,10 +195,6 @@ export default function WordListsSection() {
     setBusy(false);
   };
 
-  const englishOf = new Map(words.map((w) => [wordKey(w.english), w.english]));
-  const trickyIn = (list: WordList) => list.words.filter(isTricky).map((key) => englishOf.get(key) ?? key);
-  const mockTestOf = (list: WordList) => mockTests[list.id] && mockTestLine(mockTests[list.id], words);
-
   const remove = (list: WordList) => {
     if (window.confirm(`למחוק את הרשימה "${list.name}"?`)) run(() => deleteWordList(list.id));
   };
@@ -222,7 +214,7 @@ export default function WordListsSection() {
         <div className="flex flex-col gap-2">
           {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
           {wordLists.map((list) => (
-            <ListRow key={list.id} name={list.name} busy={busy} tricky={trickyIn(list)} mockTest={mockTestOf(list)}
+            <ListRow key={list.id} name={list.name} busy={busy}
               detail={[`${list.words.length} מילים`, list.testDate && `📅 ${list.testDate}`].filter(Boolean).join(" · ")}
               onEdit={() => setEditing(list)} onDelete={() => remove(list)} />
           ))}

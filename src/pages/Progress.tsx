@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DIFFICULTIES } from "@/context/DifficultyContext";
 import { useFamily } from "@/family/FamilyStore";
+import { childById } from "@/family/children";
 import { isTrickyStreak, wordKey } from "@/family/rules";
 import { localDate } from "@/family/dates";
 import { Trend, daysUntil, lastDays, nextTestList, playedOn, problemWords, summaryOf, trendOf } from "@/family/stats";
@@ -143,7 +144,7 @@ export default function Progress() {
   }
 
   // A Child removed since they were chosen falls back to the first Child.
-  const shown = childStates.find((c) => c.child.id === chosenId) ?? childStates[0];
+  const shown = childById(childStates, chosenId) ?? childStates[0];
   const { progress, mockTestHistory = {}, activity = {} } = shown;
   const isTricky = (key: string) => isTrickyStreak(progress[wordKey(key)]);
   const byKey = new Map(words.map((w) => [wordKey(w.english), w]));

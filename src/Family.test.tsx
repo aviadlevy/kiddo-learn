@@ -304,7 +304,7 @@ describe("Family sync", () => {
     });
   });
 
-  it("a Child Device saved by the single-Child app keeps playing as that Child, and its queued writes are recorded on them", async () => {
+  it("a Play Device saved by the single-Child app keeps playing as that Child, and its queued writes are recorded on them", async () => {
     const kv = memoryKV();
     const api = callApi(kv);
     const { parentCode, childCode } = await createFamily(kv);
@@ -312,7 +312,7 @@ describe("Family sync", () => {
       children: { child: { id: string; nickname: string }; progress: object; activity: object }[];
     };
     const { child } = (await read()).children[0];
-    // What the app before several Children kept on a Child Device, with answers given offline still waiting to be sent.
+    // What the app before several Children kept on a Play Device, with answers given offline still waiting to be sent.
     cleanup();
     localStorage.clear();
     localStorage.setItem("family-device", JSON.stringify({

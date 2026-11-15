@@ -35,6 +35,10 @@ export const shownCode = (name: "Parent Code" | "Play Code") =>
 
 export const listsSection = () => screen.getByRole("region", { name: "Word Lists" });
 export const listRow = (name: string) => within(listsSection()).getByRole("group", { name });
+/** A Child's row under Children on a Parent Device's Settings. */
+export const childRow = (nickname: string) => within(screen.getByRole("region", { name: "Children" })).getByRole("group", { name: nickname });
+/** A Word List's row on the Progress page, for the Child it shows. */
+export const progressListRow = (name: string) => within(screen.getByRole("region", { name: "Every Word List" })).getByRole("group", { name });
 
 /** A Parent Device that created a Family for "Noa", left on Settings; returns both codes. */
 export async function createFamily(server: Server, nickname = "Noa") {

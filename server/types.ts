@@ -17,6 +17,7 @@ export interface Env {
 /** What Cloudflare passes a Pages Function. */
 export type Context = { request: Request; env: Env; params: Record<string, string | string[] | undefined> };
 
+// "child" is the Play Code's role; it keeps the old name for saved-data compatibility.
 export type Role = "parent" | "child";
 
 /** The emoji of a Child whose record has none, as every Child from before Children had emoji. */
@@ -29,7 +30,7 @@ export interface Child {
   emoji: string;
   /** The Active List's id, or null for All Words. */
   activeListId: string | null;
-  /** Whether the Child must play the Active List; when false the Child Device may pick another Word List. */
+  /** Whether the Child must play the Active List; when false the Play Device may pick another Word List. */
   listLocked: boolean;
 }
 
@@ -86,7 +87,7 @@ export interface LevelTally {
   correct: number;
 }
 
-/** The Child's tally of one local day on the Child Device: always the day's whole totals, never an increment. */
+/** The Child's tally of one local day on the Play Device: always the day's whole totals, never an increment. */
 export interface DailyActivity {
   /** Answers and correct answers at each Difficulty level the Child played. */
   levels: Partial<Record<Level, LevelTally>>;

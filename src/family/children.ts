@@ -1,11 +1,13 @@
 /** Which of the Family's Children a device plays as or shows. Pure functions only. */
 import { defaultPlayingChildId, type ChildState, type FamilyState, type Membership } from "./transport";
 
-/** The Child playing on this device, or undefined when nobody is (a Parent Device). */
-export const playingChild = ({ state, playingChildId }: Membership): ChildState | undefined =>
-  state.children.find((c) => c.child.id === playingChildId);
+/** The Child with id `id` among `children`, or undefined. */
+export const childById = (children: ChildState[], id: string | null | undefined): ChildState | undefined =>
+  children.find((c) => c.child.id === id);
 
-// shortcut: a Parent Device shows the first Child until Settings shows each Child (#36).
+/** The Child playing on this device, or undefined when nobody is (a Parent Device). */
+export const playingChild = ({ state, playingChildId }: Membership): ChildState | undefined => childById(state.children, playingChildId);
+
 /** The Child this device shows: the Playing Child, else the first Child. */
 export const shownChild = (membership: Membership): ChildState => playingChild(membership) ?? membership.state.children[0];
 

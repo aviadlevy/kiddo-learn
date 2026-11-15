@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
-import { Child, familyErrorOf } from "@/family/transport";
+import { Child, ChildDraft, DEFAULT_CHILD_EMOJI, familyErrorOf } from "@/family/transport";
+import { childById } from "@/family/children";
 import { MAX_CHILDREN } from "@/family/rules";
-import { DEFAULT_CHILD_EMOJI } from "../../server/types";
 import { mockTestLine } from "./WordListsSection";
 
 /** The emoji a Parent picks from for a Child; the first is the default. */
@@ -11,12 +11,6 @@ const CHILD_EMOJI = [DEFAULT_CHILD_EMOJI, "🦊", "🐼", "🐯", "🦁", "🐨"
 const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
 const smallButton = "rounded-lg bg-muted px-3 py-1.5 text-sm font-bold text-muted-foreground disabled:opacity-50";
-
-/** A Child's nickname and emoji as a form fills them in. */
-export interface ChildDraft {
-  nickname: string;
-  emoji: string;
-}
 
 export const newChildDraft = (): ChildDraft => ({ nickname: "", emoji: DEFAULT_CHILD_EMOJI });
 
@@ -75,7 +69,7 @@ export default function ChildrenSection() {
 
   /** The latest Mock Test Result on the Child's Active List, as one line. */
   const latestMockTest = (child: Child) => {
-    const result = child.activeListId && childStates.find((c) => c.child.id === child.id)?.mockTests[child.activeListId];
+    const result = child.activeListId && childById(childStates, child.id)?.mockTests[child.activeListId];
     return result ? mockTestLine(result, words) : null;
   };
 
@@ -92,7 +86,7 @@ export default function ChildrenSection() {
       <div className="flex flex-col gap-2">
         {children.map((child) => editing === child.id
           ? <ChildForm key={child.id} child={child} busy={busy} onCancel={() => setEditing(null)}
-              onSave={({ nickname, emoji }) => run(() => updateChild(child.id, nickname, emoji))} />
+              onSave={(draft) => run(() => updateChild(child.id, draft))} />
           : (
             <div key={child.id} role="group" aria-label={child.nickname} className="flex flex-wrap items-center gap-2 rounded-xl bg-accent/50 px-4 py-3">
               <p className="min-w-0 flex-1 font-display text-lg font-bold text-foreground">{child.emoji} {child.nickname}</p>

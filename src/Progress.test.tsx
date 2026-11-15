@@ -3,11 +3,10 @@ import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
-import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
+import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "Next test" });
-const listRow = (name: string) => within(screen.getByRole("region", { name: "Every Word List" })).getByRole("group", { name });
 
 /** Lets a day pass on every device's clock. */
 const nextDay = () => vi.setSystemTime(new Date(Date.now() + 24 * 60 * 60 * 1000));

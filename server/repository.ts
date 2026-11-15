@@ -6,6 +6,7 @@ import type { Child, DailyActivity, FamilyWordBank, KV, MockTestResult, Progress
 export interface FamilyRecord {
   id: string;
   parentCodeHash: string;
+  /** The Play Code's hash; the old name stays for saved-data compatibility. */
   childCodeHash: string;
   codeVersion: number;
   childIds: string[];
@@ -137,7 +138,7 @@ export class FamilyRepository {
     return (await readRecord<string[]>(this.kv, this.progressIndexKey(childId))) ?? [];
   }
 
-  // shortcut: the index is read-modify-write; the Child Device writes progress one at a time, so only a Parent's rename at the same instant can drop an update.
+  // shortcut: the index is read-modify-write; the device a Child plays on writes progress one at a time, so only a Parent's rename at the same instant can drop an update.
   async writeStreak(childId: string, word: string, streak: number) {
     await this.kv.put(this.progressKey(childId, word), JSON.stringify(streak));
     const index = await this.readProgressIndex(childId);
@@ -163,7 +164,7 @@ export class FamilyRepository {
     return saved === null ? [] : Array.isArray(saved) ? saved : [saved];
   }
 
-  // Read-modify-write is safe: the Child Device is the one writer and sends one write at a time.
+  // Read-modify-write is safe: the device a Child plays on is the one writer and sends one write at a time.
   /** Appends a result to the list's history, keeping the newest `keep`. */
   async writeMockTest(childId: string, listId: string, result: MockTestResult, keep: number) {
     const history = await this.readMockTestHistory(childId, listId);
@@ -179,7 +180,7 @@ export class FamilyRepository {
     return (await readRecord<Record<string, DailyActivity>>(this.kv, this.activityKey(childId))) ?? {};
   }
 
-  // Read-modify-write is safe: the Child Device is the one writer and sends one write at a time.
+  // Read-modify-write is safe: the device a Child plays on is the one writer and sends one write at a time.
   /** Sets one day's Daily Activity, keeping the newest `keep` days by date. */
   async writeActivity(childId: string, date: string, activity: DailyActivity, keep: number) {
     const days = Object.entries({ ...(await this.readActivity(childId)), [date]: activity });

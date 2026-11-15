@@ -16,7 +16,7 @@ const NEW_CATEGORY_VALUE = "__new__";
 
 export default function Settings() {
   const { family, words, wordLists, addWords, editWord, deleteWord } = useFamily();
-  // A Child Device only plays: it sees the Word Bank but can't change it.
+  // A Play Device only plays: it sees the Word Bank but can't change it.
   const readOnly = family.role === "child";
   const [error, setError] = useState<string | null>(null);
 
