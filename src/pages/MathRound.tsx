@@ -56,7 +56,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     const right = isCorrect(exercise, given);
     if (misses === 0) recordMathAnswer(topic.id, right);
     if (right) {
-      speakHebrew("כל הכבוד");
+      if (!muted) speakHebrew("כל הכבוד");
       return next();
     }
     if (misses === 0) setWrong((w) => w + 1);

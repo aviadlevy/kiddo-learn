@@ -100,7 +100,7 @@ describe("Hebrew voice in Math", () => {
     expect(replay()).toBeNull();
   });
 
-  it("🔇 stops the automatic reading for the Playing Child on this device only; 🔊 still works", async () => {
+  it("🔇 stops the automatic reading and כל הכבוד for the Playing Child on this device only; 🔊 still works", async () => {
     speech.voices = [HEBREW];
     const kv = memoryKV();
     await createFamily(kv, "Noa");
@@ -128,9 +128,9 @@ describe("Hebrew voice in Math", () => {
     fireEvent.click(mute());
     expect(mute().getAttribute("aria-checked")).toBe("true");
     answer(rightAnswer());
-    expect(speech.texts()).toHaveLength(2); // only כל הכבוד
+    expect(speech.texts()).toHaveLength(1); // no כל הכבוד, no next Exercise
     fireEvent.click(replay()!);
-    expect(speech.texts()).toEqual([expect.any(String), "כל הכבוד", spokenNow()]);
+    expect(speech.texts()).toEqual([expect.any(String), spokenNow()]);
 
     speech.spoken = [];
     await playAs("Tom");

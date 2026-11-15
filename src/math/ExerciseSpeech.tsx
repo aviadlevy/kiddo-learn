@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import { speakHebrew, useHebrewVoice } from "@/lib/speech";
 
-/** The device's 🔇 for Math's automatic reading: one per Child on the device, or one for the device with no Playing Child. */
+/** The device's 🔇 for Math's automatic reading and "כל הכבוד" (🔊 still speaks): one per Child on the device, or one for the device with no Playing Child. */
 const muteKey = (childId: string | undefined) => (childId ? `math-mute:${childId}` : "math-mute");
 
 function readMuted(key: string) {
