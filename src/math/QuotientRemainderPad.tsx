@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { QuotientRemainderExercise } from "./exercise";
+import { PadKeys, typeDigit } from "./NumberPad";
 
 type Pair = QuotientRemainderExercise["answer"];
 type Box = keyof Pair;
 const BOXES: readonly [Box, string][] = [["quotient", "מנה"], ["remainder", "שארית"]];
 const MAX_DIGITS = 3;
-const KEY = "rounded-2xl bg-card py-4 font-display text-3xl font-bold text-foreground shadow active:scale-95 disabled:opacity-40";
 
 /**
  * Two boxes, quotient (מנה) and remainder (שארית), filled from one on-screen number pad:
@@ -16,8 +16,6 @@ export default function QuotientRemainderPad({ onAnswer, shown }: { onAnswer(pai
   const [active, setActive] = useState<Box>("quotient");
   const locked = shown !== undefined;
   const edit = (change: (t: string) => string) => setTyped((all) => ({ ...all, [active]: change(all[active]) }));
-  const type = (digit: string) => edit((t) => (t.length < MAX_DIGITS ? (t === "0" ? digit : t + digit) : t));
-  const filled = typed.quotient !== "" && typed.remainder !== "";
 
   return (
     <div role="group" aria-label="Quotient and remainder" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
@@ -32,16 +30,9 @@ export default function QuotientRemainderPad({ onAnswer, shown }: { onAnswer(pai
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-          <button key={d} type="button" disabled={locked} onClick={() => type(d)} className={KEY}>{d}</button>
-        ))}
-        <button type="button" aria-label="מחיקה" disabled={locked || !typed[active]} onClick={() => edit((t) => t.slice(0, -1))} className={KEY}>⌫</button>
-        <button type="button" disabled={locked} onClick={() => type("0")} className={KEY}>0</button>
-        <button type="button" aria-label="בדיקה" disabled={locked || !filled}
-          onClick={() => onAnswer({ quotient: Number(typed.quotient), remainder: Number(typed.remainder) })}
-          className={`${KEY} bg-primary text-primary-foreground`}>✓</button>
-      </div>
+      <PadKeys locked={locked} canDelete={!!typed[active]} canCheck={!!typed.quotient && !!typed.remainder}
+        onDigit={(d) => edit((t) => typeDigit(t, d, MAX_DIGITS))} onDelete={() => edit((t) => t.slice(0, -1))}
+        onCheck={() => onAnswer({ quotient: Number(typed.quotient), remainder: Number(typed.remainder) })} />
     </div>
   );
 }
