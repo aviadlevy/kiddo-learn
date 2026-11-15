@@ -97,6 +97,16 @@ export interface DailyActivity {
   rounds: Partial<Record<Game, number>>;
   /** Mistakes on each Word, keyed by its lowercased English. */
   mistakes: Record<string, number>;
+  /** Math, absent on a day with none (and from older apps). */
+  math?: MathActivity;
+}
+
+/** A day's Math in Daily Activity, kept apart from English's per-Difficulty tally. */
+export interface MathActivity {
+  /** Answers and correct answers per Topic id. */
+  topics: Record<string, LevelTally>;
+  /** Rounds per Topic id, and Clock Lesson visits under its id. */
+  rounds: Record<string, number>;
 }
 
 /** One Child as a device sees them in a Family read: their record, progress and Mock Test Results. */

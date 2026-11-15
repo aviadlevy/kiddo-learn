@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { topicById } from "@/math/catalogue";
 import { isCorrect, type Exercise, type Given, type Random, type Topic } from "@/math/exercise";
 import { useMathGrade } from "@/math/useMathGrade";
+import { useFamily } from "@/family/FamilyStore";
 import AnswerInput from "@/math/AnswerInput";
 
 const ROUND_LENGTH = 10;
@@ -26,8 +27,11 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const [misses, setMisses] = useState(0);
   /** Exercises whose first try was wrong. */
   const [wrong, setWrong] = useState(0);
+  // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
+  const { recordMathAnswer, recordMathRound } = useFamily();
 
   const next = () => {
+    if (index + 1 === ROUND_LENGTH) recordMathRound(topic.id);
     setIndex((i) => i + 1);
     setMisses(0);
   };
@@ -44,7 +48,9 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const revealed = misses >= TRIES;
   // Every try lands here: the first try of each Exercise is the one that counts.
   const answer = (given: Given) => {
-    if (isCorrect(exercise, given)) return next();
+    const right = isCorrect(exercise, given);
+    if (misses === 0) recordMathAnswer(topic.id, right);
+    if (right) return next();
     if (misses === 0) setWrong((w) => w + 1);
     setMisses((m) => m + 1);
   };

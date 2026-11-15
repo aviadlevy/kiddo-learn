@@ -4,7 +4,8 @@ import { useFamily } from "@/family/FamilyStore";
 import { childById } from "@/family/children";
 import { isTrickyStreak, wordKey } from "@/family/rules";
 import { localDate } from "@/family/dates";
-import { Trend, daysUntil, lastDays, nextTestList, playedOn, problemWords, summaryOf, trendOf } from "@/family/stats";
+import { Trend, daysUntil, lastDays, nextTestList, playedOn, problemWords, summaryOf, topicSummaries, trendOf } from "@/family/stats";
+import { topicById } from "@/math/catalogue";
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
 import type { VocabWord } from "@/data/learningData";
 
@@ -110,6 +111,30 @@ function ProblemWordsSection({ activity, today, byKey, isTricky }: {
   );
 }
 
+/** Each Topic played in the last 30 days, with answers, accuracy and rounds, weakest first. */
+function MathSection({ activity, today }: { activity: Record<string, DailyActivity>; today: string }) {
+  const topics = topicSummaries(activity, lastDays(today, 30));
+  return (
+    <section aria-label="Math" className={card}>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground">🔢 חשבון</h2>
+      {topics.length === 0 ? (
+        <p className="text-muted-foreground">עוד לא תרגלו חשבון ב-30 הימים האחרונים.</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {topics.map(([id, t]) => {
+            const topic = topicById(id);
+            return (
+              <li key={id} className="rounded-xl bg-accent/50 px-4 py-2 font-semibold">
+                {`${topic ? `${topic.emoji} ${topic.name}` : id}: ${t.answers} תשובות · ${percent(t.correct, t.answers)} נכונות · ${t.rounds} סיבובים`}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 function daysLeft(days: number) {
   if (days === 0) return "המבחן היום!";
   if (days === 1) return "המבחן מחר";
@@ -172,6 +197,7 @@ export default function Progress() {
         </div>
       )}
 
+      <section aria-label="English">
       {empty && (
         <p className={`${card} text-center text-muted-foreground`}>
           עוד אין נתונים. הכינו רשימת מילים בהגדרות, וכאן תופיע ההתקדמות של {shown.child.nickname}. 🌱
@@ -214,6 +240,9 @@ export default function Progress() {
 
       {!empty && <ProblemWordsSection activity={activity} today={today} byKey={byKey} isTricky={isTricky} />}
       {!empty && <ActivitySection activity={activity} today={today} />}
+      </section>
+
+      <MathSection activity={activity} today={today} />
     </div>
   );
 }

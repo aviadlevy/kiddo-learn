@@ -2,6 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { memoryKV, callApi } from "./testServer";
 import { vocabularyWords } from "../src/data/learningData";
+import { allTopics, mathRoundIds } from "../src/math/catalogue";
 
 async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
   const res = await api("POST", "/api/family", { body: JSON.stringify({ nickname }) });
@@ -354,7 +355,7 @@ describe("Family sync API", () => {
     ["a blank nickname", JSON.stringify({ nickname: "   " }), 400],
     ["an over-long nickname", JSON.stringify({ nickname: "x".repeat(31) }), 400],
     ["a nickname that is not text", JSON.stringify({ nickname: 7 }), 400],
-    ["an oversized body", JSON.stringify({ nickname: "Noa", pad: "x".repeat(5000) }), 413],
+    ["an oversized body", JSON.stringify({ nickname: "Noa", pad: "x".repeat(9000) }), 413],
   ])("rejects a create with %s", async (_, body, status) => {
     const api = callApi(memoryKV());
     const res = await api("POST", "/api/family", { body });
@@ -822,6 +823,46 @@ describe("Daily Activity API", () => {
       expect((await save(api, childCode, { deviceId, date: "2026-11-08", ...tally })).status).toBe(400);
     });
 
+  describe("its Math part", () => {
+    const math = { topics: { "add-subtract-10": { answers: 10, correct: 8 } }, rounds: { "add-subtract-10": 1, "clock-lesson": 2 } };
+    const day = (m: unknown) => ({ date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, math: m });
+
+    it("counts answers per Topic and rounds per Topic and Clock Lesson, summed over the devices", async () => {
+      const api = callApi(memoryKV());
+      const { parentCode, childCode } = await createFamily(api);
+      const childId = await firstChildId(api, parentCode);
+      await save(api, childCode, { deviceId: "play-1", ...day(math) });
+      await save(api, parentCode, { deviceId: "parent-1", childId, ...day({ topics: { "add-subtract-10": { answers: 3, correct: 3 } }, rounds: { "add-subtract-10": 1 } }) });
+      // A device on an older app sends no Math part.
+      await save(api, childCode, { deviceId: "play-2", date: "2026-11-08", ...tally });
+      expect((await read(api, parentCode)).activity).toEqual({
+        "2026-11-08": { ...tally, math: { topics: { "add-subtract-10": { answers: 13, correct: 11 } }, rounds: { "add-subtract-10": 2, "clock-lesson": 2 } } },
+      });
+    });
+
+    it("a day with no Math reads without a Math part", async () => {
+      const api = callApi(memoryKV());
+      const { parentCode, childCode } = await createFamily(api);
+      await save(api, childCode, { date: "2026-11-08", ...tally });
+      expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": tally });
+    });
+
+    it.each([
+      ["an unknown Topic's answers", { topics: { chess: { answers: 1, correct: 1 } }, rounds: {} }],
+      ["an unknown Topic's rounds", { topics: {}, rounds: { chess: 1 } }],
+      ["a Clock Lesson's answers", { topics: { "clock-lesson": { answers: 1, correct: 1 } }, rounds: {} }],
+      ["more correct answers than answers", { topics: { "add-subtract-10": { answers: 1, correct: 2 } }, rounds: {} }],
+      ["a negative round count", { topics: {}, rounds: { "add-subtract-10": -1 } }],
+      ["a count past the bound", { topics: { "add-subtract-10": { answers: 100_001, correct: 0 } }, rounds: {} }],
+      ["a Math part that isn't an object", []],
+      ["Topics that aren't an object", { topics: [], rounds: {} }],
+    ])("rejects %s", async (_, m) => {
+      const api = callApi(memoryKV());
+      const { childCode } = await createFamily(api);
+      expect((await save(api, childCode, day(m))).status).toBe(400);
+    });
+  });
+
   it("keeps only the newest 90 days", async () => {
     const api = callApi(memoryKV());
     const { parentCode, childCode } = await createFamily(api);
@@ -885,6 +926,11 @@ describe("Daily Activity API", () => {
       rounds: Object.fromEntries(["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"].map((g) => [g, most])),
       // 40 Words of the longest English a Word can have.
       mistakes: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${i}`.padStart(60, "a"), most])),
+      // Every Topic of every Grade, and the Clock Lesson.
+      math: {
+        topics: Object.fromEntries(allTopics.map((t) => [t.id, { answers: most, correct: most }])),
+        rounds: Object.fromEntries(mathRoundIds.map((id) => [id, most])),
+      },
     };
     expect((await save(api, childCode, body)).status).toBe(204);
   });

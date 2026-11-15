@@ -3,7 +3,7 @@ import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
-import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
+import { askedWord, childRow, countingFetch, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "Next test" });
@@ -357,6 +357,76 @@ describe("Problem Words", () => {
     await settled(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     expect(within(await screen.findByRole("region", { name: "Problem Words" })).getByText(/אין טעויות ב-30 הימים האחרונים/)).toBeTruthy();
+  });
+});
+
+describe("Math in Daily Activity", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 8, 10, 0));
+  });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
+
+  const TOPIC = "/math/add-subtract-10";
+  const math = () => screen.getByRole("region", { name: "Math" });
+  const topicRows = () => within(math()).queryAllByRole("listitem").map((li) => li.textContent);
+  /** On a Parent Device's Settings, sets Noa's Grade. */
+  async function setGrade(letter: string) {
+    fireEvent.click(within(childRow("Noa")).getByRole("button", { name: "עריכה" }));
+    const form = within(screen.getByRole("region", { name: "Children" })).getByRole("form", { name: "Noa" });
+    fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
+    fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
+    await waitFor(() => expect(childRow("Noa").textContent).toContain(`כיתה ${letter}`));
+  }
+
+  it("a Play Device's Math rounds count per Topic, and the Progress page lists the last 30 days' under Math, apart from English", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await createFamily(countingFetch(kv));
+    await setGrade("א׳");
+    // A round 30 days before the Parent looks, so a day past the window.
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    playMathRound(5);
+    await settled(kv);
+
+    for (let i = 0; i < 30; i++) nextDay();
+    reopenApp(countingFetch(kv), TOPIC);
+    playMathRound(1);
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    playMathRound(2);
+    await settled(kv);
+
+    // A Grade change since leaves the earlier Math as it was.
+    await joinedDevice(countingFetch(kv), parentCode, "/settings");
+    await setGrade("ד׳");
+    reopenApp(countingFetch(kv), "/progress");
+    await screen.findByRole("region", { name: "Math" });
+    // First tries only: 20 answers, 3 of them wrong.
+    expect(topicRows()).toEqual(["➕ חיבור וחיסור עד 10: 20 תשובות · 85% נכונות · 2 סיבובים"]);
+    // English's tally doesn't count Math.
+    const english = screen.getByRole("region", { name: "English" });
+    expect(within(within(english).getByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
+  });
+
+  it("a Guest Device and a Parent Device with no Playing Child record no Math", async () => {
+    const kv = memoryKV();
+    const server = flakyServer(kv);
+    const pickGrade = () => fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: "א׳" }));
+    openDevice(server.fetchFn, "/math");
+    pickGrade();
+    reopenApp(server.fetchFn, TOPIC);
+    playMathRound(1);
+
+    await createFamily(server.fetchFn);
+    reopenApp(server.fetchFn, "/math");
+    pickGrade();
+    reopenApp(server.fetchFn, TOPIC);
+    playMathRound(1);
+    await settled(kv);
+    expect(server.state.activitySaves).toBe(0);
+
+    reopenApp(server.fetchFn, "/progress");
+    expect(within(await screen.findByRole("region", { name: "Math" })).getByText(/עוד לא תרגלו/)).toBeTruthy();
+    expect(topicRows()).toEqual([]);
   });
 });
 

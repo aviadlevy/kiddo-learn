@@ -41,6 +41,14 @@ function sumActivity(tallies: DailyActivity[]): DailyActivity {
     }
     add(sum.rounds, t.rounds);
     add(sum.mistakes, t.mistakes);
+    if (t.math) {
+      const math = (sum.math ??= { topics: {}, rounds: {} });
+      for (const [id, tally] of Object.entries(t.math.topics)) {
+        const was = math.topics[id] ?? { answers: 0, correct: 0 };
+        math.topics[id] = { answers: was.answers + tally.answers, correct: was.correct + tally.correct };
+      }
+      add(math.rounds, t.math.rounds);
+    }
   }
   return sum;
 }

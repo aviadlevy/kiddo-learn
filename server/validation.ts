@@ -2,6 +2,7 @@
 import { isDate } from "../src/family/dates";
 import { GAMES, GRADES, LEVELS, MAX_DAY_MISTAKES, wordKey } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
+import { allTopics, mathRoundIds } from "../src/math/catalogue";
 import type { DailyActivity, Word, WordKind } from "./types";
 
 /** A request the API refuses, with the HTTP status and message to answer with. */
@@ -11,7 +12,8 @@ export class HttpError extends Error {
   }
 }
 
-export const MAX_BODY_BYTES = 4096;
+// Fits a day's largest tally: 40 Mistakes of the longest Words plus Math on every Topic of every Grade.
+export const MAX_BODY_BYTES = 8192;
 const MAX_NICKNAME = 30;
 const MAX_LIST_NAME = 40;
 const MAX_WORD = 60;
@@ -146,25 +148,38 @@ function readKeyed(raw: unknown, known: readonly string[], field: string): Recor
   return raw;
 }
 
-/** Reads `{deviceId?, date, levels, rounds, mistakes}`: one device's whole Daily Activity for a local day. No device id is an older app's write. */
+/** Reads `{deviceId?, date, levels, rounds, mistakes, math?}`: one device's whole Daily Activity for a local day. No device id is an older app's write. */
 export function readDailyActivity(body: Record<string, unknown>): { deviceId?: string; date: string; activity: DailyActivity } {
   if (body.deviceId !== undefined && (typeof body.deviceId !== "string" || !DEVICE_ID.test(body.deviceId))) throw new HttpError(400, "deviceId must be 1-40 letters, digits, - or _");
   const deviceId = body.deviceId as string | undefined;
   const date = readDate(body.date, "date");
   // Two days' slack covers every timezone; a device whose clock is far ahead would leave a day that sorts newest forever.
   if (Date.parse(date) > Date.now() + MAX_DAYS_AHEAD * DAY_MS) throw new HttpError(400, `date must be at most ${MAX_DAYS_AHEAD} days ahead`);
-  const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, LEVELS, "levels")).map(([level, raw]) => {
-    const counts = isPlainObject(raw) ? raw : {};
-    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
-    return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
-  }));
-  const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES as readonly string[], "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
+  const levels = readTallies(body.levels, LEVELS, "levels");
+  const rounds = readCounts(body.rounds, GAMES, "rounds");
   if (!isPlainObject(body.mistakes)) throw new HttpError(400, "mistakes must be an object");
   const entries = Object.entries(body.mistakes);
   if (entries.length > MAX_DAY_MISTAKES) throw new HttpError(400, `mistakes can count at most ${MAX_DAY_MISTAKES} Words`);
   const mistakes = Object.fromEntries(entries.map(([word, n]) => [readWordKey(word, "each Mistake's Word"), readInt(n, 0, MAX_DAILY_COUNT, "mistakes")]));
-  return { deviceId, date, activity: { levels, rounds, mistakes } };
+  const activity: DailyActivity = { levels, rounds, mistakes };
+  if (body.math !== undefined) {
+    const math = readKeyed(body.math, ["topics", "rounds"], "math");
+    activity.math = { topics: readTallies(math.topics, allTopics.map((t) => t.id), "math.topics"), rounds: readCounts(math.rounds, mathRoundIds, "math.rounds") };
+  }
+  return { deviceId, date, activity };
 }
+
+/** Answers and correct answers keyed by `known` keys, or 400. */
+const readTallies = (raw: unknown, known: readonly string[], field: string) =>
+  Object.fromEntries(Object.entries(readKeyed(raw, known, field)).map(([key, v]) => {
+    const counts = isPlainObject(v) ? v : {};
+    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
+    return [key, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
+  }));
+
+/** Counts keyed by `known` keys, or 400. */
+const readCounts = (raw: unknown, known: readonly string[], field: string) =>
+  Object.fromEntries(Object.entries(readKeyed(raw, known, field)).map(([key, n]) => [key, readInt(n, 0, MAX_DAILY_COUNT, field)]));
 
 /** A list id from the URL; anything that isn't one of ours can't name a list. */
 export function readListId(raw: unknown) {

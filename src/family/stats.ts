@@ -45,6 +45,30 @@ export function problemWords(activity: Record<string, DailyActivity>, days: stri
   return [...totals].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
 }
 
+export interface TopicSummary {
+  answers: number;
+  correct: number;
+  rounds: number;
+}
+
+/** Each Topic id answered over `days` (so not the Clock Lesson), with its answers, correct answers and rounds; weakest (lowest accuracy) first. */
+export function topicSummaries(activity: Record<string, DailyActivity>, days: string[]): [string, TopicSummary][] {
+  const totals = new Map<string, TopicSummary>();
+  for (const day of days) {
+    const math = activity[day]?.math;
+    for (const [id, t] of Object.entries(math?.topics ?? {})) {
+      const was = totals.get(id) ?? { answers: 0, correct: 0, rounds: 0 };
+      totals.set(id, { ...was, answers: was.answers + t.answers, correct: was.correct + t.correct });
+    }
+    for (const [id, n] of Object.entries(math?.rounds ?? {})) {
+      const was = totals.get(id) ?? { answers: 0, correct: 0, rounds: 0 };
+      totals.set(id, { ...was, rounds: was.rounds + n });
+    }
+  }
+  const accuracy = (t: TopicSummary) => t.correct / t.answers;
+  return [...totals].filter(([, t]) => t.answers > 0).sort((a, b) => accuracy(a[1]) - accuracy(b[1]) || a[0].localeCompare(b[0]));
+}
+
 export interface ActivitySummary {
   answers: number;
   correct: number;
