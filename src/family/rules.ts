@@ -10,7 +10,8 @@ export const MAX_CHILDREN = 8;
 
 /** The school years a Child's Grade can be. */
 export const GRADES = [1, 2, 3, 4, 5, 6] as const;
-export const isGrade = (v: unknown): v is number => (GRADES as readonly unknown[]).includes(v);
+export type Grade = (typeof GRADES)[number];
+export const isGrade = (v: unknown): v is Grade => (GRADES as readonly unknown[]).includes(v);
 
 /** A day's Math with nothing counted yet. */
 export const emptyMath = (): MathActivity => ({ topics: {}, rounds: {} });

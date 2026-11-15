@@ -1,7 +1,7 @@
 /** The Family sync data shapes, shared by the server and the app (ADR 0001). */
-import type { Level } from "../src/family/rules";
+import type { Grade, Level } from "../src/family/rules";
 
-export type { Level };
+export type { Grade, Level };
 
 /** The subset of Workers KV the backend uses. */
 export interface KV {
@@ -29,7 +29,7 @@ export interface Child {
   /** Shown beside the nickname. A record saved without one reads as DEFAULT_CHILD_EMOJI. */
   emoji: string;
   /** School year 1-6, which decides what Math plays; absent until a Parent sets it. */
-  grade?: number;
+  grade?: Grade;
   /** The Active List's id, or null for All Words. */
   activeListId: string | null;
   /** Whether the Child must play the Active List; when false the Play Device may pick another Word List. */

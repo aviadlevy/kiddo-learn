@@ -1,4 +1,4 @@
-import { GRADES } from "@/family/rules";
+import { GRADES, type Grade } from "@/family/rules";
 
 /** A Grade's Hebrew letter, as schools write it: 1 → א׳. */
 export const gradeLetter = (grade: number) => `${"אבגדהו"[grade - 1]}׳`;
@@ -6,7 +6,7 @@ export const gradeLetter = (grade: number) => `${"אבגדהו"[grade - 1]}׳`;
 export const gradeLabel = (grade: number) => `כיתה ${gradeLetter(grade)}`;
 
 /** Picks a Grade, א׳ to ו׳. */
-export default function GradePicker({ value, onChange, disabled }: { value: number | null | undefined; onChange(grade: number): void; disabled?: boolean }) {
+export default function GradePicker({ value, onChange, disabled }: { value: Grade | null | undefined; onChange(grade: Grade): void; disabled?: boolean }) {
   return (
     <div role="radiogroup" aria-label="כיתה" className="flex flex-wrap gap-1">
       {GRADES.map((grade) => (

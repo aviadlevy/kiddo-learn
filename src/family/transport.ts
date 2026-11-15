@@ -1,6 +1,6 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
-import type { Child, ChildState, DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList } from "../../server/types";
+import type { Child, ChildState, DailyActivity, FamilyState, Game, Grade, Level, LevelTally, MockTestResult, Progress, WordList } from "../../server/types";
 import { DEFAULT_CHILD_EMOJI } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
 import { isDate } from "./dates";
@@ -17,7 +17,7 @@ export interface ChildDraft {
   nickname: string;
   emoji: string;
   /** Left out, the Child's Grade stays as it was. */
-  grade?: number;
+  grade?: Grade;
 }
 
 /** What a Parent saves for a Word List; the server sets the id of a new list and the updated-at time. */

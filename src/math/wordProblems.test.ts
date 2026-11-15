@@ -7,8 +7,8 @@ const HEBREW = /[֐-׿]/;
 const numbersIn = (story: string) => (story.match(/\d[\d,]*/g) ?? []).map((n) => Number(n.replace(/,/g, "")));
 
 describe.each([
-  { grade: 1, id: "word-problems-grade1", max: 20, ops: (x: number, y: number) => [x + y, x - y, y - x] },
-  { grade: 4, id: "word-problems-grade4", max: 1000, ops: (x: number, y: number) => [x + y, x - y, y - x, x * y, x / y, y / x] },
+  { grade: 1 as const, id: "word-problems-grade1", max: 20, ops: (x: number, y: number) => [x + y, x - y, y - x] },
+  { grade: 4 as const, id: "word-problems-grade4", max: 1000, ops: (x: number, y: number) => [x + y, x - y, y - x, x * y, x / y, y / x] },
 ])("Grade $grade word problems", ({ grade, id, max, ops }) => {
   const topic = topicById(id)!;
   const exercises = draw(topic.generate, 1000);

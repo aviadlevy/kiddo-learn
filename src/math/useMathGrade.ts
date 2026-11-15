@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
-import { isGrade } from "@/family/rules";
+import { isGrade, type Grade } from "@/family/rules";
 
 /** The Grade a Guest Device, or a Parent Device with no Playing Child, picked for Math. */
 const DEVICE_GRADE_KEY = "math-grade";
 
-function readDeviceGrade(): number | null {
+function readDeviceGrade(): Grade | null {
   try {
     const stored = Number(localStorage.getItem(DEVICE_GRADE_KEY));
     return isGrade(stored) ? stored : null;
@@ -19,7 +19,7 @@ function readDeviceGrade(): number | null {
  * `setGrade` is null where the Grade can't be set: a Playing Child's, on a device without the Parent Code.
  * For a Playing Child on a Parent Device it saves their Grade to the Family, throwing FamilyError if refused.
  */
-export function useMathGrade(): { grade: number | null; setGrade: ((grade: number) => Promise<void>) | null } {
+export function useMathGrade(): { grade: Grade | null; setGrade: ((grade: Grade) => Promise<void>) | null } {
   const { playingChild, family, updateChild } = useFamily();
   const [deviceGrade, setDeviceGrade] = useState(readDeviceGrade);
   if (playingChild) {

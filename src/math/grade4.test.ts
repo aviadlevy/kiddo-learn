@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { topicById, topicsForGrade } from "./catalogue";
 import { isCorrect, type ComparisonExercise, type NumberExercise, type QuotientRemainderExercise } from "./exercise";
 import { draw } from "@/test/seededRandom";
+import { GRADES } from "@/family/rules";
 
 const drawOf = (id: string) => draw(topicById(id)!.generate);
 const drawNumbers = (id: string) => drawOf(id) as NumberExercise[];
@@ -19,7 +20,7 @@ const separated = (show: string) => (show.match(/[\d,]+/g) ?? []).every((n) => n
 
 describe("The catalogue", () => {
   it("every Grade 1-6 has Topics", () => {
-    for (let grade = 1; grade <= 6; grade++) expect(topicsForGrade(grade).length).toBeGreaterThan(0);
+    for (const grade of GRADES) expect(topicsForGrade(grade).length).toBeGreaterThan(0);
   });
 });
 
