@@ -17,8 +17,8 @@ export type DeviceFamily =
 
 interface FamilyStore {
   family: DeviceFamily;
-  /** Creates a Family whose first Child is `childNickname` with `emoji`, and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
-  createFamily(childNickname: string, emoji: string): Promise<void>;
+  /** Creates a Family whose first Child is `firstChild`, and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
+  createFamily(firstChild: ChildDraft): Promise<void>;
   /** The Family's Children, the first Child first, as last synced. Empty on a Guest Device. */
   children: Child[];
   /** Adds a Child, on All Words and unlocked. Parent Device only; throws FamilyError if refused. */
@@ -370,8 +370,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const store: FamilyStore = {
     family,
-    createFamily: async (childNickname, emoji) => {
-      const created = await transport.createFamily(childNickname, emoji);
+    createFamily: async (firstChild) => {
+      const created = await transport.createFamily(firstChild);
       join({ code: created.parentCode, state: created.state, playingChildId: null, shareCodes: { parent: created.parentCode, child: created.childCode } });
     },
     joinFamily: async (typedCode) => {

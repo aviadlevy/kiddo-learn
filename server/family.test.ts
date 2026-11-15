@@ -347,7 +347,17 @@ describe("Family sync API", () => {
     expect((await readFamily(api, parentCode)).children[0].child.emoji).toBe("🧒");
   });
 
+  it("gives the first Child the Grade the Parent picked, or none when the app sends none", async () => {
+    const api = callApi(memoryKV());
+    const picked = await (await api("POST", "/api/family", { body: JSON.stringify({ nickname: "Noa", grade: 3 }) })).json();
+    expect(picked).toMatchObject({ family: { children: [{ child: { nickname: "Noa", grade: 3 } }] } });
+    expect((await readFamily(api, picked.parentCode)).children[0].child).toMatchObject({ grade: 3 });
+    const { parentCode } = await createFamily(api);
+    expect((await readFamily(api, parentCode)).children[0].child).not.toHaveProperty("grade");
+  });
+
   it.each([
+    ["a Grade that isn't 1-6", JSON.stringify({ nickname: "Noa", grade: 7 }), 400],
     ["an emoji that is text", JSON.stringify({ nickname: "Noa", emoji: "hi" }), 400],
     ["not JSON", "{nope", 400],
     ["a JSON array", "[]", 400],

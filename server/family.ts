@@ -135,12 +135,13 @@ async function familyState(caller: Caller): Promise<FamilyState> {
   return { role: caller.role, children, lists, wordBank };
 }
 
-/** POST /api/family {nickname, emoji?} → 201 {parentCode, childCode, family}, the first Child named. The codes are only ever returned here. */
+/** POST /api/family {nickname, emoji?, grade?} → 201 {parentCode, childCode, family}, the first Child named. The codes are only ever returned here. */
 export async function createFamily(request: Request, env: Env) {
   const body = await readBody(request);
   const nickname = readNickname(body);
   // An app from before Children had emoji sends none.
   const emoji = body.emoji === undefined ? DEFAULT_CHILD_EMOJI : readChildEmoji(body);
+  const grade = readGrade(body);
   const kv = env.FAMILY_KV;
 
   // No "is this id free?" read first: KV caches a miss for up to 60s, which would make the new codes look unknown to a device joining right away.
@@ -148,7 +149,7 @@ export async function createFamily(request: Request, env: Env) {
   const id = randomString(FAMILY_ID_LENGTH);
   const parentSecret = randomString(SECRET_LENGTH);
   const childSecret = randomString(SECRET_LENGTH);
-  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, emoji, activeListId: null, listLocked: false };
+  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, emoji, ...(grade !== undefined && { grade }), activeListId: null, listLocked: false };
   const family: FamilyRecord = {
     id,
     parentCodeHash: await hashCode(id + parentSecret),

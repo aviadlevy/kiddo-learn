@@ -58,7 +58,9 @@ describe("Parent manages Children", () => {
 
   it("creating a Family names its first Child with the emoji the Parent picked", async () => {
     openDevice(memoryKV());
-    fillChild(screen.getByRole("form", { name: "Create a Family" }), "Noa", "🐼");
+    const form = screen.getByRole("form", { name: "Create a Family" });
+    fillChild(form, "Noa", "🐼");
+    fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
     expect((await within(await screen.findByRole("region", { name: "Children" })).findByRole("group", { name: "Noa" })).textContent).toContain("🐼 Noa");
   });

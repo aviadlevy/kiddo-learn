@@ -94,8 +94,8 @@ export interface FamilyTransport {
   loadMembership(): Membership | null;
   saveMembership(membership: Membership): void;
   clearMembership(): void;
-  /** Creates a Family whose first Child is `nickname` with `emoji`. */
-  createFamily(nickname: string, emoji: string): Promise<CreatedFamily>;
+  /** Creates a Family whose first Child is `firstChild`. */
+  createFamily(firstChild: ChildDraft): Promise<CreatedFamily>;
   readFamily(code: string): Promise<FamilyState>;
   /** Adds a Child, last, on All Words and unlocked. Parent Code only. */
   addChild(code: string, draft: ChildDraft): Promise<FamilyState>;
@@ -379,7 +379,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     },
     saveMembership: (membership) => localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(membership)),
     clearMembership: () => localStorage.removeItem(MEMBERSHIP_KEY),
-    createFamily: async (nickname, emoji) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname, emoji } })),
+    createFamily: async ({ nickname, emoji, grade }) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname, emoji, grade } })),
     addChild: async (code, { nickname, emoji, grade }) => familyStateFrom(await requestApi(fetchApi, "POST", "/api/family/children", { code, body: { nickname, emoji, grade } })),
     updateChild: async (code, childId, { nickname, emoji, grade }) => familyStateFrom(await requestApi(fetchApi, "PUT", childPath(childId), { code, body: { nickname, emoji, grade } })),
     removeChild: async (code, childId) => familyStateFrom(await requestApi(fetchApi, "DELETE", childPath(childId), { code })),

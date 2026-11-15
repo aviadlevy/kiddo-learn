@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
 import { ChildFields, newChildDraft } from "./ChildrenSection";
+import GradePicker from "./GradePicker";
 
 const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
@@ -105,9 +106,10 @@ export default function FamilySection() {
 
       {family.role === "guest" && (
         <div className="grid gap-5 sm:grid-cols-2">
-          <form aria-label="Create a Family" className="flex min-w-0 flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => createFamily(firstChild.nickname.trim(), firstChild.emoji)); }}>
+          <form aria-label="Create a Family" className="flex min-w-0 flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => createFamily({ ...firstChild, nickname: firstChild.nickname.trim() })); }}>
             <ChildFields id="family-nickname" label="כינוי הילד/ה" draft={firstChild} onChange={setFirstChild} />
-            <button type="submit" disabled={busy || !firstChild.nickname.trim()} className={buttonClass}>צרו משפחה</button>
+            <GradePicker value={firstChild.grade} onChange={(grade) => setFirstChild({ ...firstChild, grade })} />
+            <button type="submit" disabled={busy || !firstChild.nickname.trim() || !firstChild.grade} className={buttonClass}>צרו משפחה</button>
           </form>
           <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => joinFamily(code)); }}>
             <label htmlFor="family-code" className="text-sm font-semibold text-muted-foreground">קוד הצטרפות</label>

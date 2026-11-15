@@ -62,10 +62,12 @@ export const childRow = (nickname: string) => within(screen.getByRole("region", 
 /** A Word List's row on the Progress page, for the Child it shows. */
 export const progressListRow = (name: string) => within(screen.getByRole("region", { name: "Every Word List" })).getByRole("group", { name });
 
-/** A Parent Device that created a Family for "Noa", left on Settings; returns both codes. */
-export async function createFamily(server: Server, nickname = "Noa") {
+/** A Parent Device that created a Family for "Noa" in Grade `grade` (its letter), left on Settings; returns both codes. */
+export async function createFamily(server: Server, nickname = "Noa", grade = "א׳") {
   openDevice(server);
-  fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
+  const form = screen.getByRole("form", { name: "Create a Family" });
+  fireEvent.change(within(form).getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
+  fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: grade }));
   fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
   await screen.findByRole("figure", { name: "Play Code" });
   return { parentCode: shownCode("Parent Code"), childCode: shownCode("Play Code") };

@@ -22,6 +22,20 @@ async function playDeviceAs(kv: KV, childCode: string, nickname: string, route: 
 describe("Grade in Settings", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
 
+  it("creating a Family needs the first Child's Grade, and saves it", async () => {
+    const kv = memoryKV();
+    openDevice(kv);
+    const form = screen.getByRole("form", { name: "Create a Family" });
+    fireEvent.change(within(form).getByLabelText("כינוי הילד/ה"), { target: { value: "Noa" } });
+    const create = within(form).getByRole<HTMLButtonElement>("button", { name: "צרו משפחה" });
+    expect(create.disabled).toBe(true);
+    pickGrade(form, "ב׳");
+    fireEvent.click(create);
+    expect((await within(await screen.findByRole("region", { name: "Children" })).findByRole("group", { name: "Noa" })).textContent).toContain("כיתה ב׳");
+    const parentCode = within(screen.getByRole("figure", { name: "Parent Code" })).getByText(/^[0-9a-z]{4}-/).textContent!;
+    expect(await readChildren(kv, parentCode)).toMatchObject([{ nickname: "Noa", grade: 2 }]);
+  });
+
   it("adding a Child needs a Grade; editing changes it, and the Play Device's Math hub plays the new one", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
@@ -47,12 +61,18 @@ describe("Grade in Settings", () => {
   });
 });
 
+/** A Family created before Grades: its first Child, Noa, has none. */
+async function gradelessFamily(kv: KV) {
+  const res = await callApi(kv)("POST", "/api/family", { body: JSON.stringify({ nickname: "Noa" }) });
+  return (await res.json()) as { parentCode: string; childCode: string };
+}
+
 describe("The Math hub's Grade", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
 
   it("a Playing Child without a Grade on a Play Device is told to ask a parent", async () => {
     const kv = memoryKV();
-    const { childCode } = await createFamily(kv);
+    const { childCode } = await gradelessFamily(kv);
     await joinedDevice(kv, childCode, "/math");
     expect(await screen.findByText("בקשו מהורה לבחור כיתה")).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "כיתה" })).toBeNull();
@@ -60,8 +80,8 @@ describe("The Math hub's Grade", () => {
 
   it("on a Parent Device, a Playing Child without a Grade gets the selector right on the hub, which saves their Grade", async () => {
     const kv = memoryKV();
-    const { parentCode } = await createFamily(kv);
-    reopenApp(kv, "/math");
+    const { parentCode } = await gradelessFamily(kv);
+    await joinedDevice(kv, parentCode, "/math");
     fireEvent.click(screen.getByRole("button", { name: /^משחק\/ת עכשיו/ }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Noa/ }));
 
@@ -102,6 +122,6 @@ describe("The Math hub's Grade", () => {
 
     reopenApp(kv, "/math");
     expect((await shownGrade()).textContent).toBe("כיתה ג׳");
-    expect(await readChildren(kv, parentCode)).toEqual([expect.not.objectContaining({ grade: expect.anything() })]);
+    expect(await readChildren(kv, parentCode)).toMatchObject([{ nickname: "Noa", grade: 1 }]);
   });
 });
