@@ -31,6 +31,8 @@ export interface Membership {
   listPicks?: Record<string, string | null>;
   /** On a Child Device, each Child's Daily Activity of their latest day, keyed by Child id; the server never sends it back to the Child. */
   tallies?: Record<string, DayTally>;
+  /** Each Child's Difficulty on this device, keyed by Child id; a Child without one plays at easy. Never synced. */
+  difficulties?: Record<string, Level>;
 }
 
 /**
@@ -237,14 +239,18 @@ const isProgressWrite = (v: unknown): v is SavedProgressWrite => {
   return w?.kind === "word" && typeof w.word === "string" && Number.isInteger(w.correctStreak) && (w.correctStreak ?? -1) >= 0;
 };
 
-function parseMembership(v: unknown): Membership | null {
+/** The device's Difficulty on a Guest Device or for the Parent; before several Children, also the Child's on a Child Device. */
+export const DEVICE_DIFFICULTY_KEY = "difficulty-level";
+export const isLevel = (v: unknown): v is Level => (LEVELS as readonly unknown[]).includes(v);
+
+function parseMembership(v: unknown, deviceDifficulty: string | null): Membership | null {
   const m = v as Partial<Membership> | null;
   const state = parseFamilyState(m?.state);
   if (typeof m?.code !== "string" || !state || !isPlainObject(m.shareCodes)) return null;
   // A membership saved before several Children has no Playing Child: a Child Device was playing as its one Child.
   const playingChildId = typeof m.playingChildId === "string" || m.playingChildId === null ? m.playingChildId : defaultPlayingChildId(state);
   // One saved before kept a single list pick and tally, the Playing Child's.
-  const old = m as { listPick?: unknown; activity?: unknown };
+  const old = m as { listPick?: unknown; activity?: unknown; difficulties?: unknown };
   const ownerId = playingChildId ?? state.children[0].child.id;
   const oldPick = isPlainObject(old.listPick) ? { [ownerId]: old.listPick.listId } : {};
   const oldTally = isPlainObject(old.activity) ? { [ownerId]: old.activity } : {};
@@ -252,7 +258,10 @@ function parseMembership(v: unknown): Membership | null {
     .filter((e): e is [string, string | null] => e[1] === null || typeof e[1] === "string"));
   const tallies = Object.fromEntries(Object.entries({ ...oldTally, ...(isPlainObject(m.tallies) ? m.tallies : {}) })
     .flatMap(([id, t]) => (isPlainObject(t) && isDate(t.date) ? [[id, { date: t.date, ...parseDailyActivity(t) }]] : [])));
-  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, listPicks, tallies };
+  // It kept the device's Difficulty only, which was the Playing Child's.
+  const savedDifficulties = isPlainObject(old.difficulties) ? old.difficulties : isLevel(deviceDifficulty) ? { [ownerId]: deviceDifficulty } : {};
+  const difficulties = Object.fromEntries(Object.entries(savedDifficulties).filter((e): e is [string, Level] => isLevel(e[1])));
+  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, listPicks, tallies, difficulties };
 }
 
 /**
@@ -332,7 +341,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       localStorage.setItem(ADDED_KEY, JSON.stringify(added));
       localStorage.setItem(EDITS_KEY, JSON.stringify(edits));
     },
-    loadMembership: () => parseMembership(readJson(MEMBERSHIP_KEY)),
+    loadMembership: () => parseMembership(readJson(MEMBERSHIP_KEY), localStorage.getItem(DEVICE_DIFFICULTY_KEY)),
     saveMembership: (membership) => localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(membership)),
     clearMembership: () => localStorage.removeItem(MEMBERSHIP_KEY),
     createFamily: async (nickname, emoji) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname, emoji } })),
@@ -365,7 +374,7 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       const raw = readJson(PROGRESS_QUEUE_KEY);
       if (!Array.isArray(raw)) return [];
       // A write queued before several Children has no Child id: it was given for the device's one Child, now its first.
-      const firstChildId = parseMembership(readJson(MEMBERSHIP_KEY))?.state.children[0].child.id;
+      const firstChildId = parseMembership(readJson(MEMBERSHIP_KEY), null)?.state.children[0].child.id;
       return raw.filter(isProgressWrite).flatMap((w): ProgressWrite[] => {
         const childId = typeof w.childId === "string" ? w.childId : firstChildId;
         if (childId === undefined) return [];

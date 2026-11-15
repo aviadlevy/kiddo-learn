@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { LEVELS, type Level } from "@/family/rules";
+import type { Level } from "@/family/rules";
+import { DEVICE_DIFFICULTY_KEY, isLevel } from "@/family/transport";
+import { useFamily } from "@/family/FamilyStore";
 
 export interface DifficultyInfo {
   key: Level;
@@ -24,25 +26,28 @@ interface DifficultyContextType {
 
 const DifficultyContext = createContext<DifficultyContextType | null>(null);
 
-const STORAGE_KEY = "difficulty-level";
-
+/** The Playing Child's Difficulty; with no Playing Child (a Guest Device, or the Parent), the device's own. */
 export function DifficultyProvider({ children }: { children: ReactNode }) {
-  const [difficulty, setDifficultyState] = useState<Level>(() => {
+  const { childDifficulty, setChildDifficulty } = useFamily();
+  const [deviceDifficulty, setDeviceDifficulty] = useState<Level>(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored && (LEVELS as readonly string[]).includes(stored)) return stored as Level;
+      const stored = localStorage.getItem(DEVICE_DIFFICULTY_KEY);
+      if (isLevel(stored)) return stored;
     } catch {}
     return "easy";
   });
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, difficulty);
-  }, [difficulty]);
+    localStorage.setItem(DEVICE_DIFFICULTY_KEY, deviceDifficulty);
+  }, [deviceDifficulty]);
+
+  const difficulty = childDifficulty ?? deviceDifficulty;
+  const setDifficulty = childDifficulty ? setChildDifficulty : setDeviceDifficulty;
 
   const info = DIFFICULTIES.find((d) => d.key === difficulty)!;
 
   return (
-    <DifficultyContext.Provider value={{ difficulty, setDifficulty: setDifficultyState, info }}>
+    <DifficultyContext.Provider value={{ difficulty, setDifficulty, info }}>
       {children}
     </DifficultyContext.Provider>
   );
