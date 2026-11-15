@@ -10,6 +10,7 @@ import { wholeTens } from "./wholeTens";
 import { crossingTen } from "./crossingTen";
 import { sequences } from "./sequences";
 import { whatTime } from "./whatTime";
+import { wordProblemsGrade1 } from "./wordProblems";
 
 /** Grade 1's Topics (2023 program), in school-year order; word problems go last. */
 export const grade1Topics: Topic[] = [
@@ -24,4 +25,5 @@ export const grade1Topics: Topic[] = [
   crossingTen,
   sequences,
   whatTime,
+  wordProblemsGrade1,
 ];
