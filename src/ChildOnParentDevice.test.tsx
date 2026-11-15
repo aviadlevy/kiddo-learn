@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { act, cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { afterDelay, createFamily, reopenApp } from "./test/familyApp";
+import { afterDelay, createFamily, pickList, reopenApp } from "./test/familyApp";
 
 type Read = { children: { child: { id: string }; progress: Record<string, number>; activity: Record<string, unknown> }[]; lists: { id: string; name: string }[] };
 
@@ -123,6 +123,22 @@ describe("A Child plays on a Parent Device", () => {
     const [noa] = (await readFamily(kv, parentCode)).children;
     expect(noa.progress).toEqual({});
     expect(noa.activity).toEqual({});
+  });
+
+  it("a Child picks their own Active List while it isn't locked, as on a Play Device; the Parent doesn't", async () => {
+    const kv = memoryKV();
+    const parentCode = await parentDevice(kv);
+    await callApi(kv)("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "Space", testDate: null, words: ["sun", "moon"] }) });
+    reopenApp(kv);
+    expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
+
+    await playAs("Noa");
+    await pickList("Space");
+    await waitFor(() => expect(screen.getByRole("status", { name: "Active List" }).textContent).toBe("📝 Practising: Space (2 words)"));
+    reopenApp(kv, "/vocabulary");
+    expect(screen.getByText("Sun")).toBeTruthy();
+    expect(screen.queryByText("Dog")).toBeNull();
   });
 
   it("while a Child plays, Settings can't edit Word Lists or Children", async () => {
