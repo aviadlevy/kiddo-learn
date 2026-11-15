@@ -1,4 +1,7 @@
+import { useState } from "react";
 import type { ChoiceExercise, Exercise, Given } from "./exercise";
+import ClockFace from "./ClockFace";
+import { parseTime, type Time } from "./clock";
 import NumberPad from "./NumberPad";
 import ComparisonButtons from "./ComparisonButtons";
 import QuotientRemainderPad from "./QuotientRemainderPad";
@@ -11,6 +14,8 @@ export default function AnswerInput({ exercise, revealed, onAnswer }: { exercise
       return <NumberPad onAnswer={onAnswer} shown={revealed ? exercise.answer : undefined} />;
     case "choice":
       return <Choices exercise={exercise} revealed={revealed} onAnswer={onAnswer} />;
+    case "clock":
+      return revealed ? <ClockFace time={exercise.answer} /> : <ClockInput onAnswer={onAnswer} />;
     case "comparison":
       return <ComparisonButtons onAnswer={onAnswer} shown={revealed ? exercise.answer : undefined} />;
     case "quotient-remainder":
@@ -26,11 +31,24 @@ function Choices({ exercise, revealed, onAnswer }: { exercise: ChoiceExercise; r
     <div role="group" aria-label="Choices" dir="ltr" className="mx-auto grid w-full max-w-xs gap-3">
       {exercise.choices.map((choice) => (
         <button key={choice} type="button" disabled={revealed} onClick={() => onAnswer(choice)}
-          className={`rounded-2xl py-4 font-display text-4xl font-bold shadow active:scale-95 ${
+          aria-label={exercise.clockChoices ? choice : undefined}
+          className={`flex justify-center rounded-2xl py-4 font-display text-4xl font-bold shadow active:scale-95 ${
             revealed && choice === exercise.answer ? "bg-primary text-primary-foreground" : "bg-card text-foreground disabled:opacity-40"}`}>
-          {choice}
+          {exercise.clockChoices ? <ClockFace time={parseTime(choice)} /> : choice}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A clock whose hands the Child sets, from 12:00, then checks with ✓. */
+function ClockInput({ onAnswer }: { onAnswer(given: Time): void }) {
+  const [time, setTime] = useState<Time>({ hour: 12, minute: 0 });
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <ClockFace time={time} onChange={setTime} />
+      <button type="button" onClick={() => onAnswer(time)}
+        className="rounded-2xl bg-primary px-10 py-3 font-display text-4xl font-bold text-primary-foreground shadow active:scale-95">✓</button>
     </div>
   );
 }

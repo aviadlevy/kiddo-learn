@@ -37,9 +37,12 @@ function guestMathHub(letter: string) {
   fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
 }
 
-const LESSON = /שעון/;
-const hand = () => screen.getByRole("slider", { name: "מחוג השעות" });
+const LESSON = /^[^א-ת]*השעון/;
+const hourHand = () => screen.getByRole("slider", { name: "מחוג השעות" });
+const minuteHand = () => screen.getByRole("slider", { name: "מחוג הדקות" });
 const shownTime = () => screen.getByRole("status", { name: "Time" }).textContent;
+const lastSpoken = () => speech.spoken[speech.spoken.length - 1];
+const press = (hand: HTMLElement, key: string, times = 1) => { for (let i = 0; i < times; i++) fireEvent.keyDown(hand, { key }); };
 
 describe("The Clock Lesson", () => {
   it("is in the learning section of every Grade that plays Grade 1's Topics (1-3), not Grades 4-6", async () => {
@@ -72,37 +75,69 @@ describe("The Clock Lesson", () => {
     fireEvent.click(await screen.findByRole("link", { name: LESSON }));
     expect(shownTime()).toBe("12:00");
 
-    fireEvent.keyDown(hand(), { key: "ArrowRight" });
+    press(hourHand(), "ArrowRight");
     expect(shownTime()).toBe("1:00");
-    expect(hand().getAttribute("aria-valuenow")).toBe("1");
-    expect(speech.spoken[speech.spoken.length - 1]).toBe("השעה אחת");
+    expect(hourHand().getAttribute("aria-valuenow")).toBe("1");
+    expect(lastSpoken()).toBe("השעה אחת");
 
-    fireEvent.keyDown(hand(), { key: "ArrowRight" });
-    fireEvent.keyDown(hand(), { key: "ArrowRight" });
+    press(hourHand(), "ArrowRight", 2);
     expect(shownTime()).toBe("3:00");
-    expect(speech.spoken[speech.spoken.length - 1]).toBe("השעה שלוש");
+    expect(lastSpoken()).toBe("השעה שלוש");
 
-    fireEvent.keyDown(hand(), { key: "ArrowLeft" });
-    fireEvent.keyDown(hand(), { key: "ArrowLeft" });
-    fireEvent.keyDown(hand(), { key: "ArrowLeft" });
+    press(hourHand(), "ArrowLeft", 3);
     expect(shownTime()).toBe("12:00");
-    expect(speech.spoken[speech.spoken.length - 1]).toBe("השעה שתים עשרה");
+    expect(lastSpoken()).toBe("השעה שתים עשרה");
+  });
+
+  it("moves the minute hand by five minutes, carrying the hour across 12; the hour hand keeps the minutes", async () => {
+    speech.voices = [HEBREW];
+    guestMathHub("א׳");
+    fireEvent.click(await screen.findByRole("link", { name: LESSON }));
+    press(hourHand(), "ArrowRight", 3);
+
+    press(minuteHand(), "ArrowRight");
+    expect(shownTime()).toBe("3:05");
+    expect(minuteHand().getAttribute("aria-valuenow")).toBe("5");
+    expect(lastSpoken()).toBe("השעה שלוש וחמישה");
+
+    press(minuteHand(), "ArrowRight", 5);
+    expect(shownTime()).toBe("3:30");
+    expect(lastSpoken()).toBe("השעה שלוש וחצי");
+
+    press(minuteHand(), "ArrowRight", 3);
+    expect(shownTime()).toBe("3:45");
+    expect(lastSpoken()).toBe("השעה רבע לארבע");
+
+    press(hourHand(), "ArrowRight");
+    expect(shownTime()).toBe("4:45");
+
+    press(minuteHand(), "ArrowRight", 3);
+    expect(shownTime()).toBe("5:00");
+    expect(lastSpoken()).toBe("השעה חמש");
+
+    press(minuteHand(), "ArrowLeft");
+    expect(shownTime()).toBe("4:55");
+    expect(lastSpoken()).toBe("השעה חמישה לחמש");
   });
 
   it("is silent without a Hebrew voice", async () => {
     guestMathHub("א׳");
     fireEvent.click(await screen.findByRole("link", { name: LESSON }));
-    fireEvent.keyDown(hand(), { key: "ArrowRight" });
+    press(hourHand(), "ArrowRight");
     expect(shownTime()).toBe("1:00");
     expect(speech.spoken).toEqual([]);
   });
 });
 
+const exerciseNumber = () => screen.getByRole("status", { name: "Exercise number" }).textContent;
+const choices = () => within(screen.getByRole("group", { name: "Choices" })).getAllByRole("button");
+const summary = () => screen.getByRole("status", { name: "Round summary" }).textContent;
+/** The time shown in digits, e.g. "3:05". */
+const shownDigits = () => screen.getByRole("math", { name: "Exercise" }).textContent!;
+
 describe("What time is it?", () => {
-  const exerciseNumber = () => screen.getByRole("status", { name: "Exercise number" }).textContent;
-  /** The time the shown clock shows, e.g. "3:00". */
-  const clockTime = () => screen.getByRole("img", { name: /^\d+:00$/ }).getAttribute("aria-label")!;
-  const choices = () => within(screen.getByRole("group", { name: "Choices" })).getAllByRole("button");
+  /** The time the shown clock shows, e.g. "3:05". */
+  const clockTime = () => screen.getByRole("img", { name: /^\d+:\d\d$/ }).getAttribute("aria-label")!;
 
   it("plays a round of clocks with three time choices, one right", async () => {
     guestMathHub("א׳");
@@ -118,6 +153,71 @@ describe("What time is it?", () => {
       expect(right).toHaveLength(1);
       fireEvent.click(right[0]);
     }
-    expect(screen.getByRole("status", { name: "Round summary" }).textContent).toContain("9 / 10");
+    expect(summary()).toContain("9 / 10");
+  });
+});
+
+describe("Set the clock", () => {
+  /** Turns the hands to `time` ("3:05") from where they are. */
+  const setHands = (time: string) => {
+    const [hour, minute] = time.split(":").map(Number);
+    const now = () => Number(minuteHand().getAttribute("aria-valuenow"));
+    while (now() !== minute) press(minuteHand(), "ArrowRight");
+    while (hourHand().getAttribute("aria-valuenow") !== String(hour)) press(hourHand(), "ArrowRight");
+  };
+  const check = () => fireEvent.click(screen.getByRole("button", { name: "✓" }));
+
+  it("plays a round of setting both hands, with a retry and a reveal after two misses", async () => {
+    speech.voices = [HEBREW];
+    guestMathHub("א׳");
+    fireEvent.click(await screen.findByRole("link", { name: /כוונו את השעון/ }));
+    expect(lastSpoken()).toMatch(/^הזיזו את השעון ל/);
+
+    // A wrong try, then right on the retry.
+    const first = shownDigits();
+    setHands(first === "6:30" ? "7:30" : "6:30");
+    check();
+    expect(exerciseNumber()).toBe("1 / 10");
+    setHands(first);
+    check();
+    expect(exerciseNumber()).toBe("2 / 10");
+
+    // Two misses show the right time on a clock with no hands to move.
+    const second = shownDigits();
+    const wrong = second === "6:30" ? "7:30" : "6:30";
+    setHands(wrong);
+    check();
+    setHands(wrong);
+    check();
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("button", { name: "✓" })).toBeNull();
+    expect(screen.getByRole("img", { name: second })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
+
+    for (let i = 3; i <= 10; i++) {
+      expect(exerciseNumber()).toBe(`${i} / 10`);
+      setHands(shownDigits());
+      check();
+    }
+    expect(summary()).toContain("8 / 10");
+  });
+});
+
+describe("Match the clock", () => {
+  it("plays a round of a time in digits and three clocks to choose, one right", async () => {
+    guestMathHub("א׳");
+    fireEvent.click(await screen.findByRole("link", { name: /התאימו שעון/ }));
+
+    expect(choices()).toHaveLength(3);
+    for (const c of choices()) expect(within(c).getByRole("img", { name: /^\d+:\d\d$/ })).toBeTruthy();
+    fireEvent.click(choices().find((b) => b.getAttribute("aria-label") !== shownDigits())!);
+    expect(exerciseNumber()).toBe("1 / 10");
+
+    for (let i = 1; i <= 10; i++) {
+      const right = choices().filter((b) => within(b).getByRole("img").getAttribute("aria-label") === shownDigits());
+      expect(right).toHaveLength(1);
+      fireEvent.click(right[0]);
+    }
+    expect(summary()).toContain("9 / 10");
   });
 });

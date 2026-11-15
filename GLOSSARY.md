@@ -63,7 +63,7 @@ One Math question made up fresh by the app for a Topic, with one right answer. T
 _Avoid_: question, problem, item
 
 **Clock Lesson**:
-A Math activity of Grades 1–3 (those playing Grade 1's Topics) for reading a clock at whole hours: the Child moves the hour hand and hears the time. It has no right or wrong answers.
+A Math activity of Grades 1–3 (those playing Grade 1's Topics) for reading a clock every five minutes: the Child moves both hands, the minute hand in five-minute steps, and sees and hears the time. It has no right or wrong answers. The clock Topics of those Grades use the same five-minute times.
 _Avoid_: clock game, clock quiz
 
 ## Words
