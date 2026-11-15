@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { memoryKV, callApi } from "./testServer";
-import type { KV } from "./types";
 import { vocabularyWords } from "../src/data/learningData";
 
 async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
@@ -10,19 +9,139 @@ async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
   return (await res.json()) as { parentCode: string; childCode: string };
 }
 
-type ChildRead = { child: { id: string; nickname: string; activeListId: string | null; listLocked: boolean }; progress: Record<string, number>; mockTests: Record<string, unknown>; mockTestHistory?: Record<string, { score: number }[]>; activity?: Record<string, unknown> };
+type ChildRead = { child: { id: string; nickname: string; emoji: string; activeListId: string | null; listLocked: boolean }; progress: Record<string, number>; mockTests: Record<string, unknown>; mockTestHistory?: Record<string, { score: number }[]>; activity?: Record<string, unknown> };
 const readFamily = async (api: ReturnType<typeof callApi>, code: string) =>
   (await (await api("GET", "/api/family", { code })).json()) as { role: string; children: ChildRead[] } & Record<string, unknown>;
 
-// shortcut: no API adds a Child yet, so this writes the second Child straight into the store; use the Add Child call once it exists.
-async function addSecondChild(kv: KV, parentCode: string, nickname = "Tom") {
-  const familyId = parentCode.replace(/-/g, "").slice(0, 8);
-  const family = JSON.parse((await kv.get(`family:${familyId}`))!) as { childIds: string[] };
-  const id = "tomtom00";
-  await kv.put(`family:${familyId}:child:${id}`, JSON.stringify({ id, nickname, activeListId: null, listLocked: false }));
-  await kv.put(`family:${familyId}`, JSON.stringify({ ...family, childIds: [...family.childIds, id] }));
-  return id;
+/** Adds a Child with the Parent Code and returns their id. */
+async function addChild(api: ReturnType<typeof callApi>, parentCode: string, nickname = "Tom", emoji = "🦊") {
+  const res = await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname, emoji }) });
+  expect(res.status).toBe(201);
+  const { children } = (await res.json()) as { children: ChildRead[] };
+  return children[children.length - 1].child.id;
 }
+
+describe("Managing Children", () => {
+  async function setup() {
+    const kv = memoryKV();
+    const api = callApi(kv);
+    const codes = await createFamily(api);
+    return { kv, api, ...codes };
+  }
+
+  it("the Parent adds a Child, who starts on All Words, unlocked, with no progress; both codes read them", async () => {
+    const { api, parentCode, childCode } = await setup();
+    await addChild(api, parentCode, " Tom ", "🦊");
+    const { children } = await readFamily(api, childCode);
+    expect(children.map((c) => c.child)).toMatchObject([
+      { nickname: "Noa" },
+      { nickname: "Tom", emoji: "🦊", activeListId: null, listLocked: false },
+    ]);
+    expect(children[1]).toMatchObject({ progress: {}, mockTests: {} });
+  });
+
+  it("the Parent renames a Child and changes their emoji, and the Play Device sees it", async () => {
+    const { api, parentCode, childCode } = await setup();
+    const tomId = await addChild(api, parentCode);
+    const res = await api("PUT", `/api/family/children/${tomId}`, { code: parentCode, body: JSON.stringify({ nickname: "Tommy", emoji: "🐯" }) });
+    expect(res.status).toBe(200);
+    expect((await readFamily(api, childCode)).children.map((c) => c.child)).toMatchObject([
+      { nickname: "Noa" },
+      { nickname: "Tommy", emoji: "🐯" },
+    ]);
+  });
+
+  it("removing a Child deletes them with all their data, and leaves the other Children alone", async () => {
+    const { kv, api, parentCode, childCode } = await setup();
+    const created = await api("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog"] }) });
+    const listId = ((await created.json()) as { list: { id: string } }).list.id;
+    const tomId = await addChild(api, parentCode);
+    for (const childId of [undefined, tomId]) {
+      const put = (path: string, body: object) => api("PUT", path, { code: childCode, body: JSON.stringify({ ...body, childId }) });
+      await put("/api/family/progress", { word: "cat", correctStreak: 0 });
+      await put("/api/family/mock-test", { listId, score: 2, total: 2, wrong: [] });
+      await put("/api/family/activity", { date: "2026-11-08", levels: {}, rounds: { match: 1 }, mistakes: {} });
+    }
+    const before = kv.keys().length;
+
+    expect((await api("DELETE", `/api/family/children/${tomId}`, { code: parentCode })).status).toBe(200);
+
+    const { children } = await readFamily(api, parentCode);
+    expect(children).toMatchObject([{ child: { nickname: "Noa" }, progress: { cat: 0 }, mockTests: { [listId]: {} }, activity: { "2026-11-08": {} } }]);
+    expect(kv.keys()).not.toContainEqual(expect.stringContaining(tomId));
+    // Tom's record, progress index and Word, Mock Test history and Daily Activity.
+    expect(kv.keys().length).toBe(before - 5);
+    // A Child removed is gone for good: nothing more can be written for them.
+    expect((await api("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ childId: tomId, word: "cat", correctStreak: 1 }) })).status).toBe(404);
+  });
+
+  it("refuses removing the last Child", async () => {
+    const { api, parentCode } = await setup();
+    const noaId = (await readFamily(api, parentCode)).children[0].child.id;
+    expect((await api("DELETE", `/api/family/children/${noaId}`, { code: parentCode })).status).toBe(409);
+    expect((await readFamily(api, parentCode)).children).toHaveLength(1);
+  });
+
+  it("refuses a ninth Child", async () => {
+    const { api, parentCode } = await setup();
+    for (let i = 2; i <= 8; i++) await addChild(api, parentCode, `Kid ${i}`);
+    const res = await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Kid 9", emoji: "🐙" }) });
+    expect(res.status).toBe(413);
+    expect((await readFamily(api, parentCode)).children).toHaveLength(8);
+  });
+
+  it.each([
+    ["a blank nickname", { nickname: "  ", emoji: "🦊" }],
+    ["an over-long nickname", { nickname: "x".repeat(31), emoji: "🦊" }],
+    ["no emoji", { nickname: "Tom" }],
+    ["an emoji that is text", { nickname: "Tom", emoji: "fox" }],
+    ["an emoji with text", { nickname: "Tom", emoji: "🦊fox" }],
+    ["an emoji that is not text", { nickname: "Tom", emoji: 7 }],
+    ["too many emoji", { nickname: "Tom", emoji: "🦊".repeat(9) }],
+  ])("refuses adding or changing a Child with %s", async (_, body) => {
+    const { api, parentCode } = await setup();
+    const noaId = (await readFamily(api, parentCode)).children[0].child.id;
+    expect((await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify(body) })).status).toBe(400);
+    expect((await api("PUT", `/api/family/children/${noaId}`, { code: parentCode, body: JSON.stringify(body) })).status).toBe(400);
+    expect((await readFamily(api, parentCode)).children).toMatchObject([{ child: { nickname: "Noa", emoji: "🧒" } }]);
+  });
+
+  it("accepts an emoji with a skin tone or joined from several", async () => {
+    const { api, parentCode } = await setup();
+    for (const emoji of ["👍🏽", "🧑‍🚀", "❤️"]) await addChild(api, parentCode, "Tom", emoji);
+  });
+
+  it("only the Parent Code manages Children: the Play Code gets 403 and nothing changes", async () => {
+    const { api, parentCode, childCode } = await setup();
+    const tomId = await addChild(api, parentCode);
+    const body = JSON.stringify({ nickname: "Boss", emoji: "😈" });
+    expect((await api("POST", "/api/family/children", { code: childCode, body })).status).toBe(403);
+    expect((await api("PUT", `/api/family/children/${tomId}`, { code: childCode, body })).status).toBe(403);
+    expect((await api("DELETE", `/api/family/children/${tomId}`, { code: childCode })).status).toBe(403);
+    expect((await readFamily(api, parentCode)).children.map((c) => c.child.nickname)).toEqual(["Noa", "Tom"]);
+  });
+
+  it("answers 404 for changing or removing a Child not in the Family", async () => {
+    const { api, parentCode } = await setup();
+    const other = await createFamily(api);
+    const theirId = (await readFamily(api, other.parentCode)).children[0].child.id;
+    await addChild(api, parentCode);
+    for (const id of [theirId, "zzzzzzzz"]) {
+      expect((await api("PUT", `/api/family/children/${id}`, { code: parentCode, body: JSON.stringify({ nickname: "X", emoji: "🦊" }) })).status).toBe(404);
+      expect((await api("DELETE", `/api/family/children/${id}`, { code: parentCode })).status).toBe(404);
+    }
+    expect((await readFamily(api, other.parentCode)).children).toMatchObject([{ child: { nickname: "Noa" } }]);
+  });
+
+  it("a Child record saved without an emoji reads with the default one", async () => {
+    const { kv, api, parentCode } = await setup();
+    const familyId = parentCode.replace(/-/g, "").slice(0, 8);
+    const noaId = (await readFamily(api, parentCode)).children[0].child.id;
+    // As saved before Children had emoji.
+    await kv.put(`family:${familyId}:child:${noaId}`, JSON.stringify({ id: noaId, nickname: "Noa", activeListId: null, listLocked: false }));
+    expect((await readFamily(api, parentCode)).children[0].child).toMatchObject({ nickname: "Noa", emoji: "🧒" });
+  });
+});
 
 describe("Several Children", () => {
   async function setup() {
@@ -31,7 +150,7 @@ describe("Several Children", () => {
     const codes = await createFamily(api);
     const created = await api("POST", "/api/family/lists", { code: codes.parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog"] }) });
     const listId = ((await created.json()) as { list: { id: string } }).list.id;
-    const tomId = await addSecondChild(kv, codes.parentCode);
+    const tomId = await addChild(api, codes.parentCode);
     const put = (path: string, body: object, code = codes.childCode) => api("PUT", path, { code, body: JSON.stringify(body) });
     return { api, ...codes, listId, tomId, put };
   }
@@ -144,23 +263,16 @@ describe("Family sync API", () => {
     expect((await api("GET", "/api/family", { code: forged })).status).toBe(401);
   });
 
-  it("lets the Parent Code rename the Child, and the Child Device sees it", async () => {
+  it("names the first Child with the emoji the Parent picked, or the default one when the app sends none", async () => {
     const api = callApi(memoryKV());
-    const { parentCode, childCode } = await createFamily(api);
-    const res = await api("PUT", "/api/family/child", { code: parentCode, body: JSON.stringify({ nickname: "Noush" }) });
-    expect(res.status).toBe(200);
-    expect(await (await api("GET", "/api/family", { code: childCode })).json()).toMatchObject({ children: [{ child: { nickname: "Noush" } }] });
-  });
-
-  it("refuses Parent data writes with the Child Code", async () => {
-    const api = callApi(memoryKV());
-    const { childCode } = await createFamily(api);
-    const res = await api("PUT", "/api/family/child", { code: childCode, body: JSON.stringify({ nickname: "Boss" }) });
-    expect(res.status).toBe(403);
-    expect(await (await api("GET", "/api/family", { code: childCode })).json()).toMatchObject({ children: [{ child: { nickname: "Noa" } }] });
+    const picked = await (await api("POST", "/api/family", { body: JSON.stringify({ nickname: "Noa", emoji: "🐼" }) })).json();
+    expect(picked).toMatchObject({ family: { children: [{ child: { nickname: "Noa", emoji: "🐼" } }] } });
+    const { parentCode } = await createFamily(api);
+    expect((await readFamily(api, parentCode)).children[0].child.emoji).toBe("🧒");
   });
 
   it.each([
+    ["an emoji that is text", JSON.stringify({ nickname: "Noa", emoji: "hi" }), 400],
     ["not JSON", "{nope", 400],
     ["a JSON array", "[]", 400],
     ["a missing nickname", "{}", 400],
@@ -263,7 +375,8 @@ describe("Word Lists API", () => {
     const { api, parentCode, read, create } = await setup();
     const id = await create(list("Two", ["cat", "dog"]));
     await api("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ listId: id }) });
-    await api("PUT", "/api/family/child", { code: parentCode, body: JSON.stringify({ nickname: "Noush" }) });
+    const childId = (await read()).child.id;
+    await api("PUT", `/api/family/children/${childId}`, { code: parentCode, body: JSON.stringify({ nickname: "Noush", emoji: "🐼" }) });
     expect((await read()).child).toMatchObject({ nickname: "Noush", activeListId: id });
   });
 

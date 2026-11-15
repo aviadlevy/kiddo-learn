@@ -27,7 +27,7 @@ npm run build
 ## Layout
 
 - `src/`: the app. `src/family/` is the Family store; the UI talks only to it.
-- `functions/api/`: Pages Functions routes (`/api/family`, `/api/family/child`).
+- `functions/api/`: Pages Functions routes (`/api/family`, `/api/family/children`, ...).
 - `server/`: the sync logic those routes call: roles, codes, validation. `server/node.ts` runs them outside Cloudflare, for self-hosting.
 
 ## Deploy

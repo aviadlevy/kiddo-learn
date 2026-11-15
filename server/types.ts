@@ -19,9 +19,14 @@ export type Context = { request: Request; env: Env; params: Record<string, strin
 
 export type Role = "parent" | "child";
 
+/** The emoji of a Child whose record has none, as every Child from before Children had emoji. */
+export const DEFAULT_CHILD_EMOJI = "🧒";
+
 export interface Child {
   id: string;
   nickname: string;
+  /** Shown beside the nickname. A record saved without one reads as DEFAULT_CHILD_EMOJI. */
+  emoji: string;
   /** The Active List's id, or null for All Words. */
   activeListId: string | null;
   /** Whether the Child must play the Active List; when false the Child Device may pick another Word List. */

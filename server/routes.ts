@@ -1,7 +1,8 @@
 /** The Pages Functions route table, shared by the tests and the self-hosted server. */
 import type { Context } from "./family";
 import * as family from "../functions/api/family/index";
-import * as child from "../functions/api/family/child";
+import * as children from "../functions/api/family/children/index";
+import * as child from "../functions/api/family/children/[id]";
 import * as active from "../functions/api/family/active";
 import * as progress from "../functions/api/family/progress";
 import * as mockTest from "../functions/api/family/mock-test";
@@ -16,7 +17,8 @@ type Handler = (ctx: Context) => Promise<Response>;
 /** Pages Functions file routing: a `[id]` file matches one path segment. */
 const routes: [RegExp, Record<string, Handler | undefined>][] = [
   [/^\/api\/family$/, { GET: family.onRequestGet, POST: family.onRequestPost }],
-  [/^\/api\/family\/child$/, { PUT: child.onRequestPut }],
+  [/^\/api\/family\/children$/, { POST: children.onRequestPost }],
+  [/^\/api\/family\/children\/(?<id>[^/]+)$/, { PUT: child.onRequestPut, DELETE: child.onRequestDelete }],
   [/^\/api\/family\/active$/, { PUT: active.onRequestPut }],
   [/^\/api\/family\/progress$/, { PUT: progress.onRequestPut }],
   [/^\/api\/family\/mock-test$/, { PUT: mockTest.onRequestPut }],

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { VocabWord, vocabularyWords as builtInWords } from "@/data/learningData";
-import { DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId } from "./transport";
+import { Child, DailyActivity, DayTally, FamilyError, FamilyState, FamilyTransport, Game, Level, Membership, MockTestResult, Progress, ProgressWrite, WordList, WordListDraft, defaultPlayingChildId } from "./transport";
 import { playingChild, shownChild, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
@@ -16,8 +16,16 @@ export type DeviceFamily =
 
 interface FamilyStore {
   family: DeviceFamily;
-  /** Creates a Family and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
-  createFamily(childNickname: string): Promise<void>;
+  /** Creates a Family whose first Child is `childNickname` with `emoji`, and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
+  createFamily(childNickname: string, emoji: string): Promise<void>;
+  /** The Family's Children, the first Child first, as last synced. Empty on a Guest Device. */
+  children: Child[];
+  /** Adds a Child, on All Words and unlocked. Parent Device only; throws FamilyError if refused. */
+  addChild(nickname: string, emoji: string): Promise<void>;
+  /** Renames a Child and sets their emoji. Parent Device only. */
+  updateChild(childId: string, nickname: string, emoji: string): Promise<void>;
+  /** Deletes a Child with their progress, Mock Test history and Daily Activity; never the last Child. Parent Device only. */
+  removeChild(childId: string): Promise<void>;
   /** Joins this Guest Device to a Family with a Parent Code or Child Code. Throws FamilyError for an unknown code, or if the device is already in a Family. */
   joinFamily(code: string): Promise<void>;
   /** Replaces both codes, so every other device is removed; this device keeps the new ones to show. Parent Device only. */
@@ -339,8 +347,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const store: FamilyStore = {
     family,
-    createFamily: async (childNickname) => {
-      const created = await transport.createFamily(childNickname);
+    createFamily: async (childNickname, emoji) => {
+      const created = await transport.createFamily(childNickname, emoji);
       join({ code: created.parentCode, state: created.state, playingChildId: null, shareCodes: { parent: created.parentCode, child: created.childCode } });
     },
     joinFamily: async (typedCode) => {
@@ -360,6 +368,10 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
       leave();
       setRemoved(false);
     },
+    children: membership?.state.children.map((c) => c.child) ?? [],
+    addChild: (nickname, emoji) => parentWrite((code) => transport.addChild(code, nickname, emoji)),
+    updateChild: (childId, nickname, emoji) => parentWrite((code) => transport.updateChild(code, childId, nickname, emoji)),
+    removeChild: (childId) => parentWrite((code) => transport.removeChild(code, childId)),
     words,
     wordLists,
     activeList,

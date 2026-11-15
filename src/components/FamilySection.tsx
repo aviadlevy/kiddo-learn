@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
+import { ChildFields, newChildDraft } from "./ChildrenSection";
 
 const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
@@ -85,7 +86,7 @@ function CodeCard({ name, label, code, warning }: { name: "Parent Code" | "Play 
 /** Settings → Family: create or join on a Guest Device, show the codes on a Parent Device. */
 export default function FamilySection() {
   const { family, createFamily, joinFamily, resetCodes, leaveFamily } = useFamily();
-  const [nickname, setNickname] = useState("");
+  const [firstChild, setFirstChild] = useState(newChildDraft);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,10 +105,9 @@ export default function FamilySection() {
 
       {family.role === "guest" && (
         <div className="grid gap-5 sm:grid-cols-2">
-          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => createFamily(nickname.trim())); }}>
-            <label htmlFor="family-nickname" className="text-sm font-semibold text-muted-foreground">כינוי הילד/ה</label>
-            <input id="family-nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={30} placeholder="לדוגמה: נועה" className={inputClass} />
-            <button type="submit" disabled={busy || !nickname.trim()} className={buttonClass}>צרו משפחה</button>
+          <form aria-label="Create a Family" className="flex min-w-0 flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => createFamily(firstChild.nickname.trim(), firstChild.emoji)); }}>
+            <ChildFields id="family-nickname" label="כינוי הילד/ה" draft={firstChild} onChange={setFirstChild} />
+            <button type="submit" disabled={busy || !firstChild.nickname.trim()} className={buttonClass}>צרו משפחה</button>
           </form>
           <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); run(() => joinFamily(code)); }}>
             <label htmlFor="family-code" className="text-sm font-semibold text-muted-foreground">קוד הצטרפות</label>

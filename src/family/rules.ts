@@ -5,6 +5,9 @@ import type { Game } from "../../server/types";
 export const LEVELS = ["easy", "medium", "hard", "expert"] as const;
 export type Level = (typeof LEVELS)[number];
 
+/** Most Children a Family holds. */
+export const MAX_CHILDREN = 8;
+
 /** Every game whose finished rounds Daily Activity counts. */
 export const GAMES: readonly Game[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"];
 

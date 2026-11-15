@@ -1,6 +1,7 @@
 import type { VocabWord } from "@/data/learningData";
 import type { WordBankDelta, WordWrite } from "./wordBank";
 import type { Child, ChildState, DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList } from "../../server/types";
+import { DEFAULT_CHILD_EMOJI } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
 import { isDate } from "./dates";
 import { GAMES, LEVELS, MIN_ACTIVE_WORDS } from "./rules";
@@ -76,8 +77,15 @@ export interface FamilyTransport {
   loadMembership(): Membership | null;
   saveMembership(membership: Membership): void;
   clearMembership(): void;
-  createFamily(nickname: string): Promise<CreatedFamily>;
+  /** Creates a Family whose first Child is `nickname` with `emoji`. */
+  createFamily(nickname: string, emoji: string): Promise<CreatedFamily>;
   readFamily(code: string): Promise<FamilyState>;
+  /** Adds a Child, last, on All Words and unlocked. Parent Code only. */
+  addChild(code: string, nickname: string, emoji: string): Promise<FamilyState>;
+  /** Renames the Child `childId` and sets their emoji. Parent Code only. */
+  updateChild(code: string, childId: string, nickname: string, emoji: string): Promise<FamilyState>;
+  /** Deletes the Child `childId` with all their data; never the last Child. Parent Code only. */
+  removeChild(code: string, childId: string): Promise<FamilyState>;
   /** Replaces both codes; the old ones stop working. Parent Code only. */
   resetCodes(code: string): Promise<CreatedFamily>;
   /** Creates a Word List (no `id`) or saves an existing one. */
@@ -190,7 +198,7 @@ function parseChildState(v: unknown, role: FamilyState["role"]): ChildState | nu
   const c = s.child as Partial<Child> | undefined;
   if (typeof c?.id !== "string" || typeof c.nickname !== "string") return null;
   return {
-    child: { id: c.id, nickname: c.nickname, activeListId: typeof c.activeListId === "string" ? c.activeListId : null, listLocked: c.listLocked === true },
+    child: { id: c.id, nickname: c.nickname, emoji: typeof c.emoji === "string" && c.emoji ? c.emoji : DEFAULT_CHILD_EMOJI, activeListId: typeof c.activeListId === "string" ? c.activeListId : null, listLocked: c.listLocked === true },
     progress: parseProgress(s.progress),
     mockTests: parseMockTests(s.mockTests),
     // Only a Parent's read carries history.
@@ -261,7 +269,7 @@ const HTTP_ERROR_MESSAGES: Record<number, string> = {
   413: "יותר מדי פריטים, או פרטים ארוכים מדי",
 };
 
-type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/activity" | "/api/family/words" | "/api/family/progress/move" | "/api/family/lists" | `/api/family/lists/${string}`;
+type ApiPath = "/api/family" | "/api/family/active" | "/api/family/codes" | "/api/family/progress" | "/api/family/mock-test" | "/api/family/activity" | "/api/family/words" | "/api/family/progress/move" | "/api/family/lists" | `/api/family/lists/${string}` | "/api/family/children" | `/api/family/children/${string}`;
 
 /** Calls the sync API. Paths are fixed literals, so a request can only reach this app's own /api. */
 async function requestApi(fetchApi: typeof fetch, method: "GET" | "POST" | "PUT" | "DELETE", path: ApiPath, options: { code?: string; body?: unknown } = {}) {
@@ -302,6 +310,7 @@ function createdFamilyFrom(raw: unknown): CreatedFamily {
 
 // The id is encoded into one path segment of this app's own /api
 const listPath = (id: string): ApiPath => `/api/family/lists/${encodeURIComponent(id)}`;
+const childPath = (id: string): ApiPath => `/api/family/children/${encodeURIComponent(id)}`;
 
 /** This browser: Words and membership kept on the device, Family requests sent to the sync API through `fetchApi`. */
 export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
@@ -317,7 +326,10 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     loadMembership: () => parseMembership(readJson(MEMBERSHIP_KEY)),
     saveMembership: (membership) => localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(membership)),
     clearMembership: () => localStorage.removeItem(MEMBERSHIP_KEY),
-    createFamily: async (nickname) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname } })),
+    createFamily: async (nickname, emoji) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname, emoji } })),
+    addChild: async (code, nickname, emoji) => familyStateFrom(await requestApi(fetchApi, "POST", "/api/family/children", { code, body: { nickname, emoji } })),
+    updateChild: async (code, childId, nickname, emoji) => familyStateFrom(await requestApi(fetchApi, "PUT", childPath(childId), { code, body: { nickname, emoji } })),
+    removeChild: async (code, childId) => familyStateFrom(await requestApi(fetchApi, "DELETE", childPath(childId), { code })),
     resetCodes: async (code) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family/codes", { code })),
     readFamily: async (code) => familyStateFrom(await requestApi(fetchApi, "GET", "/api/family", { code })),
     saveWordList: async (code, draft, id) => {

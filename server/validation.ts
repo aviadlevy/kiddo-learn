@@ -80,6 +80,16 @@ export function readNickname(body: Record<string, unknown>) {
   return nickname;
 }
 
+/** Emoji only: pictographs, joined by zero-width joiners or with skin tones and variation selectors. */
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f)+$/u;
+
+/** A Child's emoji: one short run of emoji and nothing else, or 400. */
+export function readChildEmoji(body: Record<string, unknown>) {
+  const emoji = trimmed(body.emoji);
+  if (emoji.length > MAX_EMOJI || !EMOJI_ONLY.test(emoji)) throw new HttpError(400, "emoji must be an emoji");
+  return emoji;
+}
+
 export function readWordListBody(body: Record<string, unknown>) {
   const name = trimmed(body.name);
   if (!name || name.length > MAX_LIST_NAME) throw new HttpError(400, `name must be 1-${MAX_LIST_NAME} characters`);
