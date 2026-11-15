@@ -1,0 +1,141 @@
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { act, cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { callApi, memoryKV } from "../server/testServer";
+import type { KV } from "../server/family";
+import { afterDelay, createFamily, reopenApp } from "./test/familyApp";
+
+type Read = { children: { child: { id: string }; progress: Record<string, number>; activity: Record<string, unknown> }[]; lists: { id: string; name: string }[] };
+
+const readFamily = async (kv: KV, parentCode: string) => (await (await callApi(kv)("GET", "/api/family", { code: parentCode })).json()) as Read;
+
+/** A Parent Device of Noa's Family, whose Active List has Dog, Cat and Sun; returns the Parent Code. */
+async function parentDevice(kv: KV) {
+  const { parentCode } = await createFamily(kv);
+  const created = await callApi(kv)("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "Animals", testDate: null, words: ["dog", "cat", "sun"] }) });
+  const { family } = (await created.json()) as { family: Read };
+  const childId = family.children[0].child.id;
+  await callApi(kv)("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ childId, listId: family.lists[0].id, locked: false }) });
+  return parentCode;
+}
+
+const playingButton = () => screen.getByRole("button", { name: /^משחק\/ת עכשיו/ });
+const picker = () => screen.getByRole("dialog", { name: "מי משחק/ת?" });
+const parentChoice = () => within(picker()).getByRole("button", { name: /הורה/ });
+
+async function playAs(nickname: string) {
+  fireEvent.click(playingButton());
+  fireEvent.click(within(picker()).getByRole("button", { name: new RegExp(nickname) }));
+  await waitFor(() => expect(playingButton().textContent).toContain(nickname));
+}
+
+/** In Match, pairs an English Word with a wrong Hebrew one. */
+async function wrongPair(english: string, hebrew: string) {
+  fireEvent.click(await screen.findByRole("button", { name: english }));
+  afterDelay(800, () => fireEvent.click(screen.getByRole("button", { name: hebrew })));
+}
+
+describe("A Child plays on a Parent Device", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("the Parent picks a Child, who is greeted and whose answers land on their progress", async () => {
+    const kv = memoryKV();
+    const parentCode = await parentDevice(kv);
+    reopenApp(kv);
+    expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
+    expect(screen.queryByText(/שלום Noa/)).toBeNull();
+
+    await playAs("Noa");
+    expect(await screen.findByText(/שלום Noa 🧒!/)).toBeTruthy();
+
+    reopenApp(kv, "/match");
+    await wrongPair("Dog", "חתול");
+    await waitFor(async () => {
+      const [noa] = (await readFamily(kv, parentCode)).children;
+      expect(noa.progress).toEqual({ dog: 0 });
+      expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 1 } })]);
+    });
+  });
+
+  it("a tap on Parent doesn't switch back; holding it for 2 seconds does", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    reopenApp(kv);
+    await playAs("Noa");
+    fireEvent.click(playingButton());
+    expect(parentChoice().getAttribute("aria-label")).toMatch(/החזיקו 2 שניות/);
+
+    // Only the hold's timers: faking animation frames too stalls the page animations of the tests after.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.pointerDown(parentChoice());
+      act(() => { vi.advanceTimersByTime(500); });
+      fireEvent.pointerUp(parentChoice());
+      fireEvent.click(parentChoice());
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(picker()).toBeTruthy();
+      expect(playingButton().textContent).toContain("Noa");
+
+      fireEvent.pointerDown(parentChoice());
+      act(() => { vi.advanceTimersByTime(2000); });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(playingButton().textContent).toContain("הורה");
+    expect(screen.queryByText(/שלום Noa/)).toBeNull();
+  });
+
+  it("holding Enter on Parent switches back too, for the keyboard", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    reopenApp(kv);
+    await playAs("Noa");
+    fireEvent.click(playingButton());
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.keyDown(parentChoice(), { key: "Enter" });
+      act(() => { vi.advanceTimersByTime(1000); });
+      fireEvent.keyUp(parentChoice(), { key: "Enter" });
+      act(() => { vi.advanceTimersByTime(2000); });
+      expect(playingButton().textContent).toContain("Noa");
+
+      fireEvent.keyDown(parentChoice(), { key: " " });
+      act(() => { vi.advanceTimersByTime(2000); });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(playingButton().textContent).toContain("הורה");
+  });
+
+  it("as the Parent again, answers record nothing", async () => {
+    const kv = memoryKV();
+    const parentCode = await parentDevice(kv);
+    reopenApp(kv);
+    await playAs("Noa");
+    fireEvent.click(playingButton());
+    afterDelay(2000, () => fireEvent.pointerDown(parentChoice()));
+    expect(playingButton().textContent).toContain("הורה");
+
+    reopenApp(kv, "/match");
+    await wrongPair("Dog", "חתול");
+    await new Promise((r) => setTimeout(r, 50));
+    const [noa] = (await readFamily(kv, parentCode)).children;
+    expect(noa.progress).toEqual({});
+    expect(noa.activity).toEqual({});
+  });
+
+  it("while a Child plays, Settings can't edit Word Lists or Children", async () => {
+    const kv = memoryKV();
+    await parentDevice(kv);
+    reopenApp(kv);
+    await playAs("Noa");
+    reopenApp(kv, "/settings");
+    expect(await screen.findByText(/המכשיר של Noa/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Word Lists" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Children" })).toBeNull();
+    expect(screen.queryByRole("figure", { name: "Parent Code" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "צאו מהמשפחה" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /התקדמות/ })).toBeNull();
+  });
+});

@@ -99,7 +99,8 @@ export async function lockActiveList() {
 /** Opens a device joined with `code` to Noa's Family, on `route`. */
 export async function joinedDevice(server: Server, code: string, route: string) {
   openDevice(server, `/join#${code}`);
-  await screen.findByText(/שלום Noa/);
+  // Joined: the nav bar shows who's playing (the Parent, on a Parent Device), or a Play Device asks.
+  await waitFor(() => expect(screen.queryByRole("button", { name: /^משחק\/ת עכשיו/ }) ?? screen.queryByRole("dialog", { name: "מי משחק/ת?" })).toBeTruthy());
   reopenApp(server, route);
 }
 

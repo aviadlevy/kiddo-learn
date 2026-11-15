@@ -81,13 +81,6 @@ async function authenticateParent(request: Request, env: Env) {
   return caller;
 }
 
-/** The Child caller, or 401/403 (ADR 0001: the Child Device is the one progress writer). */
-async function authenticateChild(request: Request, env: Env) {
-  const caller = await authenticate(request, env);
-  if (caller.role !== "child") throw new HttpError(403, "Only the Child Device records progress");
-  return caller;
-}
-
 /**
  * The Child a Child-scoped call names by `childId`, or 404 if they aren't in the caller's Family.
  * No `childId` means the first Child: writes queued by an app from before several Children carry none.
@@ -327,9 +320,9 @@ export async function moveProgress(request: Request, env: Env) {
   return json(200, await familyState(caller));
 }
 
-/** PUT /api/family/progress {childId?, word, correctStreak}: Child Code only. */
+/** PUT /api/family/progress {childId?, word, correctStreak}: either code (ADR 0001: a Parent Device records for a Child playing on it). */
 export async function saveProgress(request: Request, env: Env) {
-  const caller = await authenticateChild(request, env);
+  const caller = await authenticate(request, env);
   const body = await readBody(request);
   const word = readWordKey(body.word, "word");
   const correctStreak = readInt(body.correctStreak, 0, TRICKY_CLEARED, "correctStreak");
@@ -341,9 +334,9 @@ export async function saveProgress(request: Request, env: Env) {
   return new Response(null, { status: 204 });
 }
 
-/** PUT /api/family/mock-test {childId?, listId, score, total, wrong}: Child Code only. Becomes the list's latest Mock Test Result and joins its history. */
+/** PUT /api/family/mock-test {childId?, listId, score, total, wrong}: either code (ADR 0001: a Parent Device records for a Child playing on it). Becomes the list's latest Mock Test Result and joins its history. */
 export async function saveMockTestResult(request: Request, env: Env) {
-  const caller = await authenticateChild(request, env);
+  const caller = await authenticate(request, env);
   const body = await readBody(request);
   const total = readInt(body.total, 1, MAX_LIST_WORDS, "total");
   const score = readInt(body.score, 0, total, "score");
@@ -360,9 +353,9 @@ export async function saveMockTestResult(request: Request, env: Env) {
   return new Response(null, { status: 204 });
 }
 
-/** PUT /api/family/activity {childId?, date, levels, rounds, mistakes}: Child Code only. Sets that local day's whole Daily Activity, so a resend can't double-count. */
+/** PUT /api/family/activity {childId?, date, levels, rounds, mistakes}: either code (ADR 0001: a Parent Device records for a Child playing on it). Sets that local day's whole Daily Activity, so a resend can't double-count. */
 export async function saveActivity(request: Request, env: Env) {
-  const caller = await authenticateChild(request, env);
+  const caller = await authenticate(request, env);
   const body = await readBody(request);
   const { date, activity } = readDailyActivity(body);
   const { id: childId } = await childOf(caller, body.childId);

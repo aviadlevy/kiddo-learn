@@ -12,7 +12,8 @@ import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from
 export type DeviceFamily =
   /** `removed`: the Family rejected this device's code since the app opened (the codes were reset). */
   | { role: "guest"; removed: boolean }
-  | { role: "parent" | "child"; childNickname: string; shareCodes: Membership["shareCodes"] };
+  /** `role`: how the device acts now; a Parent Device a Child plays on (`parentDevice`) acts as a Child Device until the Parent holds to switch back. */
+  | { role: "parent" | "child"; parentDevice: boolean; childNickname: string; shareCodes: Membership["shareCodes"] };
 
 interface FamilyStore {
   family: DeviceFamily;
@@ -26,10 +27,10 @@ interface FamilyStore {
   updateChild(childId: string, nickname: string, emoji: string): Promise<void>;
   /** Deletes a Child with their progress, Mock Test history and Daily Activity; never the last Child. Parent Device only. */
   removeChild(childId: string): Promise<void>;
-  /** The Child playing on this device, or null: on a Child Device that must ask who's playing, on a Parent Device, and on a Guest Device. */
+  /** The Child playing on this device, or null: on a Child Device that must ask who's playing, on a Parent Device while the Parent uses it, and on a Guest Device. */
   playingChild: Child | null;
-  /** Makes the Child `childId` of this Family the Playing Child, kept on the device. */
-  playAs(childId: string): void;
+  /** Makes the Child `childId` of this Family the Playing Child, kept on the device; null (Parent Device only) hands it back to the Parent. */
+  playAs(childId: string | null): void;
   /** The Playing Child's Difficulty on this device (easy until they pick one), or null with no Playing Child. */
   childDifficulty: Level | null;
   /** Sets the Playing Child's Difficulty, kept on this device only. Only with a Playing Child. */
@@ -175,7 +176,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
           return;
         }
         const current = transport.loadMembership();
-        if (current?.state.role !== "child") return;
+        if (!current) return;
         try {
           await sendProgressWrite(current.code, next);
           if (next.kind === "activity") lastTallySent.current = Date.now();
@@ -218,7 +219,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
           // Ignore a late answer once the app closed, or for a code this device has since replaced.
           if (closed || current?.code !== code) return;
           const unconfirmed = [...sentDuringRead.current.slice(sentBefore), ...transport.loadProgressQueue()];
-          join({ ...current, state: state.role === "child" ? afterRead(state, current.state, unconfirmed) : state });
+          join({ ...current, state: afterRead(state, current.state, unconfirmed) });
           setOffline(false);
           void sendQueuedProgress();
         },
@@ -273,11 +274,11 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     return [{ ...current, tallies: { ...current.tallies, [childId]: tally } }, { childId, kind: "activity" as const, ...tally }] as const;
   };
 
-  /** The Child Device's latest membership and its Playing Child, or null where nothing is recorded (a Guest or Parent Device). */
+  /** The device's latest membership and its Playing Child, or null where nothing is recorded (a Guest Device, or a Parent Device with no Child playing). */
   const playing = () => {
     // Read the device's latest record, so two answers in quick succession both count.
     const current = transport.loadMembership();
-    const child = current?.state.role === "child" ? playingChild(current) : undefined;
+    const child = current && playingChild(current);
     return current && child ? { current, child } : null;
   };
 
@@ -350,7 +351,12 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   };
 
   const family: DeviceFamily = membership
-    ? { role: membership.state.role, childNickname: shownChild(membership).child.nickname, shareCodes: membership.shareCodes }
+    ? {
+        role: playingChild(membership) ? "child" : membership.state.role,
+        parentDevice: membership.state.role === "parent",
+        childNickname: shownChild(membership).child.nickname,
+        shareCodes: membership.shareCodes,
+      }
     : { role: "guest", removed };
 
   const store: FamilyStore = {
@@ -383,7 +389,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     playingChild: (membership && playingChild(membership)?.child) ?? null,
     playAs: (childId) => {
       const current = transport.loadMembership();
-      if (current?.state.children.some((c) => c.child.id === childId)) join({ ...current, playingChildId: childId });
+      const known = childId === null ? current?.state.role === "parent" : current?.state.children.some((c) => c.child.id === childId);
+      if (current && known) join({ ...current, playingChildId: childId });
     },
     childDifficulty: membership && playingChild(membership) ? membership.difficulties?.[membership.playingChildId!] ?? "easy" : null,
     setChildDifficulty: (level) => {
