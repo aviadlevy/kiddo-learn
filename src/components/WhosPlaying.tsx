@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useFamily } from "@/family/FamilyStore";
 
 /** How long the Parent choice must be held, so a young Child can't tap their way into editing Word Lists. */
@@ -38,7 +39,8 @@ function ParentChoice({ current, onChosen }: { current: boolean; onChosen: () =>
 export function WhosPlayingPicker({ onClose }: { onClose?: () => void }) {
   const { family, children, playingChild, playAs } = useFamily();
   const choose = (childId: string | null) => { playAs(childId); onClose?.(); };
-  return (
+  // Portalled to <body>: the nav bar's backdrop-blur would otherwise be the containing block of this fixed overlay.
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/40 p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="מי משחק/ת?" dir="rtl" onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl bg-card p-6 text-center shadow-xl">
@@ -55,7 +57,8 @@ export function WhosPlayingPicker({ onClose }: { onClose?: () => void }) {
           {family.role !== "guest" && family.parentDevice && <ParentChoice current={!playingChild} onChosen={() => choose(null)} />}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
