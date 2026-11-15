@@ -61,6 +61,8 @@ async function wrongPair(english: string, hebrew: string) {
 
 /** Switches the Playing Child through the nav bar's picker. */
 async function switchTo(nickname: string) {
+  // The button is disabled until a read lists more than one Child.
+  await waitFor(() => expect((playingButton() as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(playingButton());
   fireEvent.click(within(picker()).getByRole("button", { name: new RegExp(nickname) }));
   await waitFor(() => expect(playingButton().textContent).toContain(nickname));

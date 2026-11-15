@@ -218,6 +218,8 @@ const playingButton = () => screen.getByRole("button", { name: /^משחק\/ת ע
 
 /** Switches the Playing Child through the nav bar's picker. */
 async function switchTo(nickname: string) {
+  // The button is disabled until a read lists more than one Child.
+  await waitFor(() => expect((playingButton() as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(playingButton());
   fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: new RegExp(nickname) }));
   await waitFor(() => expect(playingButton().textContent).toContain(nickname));
