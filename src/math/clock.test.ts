@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { topicById } from "./catalogue";
 import { isCorrect, type ChoiceExercise } from "./exercise";
-import { hourAt, sayHour } from "./clock";
+import { addMinutes, dragMinute, handAngles, hourAt, minuteAt, sayHour, sayTime } from "./clock";
 import { draw } from "@/test/seededRandom";
 
 describe("What time is it?", () => {
@@ -44,5 +44,51 @@ describe("The clock", () => {
     expect(hourAt(-10, 0)).toBe(9);
     expect(hourAt(10, -9)).toBe(2); // ~48° from 12, nearer 2 (60°) than 1 (30°)
     expect(hourAt(-1, -10)).toBe(12);
+  });
+});
+
+describe("Times every five minutes", () => {
+  const at = (minute: number) => sayTime({ hour: 3, minute });
+
+  it("says each five minutes past three in everyday Hebrew", () => {
+    expect([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(at)).toEqual([
+      "שלוש", "שלוש וחמישה", "שלוש ועשרה", "שלוש ורבע", "שלוש ועשרים", "שלוש ועשרים וחמישה", "שלוש וחצי",
+      "עשרים וחמישה לארבע", "עשרים לארבע", "רבע לארבע", "עשרה לארבע", "חמישה לארבע",
+    ]);
+  });
+
+  it("counts down to one after twelve", () => {
+    expect(sayTime({ hour: 12, minute: 45 })).toBe("רבע לאחת");
+    expect(sayTime({ hour: 11, minute: 55 })).toBe("חמישה לשתים עשרה");
+  });
+
+  it("snaps a point to the nearest five minutes", () => {
+    expect(minuteAt(0, -10)).toBe(0);
+    expect(minuteAt(10, 0)).toBe(15);
+    expect(minuteAt(0, 10)).toBe(30);
+    expect(minuteAt(-10, 0)).toBe(45);
+    expect(minuteAt(10, -9)).toBe(10);
+    expect(minuteAt(-1, -10)).toBe(0);
+  });
+
+  it("puts the short hand between the hours as the minutes pass", () => {
+    expect(handAngles({ hour: 3, minute: 0 })).toEqual({ hour: 90, minute: 0 });
+    expect(handAngles({ hour: 3, minute: 30 })).toEqual({ hour: 105, minute: 180 });
+    expect(handAngles({ hour: 12, minute: 45 })).toEqual({ hour: 22.5, minute: 270 });
+  });
+
+  it("dragging the long hand past 12 moves the hour on or back", () => {
+    expect(dragMinute({ hour: 3, minute: 20 }, 35)).toEqual({ hour: 3, minute: 35 });
+    expect(dragMinute({ hour: 3, minute: 55 }, 5)).toEqual({ hour: 4, minute: 5 });
+    expect(dragMinute({ hour: 3, minute: 0 }, 55)).toEqual({ hour: 2, minute: 55 });
+    expect(dragMinute({ hour: 12, minute: 50 }, 0)).toEqual({ hour: 1, minute: 0 });
+    expect(dragMinute({ hour: 1, minute: 5 }, 50)).toEqual({ hour: 12, minute: 50 });
+  });
+
+  it("adds minutes around the clock", () => {
+    expect(addMinutes({ hour: 12, minute: 55 }, 5)).toEqual({ hour: 1, minute: 0 });
+    expect(addMinutes({ hour: 1, minute: 0 }, -5)).toEqual({ hour: 12, minute: 55 });
+    expect(addMinutes({ hour: 3, minute: 5 }, 60)).toEqual({ hour: 4, minute: 5 });
+    expect(addMinutes({ hour: 12, minute: 5 }, -60)).toEqual({ hour: 11, minute: 5 });
   });
 });
