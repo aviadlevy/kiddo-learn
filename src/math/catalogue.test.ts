@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { allTopics, topicById, topicsForGrade } from "./catalogue";
-import { isCorrect } from "./exercise";
+import { isCorrect, type NumberExercise } from "./exercise";
 import { draw } from "@/test/seededRandom";
 
 const HEBREW = /[֐-׿]/;
@@ -31,7 +31,7 @@ describe("The Topic catalogue", () => {
 });
 
 describe("Add and subtract within 10", () => {
-  const exercises = draw(topicById("add-subtract-10")!.generate);
+  const exercises = draw(topicById("add-subtract-10")!.generate) as NumberExercise[];
 
   it("operands and answers stay within 0-10, with both + and − drawn", () => {
     for (const e of exercises) {
