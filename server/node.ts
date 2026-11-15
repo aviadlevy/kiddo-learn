@@ -7,7 +7,7 @@ import { extname, join, resolve, sep } from "node:path";
 import type { KV } from "./types";
 import { handle } from "./family";
 import { findRoute } from "./routes";
-import { HttpError, MAX_BODY_BYTES } from "./validation";
+import { HttpError, MAX_ACTIVITY_BODY_BYTES } from "./validation";
 
 /** Workers KV as one file per key in `dir` (which must exist); a write lands whole or not at all. */
 export function fileKV(dir: string): KV {
@@ -67,13 +67,13 @@ async function sendApi(req: IncomingMessage, res: ServerResponse, url: URL, kv: 
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 
-/** The request body; stops reading once it passes the API's size limit, so an endless body never fills memory. */
+/** The request body; stops reading once it passes the API's largest size limit (each endpoint then applies its own), so an endless body never fills memory. */
 async function readCapped(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, "Body too large");
+    if (size > MAX_ACTIVITY_BODY_BYTES) throw new HttpError(413, "Body too large");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");

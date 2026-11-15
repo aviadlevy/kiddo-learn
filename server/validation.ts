@@ -12,8 +12,9 @@ export class HttpError extends Error {
   }
 }
 
-// Fits a day's largest tally: 40 Mistakes of the longest Words plus Math on every Topic of every Grade.
-export const MAX_BODY_BYTES = 8192;
+export const MAX_BODY_BYTES = 4096;
+/** The Daily Activity write's own limit: fits a day's largest tally, 40 Mistakes of the longest Words plus Math on every Topic of every Grade. */
+export const MAX_ACTIVITY_BODY_BYTES = 8192;
 const MAX_NICKNAME = 30;
 const MAX_LIST_NAME = 40;
 const MAX_WORD = 60;
@@ -45,11 +46,11 @@ export function requireRoom(count: number, max: number, what: string) {
 const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
-export async function readBody(request: Request): Promise<Record<string, unknown>> {
+export async function readBody(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   const declared = Number(request.headers.get("Content-Length") ?? 0);
-  if (declared > MAX_BODY_BYTES) throw new HttpError(413, "Body too large");
+  if (declared > maxBytes) throw new HttpError(413, "Body too large");
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) throw new HttpError(413, "Body too large");
+  if (new TextEncoder().encode(text).length > maxBytes) throw new HttpError(413, "Body too large");
   let body: unknown;
   try {
     body = JSON.parse(text);

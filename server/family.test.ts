@@ -356,6 +356,8 @@ describe("Family sync API", () => {
     ["an over-long nickname", JSON.stringify({ nickname: "x".repeat(31) }), 400],
     ["a nickname that is not text", JSON.stringify({ nickname: 7 }), 400],
     ["an oversized body", JSON.stringify({ nickname: "Noa", pad: "x".repeat(9000) }), 413],
+    // Only the Daily Activity write may pass 4 KB.
+    ["a body past 4 KB", JSON.stringify({ nickname: "Noa", pad: "x".repeat(4100) }), 413],
   ])("rejects a create with %s", async (_, body, status) => {
     const api = callApi(memoryKV());
     const res = await api("POST", "/api/family", { body });

@@ -25,7 +25,7 @@ export const GAMES: readonly Game[] = ["letters", "vocabulary", "reading", "memo
 
 /**
  * Most Words a day's Mistakes count; past it, Mistakes on further Words that day aren't counted.
- * Keeps the day's whole tally inside the API's 4 KB request body, even at 40 Words of the longest English.
+ * Keeps the day's whole tally inside the Daily Activity write's 8 KB request body, even at 40 Words of the longest English and Math on every Topic.
  */
 export const MAX_DAY_MISTAKES = 40;
 
