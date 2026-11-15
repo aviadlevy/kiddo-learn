@@ -7,6 +7,7 @@ import { divisionRemainder } from "./divisionRemainder";
 import { orderOfOperations } from "./orderOfOperations";
 import { bigNumbers } from "./bigNumbers";
 import { rounding } from "./rounding";
+import { wordProblemsGrade4 } from "./wordProblems";
 
 /** Grade 4's Topics (2006 program), in school-year order; word problems go last. */
 export const grade4Topics: Topic[] = [
@@ -18,4 +19,5 @@ export const grade4Topics: Topic[] = [
   orderOfOperations,
   bigNumbers,
   rounding,
+  wordProblemsGrade4,
 ];

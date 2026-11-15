@@ -5,11 +5,13 @@ import { isCorrect, type Exercise, type Given, type Random, type Topic } from "@
 import { useMathGrade } from "@/math/useMathGrade";
 import AnswerInput from "@/math/AnswerInput";
 import ExerciseSpeech from "@/math/ExerciseSpeech";
+import ClockFace from "@/math/ClockFace";
 import { speakHebrew } from "@/lib/speech";
 
 const ROUND_LENGTH = 10;
 /** Wrong tries after which the right answer shows. */
 const TRIES = 2;
+const HEBREW = /[א-ת]/;
 
 const newRound = (topic: Topic, random: Random): Exercise[] => Array.from({ length: ROUND_LENGTH }, () => topic.generate(random));
 
@@ -59,7 +61,11 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
       <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
       <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
       {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
-      <p role="math" aria-label="Exercise" dir="ltr" className="font-display text-6xl font-bold text-foreground">{exercise.show}</p>
+      {exercise.clock !== undefined && <ClockFace hour={exercise.clock} />}
+      {/* A Hebrew story reads right to left (its numbers stay LTR by bidi); an equation reads left to right. */}
+      {HEBREW.test(exercise.show)
+        ? <p role="math" aria-label="Exercise" dir="rtl" className="font-display text-2xl font-bold leading-relaxed text-foreground">{exercise.show}</p>
+        : <p role="math" aria-label="Exercise" dir="ltr" className="font-display text-6xl font-bold text-foreground">{exercise.show}</p>}
       <ExerciseSpeech key={index} spoken={exercise.spoken} />
       {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
       {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
