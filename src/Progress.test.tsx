@@ -421,6 +421,19 @@ describe("Math in Daily Activity", () => {
     expect(rounds).toEqual([{ "clock-lesson": 1 }]);
   });
 
+  it("a Grade without the Clock Lesson is sent from it back to the hub, and records no round of it", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await setGrade("ד׳");
+    await joinedDevice(countingFetch(kv), childCode, "/math/clock");
+    await screen.findByRole("region", { name: "Math" });
+    expect(window.location.pathname).toBe("/math");
+    expect(screen.queryByRole("region", { name: "Clock Lesson" })).toBeNull();
+    await settled(kv);
+    const key = kv.keys().find((k) => k.endsWith(":activity"));
+    expect(key ? await kv.get(key) : "").not.toContain("clock-lesson");
+  });
+
   it("a Guest Device and a Parent Device with no Playing Child record no Math", async () => {
     const kv = memoryKV();
     const server = flakyServer(kv);

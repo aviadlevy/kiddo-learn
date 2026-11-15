@@ -60,6 +60,12 @@ describe("The Clock Lesson", () => {
     }
   });
 
+  it("with no Grade picked, the Clock Lesson's address goes back to the hub", async () => {
+    openDevice(memoryKV(), "/math/clock");
+    expect(await screen.findByRole("radiogroup", { name: "כיתה" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/math");
+  });
+
   it("moves the hour hand by whole hours, shows the time and says it in Hebrew", async () => {
     speech.voices = [HEBREW];
     guestMathHub("א׳");

@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import ClockFace from "@/math/ClockFace";
 import { sayHour } from "@/math/clock";
 import { speakHebrew } from "@/lib/speech";
-import { CLOCK_LESSON_ID } from "@/math/catalogue";
+import { CLOCK_LESSON_ID, hasClockLesson } from "@/math/catalogue";
+import { useMathGrade } from "@/math/useMathGrade";
 import { useFamily } from "@/family/FamilyStore";
 
-/** The Clock Lesson at /math/clock: the Child moves the hour hand and sees and hears the time. No right or wrong answers. */
+/** The Clock Lesson at /math/clock: the Child moves the hour hand and sees and hears the time. No right or wrong answers. Back to the hub when the playing Grade has none. */
 export default function ClockLesson() {
+  const { grade } = useMathGrade();
+  if (grade === null || !hasClockLesson(grade)) return <Navigate to="/math" replace />;
+  return <Lesson />;
+}
+
+function Lesson() {
   const [hour, setHour] = useState(12);
   const { recordMathRound } = useFamily();
   // One visit is one round; the ref keeps a re-run effect from counting it twice.
