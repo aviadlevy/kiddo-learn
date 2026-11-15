@@ -143,7 +143,8 @@ export default function FamilySection() {
         <p className="text-muted-foreground">📱 המכשיר של {family.childNickname} · אפשר לשחק, ההורים מכינים את המילים</p>
       )}
 
-      {family.role !== "guest" && (
+      {/* A Child playing on a Parent Device can't make it leave the Family. */}
+      {family.role !== "guest" && !(family.parentDevice && family.role === "child") && (
         <button
           disabled={busy}
           onClick={() => {
