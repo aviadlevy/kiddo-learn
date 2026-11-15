@@ -1,10 +1,9 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
-import { createFamily, createList, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
+import { childRow, createFamily, createList, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
 
 const childrenSection = () => screen.getByRole("region", { name: "Children" });
-const childRow = (nickname: string) => within(childrenSection()).getByRole("group", { name: nickname });
 
 /** Fills the nickname and picks the emoji in the Child form inside `scope`. */
 function fillChild(scope: HTMLElement, nickname: string, emoji: string) {
