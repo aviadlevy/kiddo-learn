@@ -18,6 +18,8 @@ export const TOPIC_IDS: readonly string[] = [
   "crossing-ten",
   "sequences",
   "what-time",
+  "set-clock",
+  "match-clock",
   "word-problems-grade1",
   // Grade 4
   "times-table",
