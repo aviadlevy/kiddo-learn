@@ -40,7 +40,12 @@ export interface Membership {
   tallies?: Record<string, DayTally>;
   /** Each Child's Difficulty on this device, keyed by Child id; a Child without one plays at easy. Never synced. */
   difficulties?: Record<string, Level>;
+  /** This device's random id, set when it joins: the server keeps each device's Daily Activity tally apart and sums them. */
+  deviceId?: string;
 }
+
+/** A new random device id: 16 hex characters, from getRandomValues since randomUUID needs a secure context. */
+export const newDeviceId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /**
  * Progress this device recorded for a Playing Child but the server hasn't confirmed yet. Each kind of Child-written progress adds a variant.
@@ -112,7 +117,7 @@ export interface FamilyTransport {
   /** Replaces a Word List's Mock Test Result of the Child `childId`; the server sets its date. Written by a Play Device, or a Parent Device a Child plays on. */
   saveMockTestResult(code: string, childId: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
   /** Sets one local day's whole Daily Activity of the Child `childId`. Written by a Play Device, or a Parent Device a Child plays on. */
-  saveActivity(code: string, childId: string, tally: DayTally): Promise<void>;
+  saveActivity(code: string, childId: string, deviceId: string | undefined, tally: DayTally): Promise<void>;
   /** Progress recorded for a Playing Child, waiting to reach the server, oldest first, kept on the device. */
   loadProgressQueue(): ProgressWrite[];
   saveProgressQueue(queue: ProgressWrite[]): void;
@@ -269,7 +274,8 @@ function parseMembership(v: unknown, deviceDifficulty: string | null): Membershi
   // It kept the device's Difficulty only, which was the Playing Child's.
   const savedDifficulties = isPlainObject(old.difficulties) ? old.difficulties : isLevel(deviceDifficulty) ? { [ownerId]: deviceDifficulty } : {};
   const difficulties = Object.fromEntries(Object.entries(savedDifficulties).filter((e): e is [string, Level] => isLevel(e[1])));
-  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, listPicks, tallies, difficulties };
+  const deviceId = typeof m.deviceId === "string" ? m.deviceId : undefined;
+  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, listPicks, tallies, difficulties, deviceId };
 }
 
 /**
@@ -349,7 +355,14 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       localStorage.setItem(ADDED_KEY, JSON.stringify(added));
       localStorage.setItem(EDITS_KEY, JSON.stringify(edits));
     },
-    loadMembership: () => parseMembership(readJson(MEMBERSHIP_KEY), localStorage.getItem(DEVICE_DIFFICULTY_KEY)),
+    loadMembership: () => {
+      const membership = parseMembership(readJson(MEMBERSHIP_KEY), localStorage.getItem(DEVICE_DIFFICULTY_KEY));
+      if (!membership || membership.deviceId) return membership;
+      // One that joined before devices were told apart gets its id now, saved at once so every later load sends the same one.
+      const withId = { ...membership, deviceId: newDeviceId() };
+      localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(withId));
+      return withId;
+    },
     saveMembership: (membership) => localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(membership)),
     clearMembership: () => localStorage.removeItem(MEMBERSHIP_KEY),
     createFamily: async (nickname, emoji) => createdFamilyFrom(await requestApi(fetchApi, "POST", "/api/family", { body: { nickname, emoji } })),
@@ -373,8 +386,8 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
     saveMockTestResult: async (code, childId, listId, result) => {
       await requestApi(fetchApi, "PUT", "/api/family/mock-test", { code, body: { childId, listId, ...result } });
     },
-    saveActivity: async (code, childId, tally) => {
-      await requestApi(fetchApi, "PUT", "/api/family/activity", { code, body: { childId, ...tally } });
+    saveActivity: async (code, childId, deviceId, tally) => {
+      await requestApi(fetchApi, "PUT", "/api/family/activity", { code, body: { deviceId, childId, ...tally } });
     },
     loadGuestProgress: () => parseProgress(readJson(GUEST_PROGRESS_KEY)),
     saveGuestProgress: (progress) => localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress)),

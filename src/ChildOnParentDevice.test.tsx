@@ -2,20 +2,21 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { act, cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { afterDelay, createFamily, pickList, reopenApp } from "./test/familyApp";
+import { afterDelay, createFamily, joinedDevice, pickList, reopenApp } from "./test/familyApp";
 
 type Read = { children: { child: { id: string }; progress: Record<string, number>; activity: Record<string, unknown> }[]; lists: { id: string; name: string }[] };
 
 const readFamily = async (kv: KV, parentCode: string) => (await (await callApi(kv)("GET", "/api/family", { code: parentCode })).json()) as Read;
 
-/** A Parent Device of Noa's Family, whose Active List has Dog, Cat and Sun; returns the Parent Code. */
+/** A Parent Device of Noa's Family, whose Active List has Dog, Cat and Sun; returns its codes. */
 async function parentDevice(kv: KV) {
-  const { parentCode } = await createFamily(kv);
+  const codes = await createFamily(kv);
+  const { parentCode } = codes;
   const created = await callApi(kv)("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "Animals", testDate: null, words: ["dog", "cat", "sun"] }) });
   const { family } = (await created.json()) as { family: Read };
   const childId = family.children[0].child.id;
   await callApi(kv)("PUT", "/api/family/active", { code: parentCode, body: JSON.stringify({ childId, listId: family.lists[0].id, locked: false }) });
-  return parentCode;
+  return codes;
 }
 
 const playingButton = () => screen.getByRole("button", { name: /^משחק\/ת עכשיו/ });
@@ -39,7 +40,7 @@ describe("A Child plays on a Parent Device", () => {
 
   it("the Parent picks a Child, who is greeted and whose answers land on their progress", async () => {
     const kv = memoryKV();
-    const parentCode = await parentDevice(kv);
+    const { parentCode } = await parentDevice(kv);
     reopenApp(kv);
     expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
     expect(screen.queryByText(/שלום Noa/)).toBeNull();
@@ -53,6 +54,46 @@ describe("A Child plays on a Parent Device", () => {
       const [noa] = (await readFamily(kv, parentCode)).children;
       expect(noa.progress).toEqual({ dog: 0 });
       expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 1 } })]);
+    });
+  });
+
+  it("a Child's day counts what they played on both the Parent Device and their Play Device", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await parentDevice(kv);
+    reopenApp(kv);
+    await playAs("Noa");
+    await screen.findByText(/שלום Noa/);
+    reopenApp(kv, "/match");
+    await wrongPair("Dog", "חתול");
+    await waitFor(async () => expect(Object.values((await readFamily(kv, parentCode)).children[0].activity)).toHaveLength(1));
+
+    await joinedDevice(kv, childCode, "/match");
+    await wrongPair("Dog", "חתול");
+    reopenApp(kv, "/match");
+    await wrongPair("Dog", "חתול");
+    await waitFor(async () => {
+      const [noa] = (await readFamily(kv, parentCode)).children;
+      expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 3 } })]);
+    });
+  });
+
+  it("a device that joined before devices were told apart gets one id it keeps, so its resent tally still counts once", async () => {
+    const kv = memoryKV();
+    const { parentCode } = await parentDevice(kv);
+    const { deviceId: _, ...saved } = JSON.parse(localStorage.getItem("family-device")!);
+    localStorage.setItem("family-device", JSON.stringify({ ...saved, playingChildId: null }));
+    reopenApp(kv);
+    await playAs("Noa");
+    await screen.findByText(/שלום Noa/);
+    reopenApp(kv, "/match");
+    await wrongPair("Dog", "חתול");
+    await waitFor(async () => expect(Object.values((await readFamily(kv, parentCode)).children[0].activity)).toHaveLength(1));
+    reopenApp(kv, "/match");
+    await wrongPair("Dog", "חתול");
+    await waitFor(async () => {
+      const [noa] = (await readFamily(kv, parentCode)).children;
+      expect(noa.progress).toEqual({ dog: 0 });
+      expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 2 } })]);
     });
   });
 
@@ -110,7 +151,7 @@ describe("A Child plays on a Parent Device", () => {
 
   it("as the Parent again, answers record nothing", async () => {
     const kv = memoryKV();
-    const parentCode = await parentDevice(kv);
+    const { parentCode } = await parentDevice(kv);
     reopenApp(kv);
     await playAs("Noa");
     fireEvent.click(playingButton());
@@ -127,7 +168,7 @@ describe("A Child plays on a Parent Device", () => {
 
   it("a Child picks their own Active List while it isn't locked, as on a Play Device; the Parent doesn't", async () => {
     const kv = memoryKV();
-    const parentCode = await parentDevice(kv);
+    const { parentCode } = await parentDevice(kv);
     await callApi(kv)("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "Space", testDate: null, words: ["sun", "moon"] }) });
     reopenApp(kv);
     expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
