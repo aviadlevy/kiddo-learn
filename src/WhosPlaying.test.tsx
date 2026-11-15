@@ -83,7 +83,7 @@ describe("Who's playing", () => {
 
     expect(await screen.findByText(/שלום Tom 🦊!/)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     expect(await screen.findByText(/שלום Tom 🦊!/)).toBeTruthy();
     expect(playingButton().textContent).toContain("🦊 Tom");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -100,7 +100,7 @@ describe("Who's playing", () => {
     // Noa has a Mistake on Dog.
     await callApi(kv)("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ childId: noaId, word: "dog", correctStreak: 0 }) });
 
-    await joinAs(kv, childCode, "Noa");
+    await joinAs(kv, childCode, "Noa", "/english");
     expect(activeListBanner()).toContain("Animals");
     expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
 
@@ -116,7 +116,7 @@ describe("Who's playing", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "Pick a list" })).getByRole("button", { name: "Sky" }));
     await switchTo("Tom");
     expect(pickedList()).toBe("Animals");
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     expect(await screen.findByText(/שלום Tom/)).toBeTruthy();
     expect(pickedList()).toBe("Animals");
     await switchTo("Noa");
@@ -141,7 +141,7 @@ describe("Who's playing", () => {
     const animals = await createList(kv, parentCode, "Animals", ["dog", "cat", "sun"]);
     await setActiveList(kv, parentCode, noaId, animals);
     await setActiveList(kv, parentCode, tomId, animals);
-    await joinAs(kv, childCode, "Noa");
+    await joinAs(kv, childCode, "Noa", "/english");
 
     // The phone loses its internet.
     let online = false;
@@ -170,14 +170,14 @@ describe("Who's playing", () => {
     await joinAs(kv, childCode, "Tom");
 
     await callApi(kv)("DELETE", `/api/family/children/${tomId}`, { code: parentCode });
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
     expect(within(asked).getAllByRole("button").map((b) => b.textContent)).toEqual(["🧒 Noa", "🐼 Maya"]);
     fireEvent.click(within(asked).getByRole("button", { name: /Maya/ }));
     expect(await screen.findByText(/שלום Maya 🐼!/)).toBeTruthy();
 
     await callApi(kv)("DELETE", `/api/family/children/${mayaId}`, { code: parentCode });
-    reopenApp(kv);
+    reopenApp(kv, "/english");
     expect(await screen.findByText(/שלום Noa 🧒!/)).toBeTruthy();
     expect(playingButton().textContent).toContain("🧒 Noa");
     expect(screen.queryByRole("dialog")).toBeNull();

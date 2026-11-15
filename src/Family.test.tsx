@@ -341,6 +341,7 @@ describe("Family sync", () => {
 
     expect(screen.getByRole("button", { name: "Edit Dog" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: "Noa" } });
+    fireEvent.click(within(screen.getByRole("form", { name: "Create a Family" })).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
     expect((await screen.findByRole("alert")).textContent).toContain("אין חיבור");
   });

@@ -69,7 +69,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
           )}
           <div className="mt-6 flex justify-center gap-3">
             <button onClick={onRestart} className="rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground shadow-md">🔄 שוב</button>
-            <Link to="/" className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">🏠 בית</Link>
+            <Link to="/english" className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">🏠 בית</Link>
           </div>
         </div>
       ) : (

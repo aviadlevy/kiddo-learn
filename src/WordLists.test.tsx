@@ -109,7 +109,7 @@ describe("Word Lists", () => {
     expect(within(listRow("Test Nov 5")).getByText(/3 מילים/)).toBeTruthy();
     await makeActive("Test Nov 5");
 
-    await childDevice(kv, childCode, "/");
+    await childDevice(kv, childCode, "/english");
     expect(await screen.findByText("📝 Practising: Test Nov 5 (3 words)")).toBeTruthy();
 
     reopenApp(kv, "/vocabulary");
@@ -309,7 +309,7 @@ describe("Word Lists", () => {
     await createList("Tiny", ["Fish"]);
     await makeActive("Test");
 
-    await childDevice(kv, childCode, "/");
+    await childDevice(kv, childCode, "/english");
     const picker = await screen.findByRole("group", { name: "Pick a list" });
     // A list too small to play isn't offered.
     expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["🌍 All Words", "Test", "Space"]);
@@ -322,7 +322,7 @@ describe("Word Lists", () => {
     expect(screen.getByText("Sun")).toBeTruthy();
     expect(screen.queryByText("Dog")).toBeNull();
 
-    reopenApp(kv, "/");
+    reopenApp(kv, "/english");
     await pickList("🌍 All Words");
     expect(banner()).toBeNull();
   });
@@ -335,7 +335,7 @@ describe("Word Lists", () => {
     await makeActive("Test");
     await lockActiveList();
 
-    await childDevice(kv, childCode, "/");
+    await childDevice(kv, childCode, "/english");
     expect(await screen.findByText("📝 Practising: Test (2 words) 🔒")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
   });
@@ -346,7 +346,7 @@ describe("Word Lists", () => {
     await createList("Test", ["Dog", "Cat"]);
     await lockActiveList();
 
-    await childDevice(kv, childCode, "/");
+    await childDevice(kv, childCode, "/english");
     expect(await screen.findByText(/^📝 Practising: All Words \(\d+ words\) 🔒$/)).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
   });

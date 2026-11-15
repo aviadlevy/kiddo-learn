@@ -4,7 +4,7 @@ import { MAX_CHILDREN, MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey }
 import { FamilyRecord, FamilyRepository, LEGACY_DEVICE, readFamilyRecord, writeFamilyRecord } from "./repository";
 import { DEFAULT_CHILD_EMOJI } from "./types";
 import type { Child, ChildState, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
-import { HttpError, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readChildEmoji, readDailyActivity, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
+import { HttpError, MAX_ACTIVITY_BODY_BYTES, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readChildEmoji, readDailyActivity, readGrade, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
 
@@ -93,8 +93,11 @@ async function childOf({ repo, family, role }: Caller, childId: unknown): Promis
   return repo.readChild(childId);
 }
 
-/** The nickname and emoji an Add Child or Edit Child call sets. */
-const readChildFields = (body: Record<string, unknown>) => ({ nickname: readNickname(body), emoji: readChildEmoji(body) });
+/** The nickname, emoji and Grade an Add Child or Edit Child call sets; no Grade (an older app) leaves it as it was. */
+function readChildFields(body: Record<string, unknown>) {
+  const grade = readGrade(body);
+  return { nickname: readNickname(body), emoji: readChildEmoji(body), ...(grade !== undefined && { grade }) };
+}
 
 const readChildren = ({ repo, family }: Caller) => Promise.all(family.childIds.map((id) => repo.readChild(id)));
 
@@ -132,12 +135,13 @@ async function familyState(caller: Caller): Promise<FamilyState> {
   return { role: caller.role, children, lists, wordBank };
 }
 
-/** POST /api/family {nickname, emoji?} → 201 {parentCode, childCode, family}, the first Child named. The codes are only ever returned here. */
+/** POST /api/family {nickname, emoji?, grade?} → 201 {parentCode, childCode, family}, the first Child named. The codes are only ever returned here. */
 export async function createFamily(request: Request, env: Env) {
   const body = await readBody(request);
   const nickname = readNickname(body);
   // An app from before Children had emoji sends none.
   const emoji = body.emoji === undefined ? DEFAULT_CHILD_EMOJI : readChildEmoji(body);
+  const grade = readGrade(body);
   const kv = env.FAMILY_KV;
 
   // No "is this id free?" read first: KV caches a miss for up to 60s, which would make the new codes look unknown to a device joining right away.
@@ -145,7 +149,7 @@ export async function createFamily(request: Request, env: Env) {
   const id = randomString(FAMILY_ID_LENGTH);
   const parentSecret = randomString(SECRET_LENGTH);
   const childSecret = randomString(SECRET_LENGTH);
-  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, emoji, activeListId: null, listLocked: false };
+  const child: Child = { id: randomString(FAMILY_ID_LENGTH), nickname, emoji, ...(grade !== undefined && { grade }), activeListId: null, listLocked: false };
   const family: FamilyRecord = {
     id,
     parentCodeHash: await hashCode(id + parentSecret),
@@ -195,7 +199,7 @@ export async function readFamily(request: Request, env: Env) {
   return json(200, await familyState(await authenticate(request, env)));
 }
 
-/** POST /api/family/children {nickname, emoji}: Parent Code only → 201 Family state. The new Child is last, on All Words, unlocked. */
+/** POST /api/family/children {nickname, emoji, grade?}: Parent Code only → 201 Family state. The new Child is last, on All Words, unlocked. */
 export async function addChild(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const body = await readBody(request);
@@ -208,7 +212,7 @@ export async function addChild(request: Request, env: Env) {
   return json(201, await familyState({ ...caller, family }));
 }
 
-/** PUT /api/family/children/:id {nickname, emoji}: Parent Code only. Renames the Child and sets their emoji. */
+/** PUT /api/family/children/:id {nickname, emoji, grade?}: Parent Code only. Renames the Child and sets their emoji and Grade. */
 export async function updateChild(request: Request, env: Env, childId: unknown) {
   const caller = await authenticateParent(request, env);
   const fields = readChildFields(await readBody(request));
@@ -360,7 +364,7 @@ export async function saveMockTestResult(request: Request, env: Env) {
 /** PUT /api/family/activity {deviceId?, childId?, date, levels, rounds, mistakes}: either code (ADR 0001: a Parent Device records for a Child playing on it). Sets the device's whole tally for that local day, so a resend can't double-count; the Parent reads the devices' sum. */
 export async function saveActivity(request: Request, env: Env) {
   const caller = await authenticate(request, env);
-  const body = await readBody(request);
+  const body = await readBody(request, MAX_ACTIVITY_BODY_BYTES);
   const { deviceId = LEGACY_DEVICE, date, activity } = readDailyActivity(body);
   const { id: childId } = await childOf(caller, body.childId);
   await caller.repo.writeActivity(childId, date, deviceId, activity, MAX_ACTIVITY_DAYS);

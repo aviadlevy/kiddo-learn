@@ -5,6 +5,28 @@ import { createDeviceTransport, type Level } from "@/family/transport";
 import { fakeFetch } from "../../server/testServer";
 import type { KV } from "../../server/family";
 
+/** The shown Math Exercise. */
+export const mathExercise = () => screen.getByRole("math", { name: "Exercise" });
+/** The right answer to the shown add-and-subtract Exercise, worked out from what it shows. */
+export function rightMathAnswer() {
+  const [, a, op, b] = mathExercise().textContent!.match(/^(\d+) ([+−]) (\d+) = \?$/)!;
+  return op === "+" ? Number(a) + Number(b) : Number(a) - Number(b);
+}
+export const numberPad = () => screen.getByRole("group", { name: "Number pad" });
+/** Types `n` on the number pad and checks it. */
+export function mathAnswer(n: number) {
+  for (const digit of String(n)) fireEvent.click(within(numberPad()).getByRole("button", { name: digit }));
+  fireEvent.click(within(numberPad()).getByRole("button", { name: "בדיקה" }));
+}
+/** Plays a whole round of 10 add-and-subtract Exercises, the first `missFirst` of them wrong at the first try. */
+export function playMathRound(missFirst = 0) {
+  for (let i = 0; i < 10; i++) {
+    if (i < missFirst) mathAnswer(rightMathAnswer() + 1);
+    mathAnswer(rightMathAnswer());
+  }
+  expect(screen.getByRole("status", { name: "Round summary" })).toBeTruthy();
+}
+
 /** The fake server a phone talks to: its KV, or a `fetch` wrapped around it to watch the requests. */
 export type Server = KV | typeof fetch;
 
@@ -40,10 +62,12 @@ export const childRow = (nickname: string) => within(screen.getByRole("region", 
 /** A Word List's row on the Progress page, for the Child it shows. */
 export const progressListRow = (name: string) => within(screen.getByRole("region", { name: "Every Word List" })).getByRole("group", { name });
 
-/** A Parent Device that created a Family for "Noa", left on Settings; returns both codes. */
-export async function createFamily(server: Server, nickname = "Noa") {
+/** A Parent Device that created a Family for "Noa" in Grade `grade` (its letter), left on Settings; returns both codes. */
+export async function createFamily(server: Server, nickname = "Noa", grade = "א׳") {
   openDevice(server);
-  fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
+  const form = screen.getByRole("form", { name: "Create a Family" });
+  fireEvent.change(within(form).getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
+  fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: grade }));
   fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
   await screen.findByRole("figure", { name: "Play Code" });
   return { parentCode: shownCode("Parent Code"), childCode: shownCode("Play Code") };

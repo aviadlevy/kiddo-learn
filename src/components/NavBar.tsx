@@ -4,13 +4,16 @@ import { useState, useRef, useEffect } from "react";
 import { Menu, X, ChevronDown } from "lucide-react";
 import { useFamily } from "@/family/FamilyStore";
 import { PlayingChild } from "./WhosPlaying";
+import { useMathGrade } from "@/math/useMathGrade";
+import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
+import type { Grade } from "@/family/rules";
 
 interface NavSection {
   label: string;
   items: { path: string; label: string }[];
 }
 
-const sections: NavSection[] = [
+const englishSections: NavSection[] = [
   {
     label: "📘 למידה",
     items: [
@@ -27,6 +30,28 @@ const sections: NavSection[] = [
       { path: "/spelling", label: "✏️ איות" },
     ],
   },
+];
+
+/** Math's sections: the playing Grade's Clock Lesson, where it has one, and Topics; none before a Grade is picked. */
+function mathSections(grade: Grade | null): NavSection[] {
+  if (grade === null) return [];
+  const learning = { label: "📘 למידה", items: [{ path: "/math/clock", label: "🕰️ השעון" }] };
+  const practice = { label: "🎮 תרגול", items: topicsForGrade(grade).map((t) => ({ path: `/math/${t.id}`, label: `${t.emoji} ${t.name}` })) };
+  return hasClockLesson(grade) ? [learning, practice] : [practice];
+}
+
+interface Subject {
+  hub: { path: string; label: string };
+  /** Its sections, given the Grade Math plays. */
+  sections(grade: Grade | null): NavSection[];
+  /** Whether a page belongs to this Subject. */
+  owns: (path: string) => boolean;
+}
+
+const englishPaths = ["/english", "/mock-test", ...englishSections.flatMap((s) => s.items.map((i) => i.path))];
+const subjects: Subject[] = [
+  { hub: { path: "/english", label: "🏠 אנגלית" }, sections: () => englishSections, owns: (path) => englishPaths.includes(path) },
+  { hub: { path: "/math", label: "🏠 חשבון" }, sections: mathSections, owns: (path) => path === "/math" || path.startsWith("/math/") },
 ];
 
 const settingsItem = { path: "/settings", label: "⚙️ הגדרות" };
@@ -101,6 +126,10 @@ export default function NavBar() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
+  // The Subject picker, Settings and Progress belong to no Subject, so they show no Subject sections.
+  const subject = subjects.find((sub) => sub.owns(location.pathname));
+  const { grade } = useMathGrade();
+  const sections = subject?.sections(grade) ?? [];
   const endItems = useFamily().family.role === "parent" ? [settingsItem, progressItem] : [settingsItem];
 
   return (
@@ -122,14 +151,16 @@ export default function NavBar() {
 
         {/* Desktop nav */}
         <div className="hidden items-center gap-1 sm:flex">
-          <Link
-            to="/"
-            className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
-              location.pathname === "/" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
-            }`}
-          >
-            🏠 בית
-          </Link>
+          {subject && (
+            <Link
+              to={subject.hub.path}
+              className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                location.pathname === subject.hub.path ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+              }`}
+            >
+              {subject.hub.label}
+            </Link>
+          )}
 
           {sections.map((section) => (
             <DesktopDropdown key={section.label} section={section} currentPath={location.pathname} />
@@ -172,18 +203,20 @@ export default function NavBar() {
             className="overflow-hidden border-t border-border bg-card sm:hidden"
           >
             <div className="flex flex-col gap-1 px-4 py-3">
-              {/* Home */}
-              <Link
-                to="/"
-                onClick={() => setMobileOpen(false)}
-                className={`rounded-xl px-4 py-3 font-body text-base font-semibold transition-colors ${
-                  location.pathname === "/"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-foreground hover:bg-muted"
-                }`}
-              >
-                🏠 בית
-              </Link>
+              {/* The current Subject's hub */}
+              {subject && (
+                <Link
+                  to={subject.hub.path}
+                  onClick={() => setMobileOpen(false)}
+                  className={`rounded-xl px-4 py-3 font-body text-base font-semibold transition-colors ${
+                    location.pathname === subject.hub.path
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {subject.hub.label}
+                </Link>
+              )}
 
               {/* Sections */}
               {sections.map((section) => {

@@ -1,8 +1,8 @@
-import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import ListPicker from "@/components/ListPicker";
+import CardGrid from "@/components/CardGrid";
 
 const learningItems = [
   {
@@ -66,41 +66,6 @@ const mockTestItem = {
   description: "כל המילים של הרשימה, בלי עזרה",
   color: "bg-fun-pink",
 };
-
-function CardGrid({ items, startDelay = 0 }: { items: typeof learningItems; startDelay?: number }) {
-  return (
-    <div className="mx-auto grid max-w-3xl gap-6 sm:grid-cols-3">
-      {items.map((item, i) => (
-        <motion.div
-          key={item.to}
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: startDelay + i * 0.12 }}
-        >
-          <Link
-            to={item.to}
-            className={`group flex flex-col items-center gap-4 rounded-2xl ${item.color} p-8 shadow-lg transition-transform hover:scale-105`}
-          >
-            <span className="text-6xl group-hover:animate-wiggle">
-              {item.emoji}
-            </span>
-            <div className="text-center">
-              <h2 className="font-display text-2xl font-bold text-card" dir="rtl">
-                {item.title}
-              </h2>
-              <p className="font-body text-lg font-semibold text-card/80">
-                {item.titleEn}
-              </p>
-              <p className="mt-1 font-body text-sm text-card/70" dir="rtl">
-                {item.description}
-              </p>
-            </div>
-          </Link>
-        </motion.div>
-      ))}
-    </div>
-  );
-}
 
 export default function Home() {
   const { activeList, playingChild: greeted } = useFamily();

@@ -89,6 +89,11 @@ export default {
           "0%, 100%": { transform: "rotate(-3deg)" },
           "50%": { transform: "rotate(3deg)" },
         },
+        shake: {
+          "0%, 100%": { transform: "translateX(0)" },
+          "20%, 60%": { transform: "translateX(-10px)" },
+          "40%, 80%": { transform: "translateX(10px)" },
+        },
         bounce_soft: {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-8px)" },
@@ -99,6 +104,7 @@ export default {
         "accordion-up": "accordion-up 0.2s ease-out",
         wiggle: "wiggle 0.5s ease-in-out infinite",
         "bounce-soft": "bounce_soft 2s ease-in-out infinite",
+        shake: "shake 0.4s ease-in-out",
       },
     },
   },

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { afterRead } from "./family/progress";
+import { topicSummaries } from "./family/stats";
 import type { ChildState, FamilyState } from "./family/transport";
 
 const child = (id: string, progress: ChildState["progress"], mockTests: ChildState["mockTests"] = {}): ChildState => ({
@@ -25,5 +26,25 @@ describe("a Play Device reading its Family", () => {
     const [noa, tom] = afterRead(read, own, [{ childId: "tom", kind: "word", word: "dog", correctStreak: 0 }]).children;
     expect(noa.progress).toEqual({ dog: 2 });
     expect(tom.progress).toEqual({ dog: 0 });
+  });
+});
+
+describe("Math Topics on the Progress page", () => {
+  const day = (topics: Record<string, [number, number]>, rounds: Record<string, number>) => ({
+    levels: {}, rounds: {}, mistakes: {},
+    math: { topics: Object.fromEntries(Object.entries(topics).map(([id, [answers, correct]]) => [id, { answers, correct }])), rounds },
+  });
+
+  it("adds up each Topic over the days, weakest first, leaving out the Clock Lesson and days outside the window", () => {
+    const activity = {
+      "2026-11-01": day({ a: [10, 10] }, { a: 1 }),
+      "2026-11-07": day({ a: [10, 5], b: [10, 9] }, { a: 1, b: 1, "clock-lesson": 3 }),
+      "2026-11-08": day({ c: [4, 1] }, { c: 1 }),
+    };
+    expect(topicSummaries(activity, ["2026-11-07", "2026-11-08"])).toEqual([
+      ["c", { answers: 4, correct: 1, rounds: 1 }],
+      ["a", { answers: 10, correct: 5, rounds: 1 }],
+      ["b", { answers: 10, correct: 9, rounds: 1 }],
+    ]);
   });
 });

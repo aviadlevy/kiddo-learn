@@ -15,6 +15,7 @@ async function addChild(nickname: string, emoji: string) {
   fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
   const form = within(childrenSection()).getByRole("form", { name: "New Child" });
   fillChild(form, nickname, emoji);
+  fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
   fireEvent.click(within(form).getByRole("button", { name: "הוספה" }));
   await within(childrenSection()).findByRole("group", { name: nickname });
 }
@@ -57,7 +58,9 @@ describe("Parent manages Children", () => {
 
   it("creating a Family names its first Child with the emoji the Parent picked", async () => {
     openDevice(memoryKV());
-    fillChild(screen.getByRole("form", { name: "Create a Family" }), "Noa", "🐼");
+    const form = screen.getByRole("form", { name: "Create a Family" });
+    fillChild(form, "Noa", "🐼");
+    fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
     expect((await within(await screen.findByRole("region", { name: "Children" })).findByRole("group", { name: "Noa" })).textContent).toContain("🐼 Noa");
   });
@@ -121,7 +124,7 @@ describe("Each Child's Active List", () => {
     ]);
 
     // Until a Play Device can switch Children, it plays as the first Child.
-    await joinedDevice(kv, childCode, "/");
+    await joinedDevice(kv, childCode, "/english");
     expect((await screen.findByRole("status", { name: "Active List" })).textContent).toBe("📝 Practising: Test (2 words)");
   });
 

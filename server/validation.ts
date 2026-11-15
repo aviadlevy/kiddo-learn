@@ -1,7 +1,8 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
 import { isDate } from "../src/family/dates";
-import { GAMES, LEVELS, MAX_DAY_MISTAKES, wordKey } from "../src/family/rules";
+import { GAMES, GRADES, LEVELS, MAX_DAY_MISTAKES, wordKey, isGrade, type Grade } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
+import { MATH_ROUND_IDS, TOPIC_IDS } from "../src/math/topicIds";
 import type { DailyActivity, Word, WordKind } from "./types";
 
 /** A request the API refuses, with the HTTP status and message to answer with. */
@@ -12,6 +13,8 @@ export class HttpError extends Error {
 }
 
 export const MAX_BODY_BYTES = 4096;
+/** The Daily Activity write's own limit: fits a day's largest tally, 40 Mistakes of the longest Words plus Math on every Topic of every Grade. */
+export const MAX_ACTIVITY_BODY_BYTES = 8192;
 const MAX_NICKNAME = 30;
 const MAX_LIST_NAME = 40;
 const MAX_WORD = 60;
@@ -43,11 +46,11 @@ export function requireRoom(count: number, max: number, what: string) {
 const WORD_KINDS: readonly string[] = ["added", "edits"] satisfies WordKind[];
 
 /** Reads and parses a JSON object body, refusing anything oversized or malformed. */
-export async function readBody(request: Request): Promise<Record<string, unknown>> {
+export async function readBody(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   const declared = Number(request.headers.get("Content-Length") ?? 0);
-  if (declared > MAX_BODY_BYTES) throw new HttpError(413, "Body too large");
+  if (declared > maxBytes) throw new HttpError(413, "Body too large");
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) throw new HttpError(413, "Body too large");
+  if (new TextEncoder().encode(text).length > maxBytes) throw new HttpError(413, "Body too large");
   let body: unknown;
   try {
     body = JSON.parse(text);
@@ -89,6 +92,13 @@ export function readChildEmoji(body: Record<string, unknown>) {
   const emoji = trimmed(body.emoji);
   if (emoji.length > MAX_EMOJI || !EMOJI_ONLY.test(emoji)) throw new HttpError(400, "emoji must be an emoji");
   return emoji;
+}
+
+/** A Child's Grade, 1-6, or undefined when the body has none (an older app), or 400. */
+export function readGrade(body: Record<string, unknown>): Grade | undefined {
+  if (body.grade === undefined) return undefined;
+  if (!isGrade(body.grade)) throw new HttpError(400, `grade must be a whole number ${GRADES[0]}-${GRADES[GRADES.length - 1]}`);
+  return body.grade;
 }
 
 export function readWordListBody(body: Record<string, unknown>) {
@@ -142,25 +152,38 @@ function readKeyed(raw: unknown, known: readonly string[], field: string): Recor
   return raw;
 }
 
-/** Reads `{deviceId?, date, levels, rounds, mistakes}`: one device's whole Daily Activity for a local day. No device id is an older app's write. */
+/** Reads `{deviceId?, date, levels, rounds, mistakes, math?}`: one device's whole Daily Activity for a local day. No device id is an older app's write. */
 export function readDailyActivity(body: Record<string, unknown>): { deviceId?: string; date: string; activity: DailyActivity } {
   if (body.deviceId !== undefined && (typeof body.deviceId !== "string" || !DEVICE_ID.test(body.deviceId))) throw new HttpError(400, "deviceId must be 1-40 letters, digits, - or _");
   const deviceId = body.deviceId as string | undefined;
   const date = readDate(body.date, "date");
   // Two days' slack covers every timezone; a device whose clock is far ahead would leave a day that sorts newest forever.
   if (Date.parse(date) > Date.now() + MAX_DAYS_AHEAD * DAY_MS) throw new HttpError(400, `date must be at most ${MAX_DAYS_AHEAD} days ahead`);
-  const levels = Object.fromEntries(Object.entries(readKeyed(body.levels, LEVELS, "levels")).map(([level, raw]) => {
-    const counts = isPlainObject(raw) ? raw : {};
-    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, "answers");
-    return [level, { answers, correct: readInt(counts.correct, 0, answers, "correct") }];
-  }));
-  const rounds = Object.fromEntries(Object.entries(readKeyed(body.rounds, GAMES as readonly string[], "rounds")).map(([game, n]) => [game, readInt(n, 0, MAX_DAILY_COUNT, "rounds")]));
+  const levels = readTallies(body.levels, LEVELS, "levels");
+  const rounds = readCounts(body.rounds, GAMES, "rounds");
   if (!isPlainObject(body.mistakes)) throw new HttpError(400, "mistakes must be an object");
   const entries = Object.entries(body.mistakes);
   if (entries.length > MAX_DAY_MISTAKES) throw new HttpError(400, `mistakes can count at most ${MAX_DAY_MISTAKES} Words`);
   const mistakes = Object.fromEntries(entries.map(([word, n]) => [readWordKey(word, "each Mistake's Word"), readInt(n, 0, MAX_DAILY_COUNT, "mistakes")]));
-  return { deviceId, date, activity: { levels, rounds, mistakes } };
+  const activity: DailyActivity = { levels, rounds, mistakes };
+  if (body.math !== undefined) {
+    const math = readKeyed(body.math, ["topics", "rounds"], "math");
+    activity.math = { topics: readTallies(math.topics, TOPIC_IDS, "math.topics"), rounds: readCounts(math.rounds, MATH_ROUND_IDS, "math.rounds") };
+  }
+  return { deviceId, date, activity };
 }
+
+/** Answers and correct answers keyed by `known` keys, or 400. */
+const readTallies = (raw: unknown, known: readonly string[], field: string) =>
+  Object.fromEntries(Object.entries(readKeyed(raw, known, field)).map(([key, v]) => {
+    const counts = isPlainObject(v) ? v : {};
+    const answers = readInt(counts.answers, 0, MAX_DAILY_COUNT, `${field}.answers`);
+    return [key, { answers, correct: readInt(counts.correct, 0, answers, `${field}.correct`) }];
+  }));
+
+/** Counts keyed by `known` keys, or 400. */
+const readCounts = (raw: unknown, known: readonly string[], field: string) =>
+  Object.fromEntries(Object.entries(readKeyed(raw, known, field)).map(([key, n]) => [key, readInt(n, 0, MAX_DAILY_COUNT, field)]));
 
 /** A list id from the URL; anything that isn't one of ours can't name a list. */
 export function readListId(raw: unknown) {

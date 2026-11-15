@@ -2,6 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { memoryKV, callApi } from "./testServer";
 import { vocabularyWords } from "../src/data/learningData";
+import { MATH_ROUND_IDS, TOPIC_IDS } from "../src/math/topicIds";
 
 async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
   const res = await api("POST", "/api/family", { body: JSON.stringify({ nickname }) });
@@ -134,6 +135,44 @@ describe("Managing Children", () => {
       expect((await api("DELETE", `/api/family/children/${id}`, { code: parentCode })).status).toBe(404);
     }
     expect((await readFamily(api, other.parentCode)).children).toMatchObject([{ child: { nickname: "Noa" } }]);
+  });
+
+  it("the Parent sets a Grade when adding a Child and changes it later; both codes read it", async () => {
+    const { api, parentCode, childCode } = await setup();
+    const add = await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊", grade: 1 }) });
+    const tomId = ((await add.json()) as { children: ChildRead[] }).children[1].child.id;
+    expect((await readFamily(api, childCode)).children[1].child).toMatchObject({ nickname: "Tom", grade: 1 });
+
+    await api("PUT", `/api/family/children/${tomId}`, { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊", grade: 4 }) });
+    expect((await readFamily(api, childCode)).children[1].child).toMatchObject({ grade: 4 });
+
+    // An older app's edit sends no Grade and keeps the one set.
+    await api("PUT", `/api/family/children/${tomId}`, { code: parentCode, body: JSON.stringify({ nickname: "Tommy", emoji: "🦊" }) });
+    expect((await readFamily(api, childCode)).children[1].child).toMatchObject({ nickname: "Tommy", grade: 4 });
+  });
+
+  it("a Child added without a Grade, as an older app does, has none", async () => {
+    const { api, parentCode, childCode } = await setup();
+    await addChild(api, parentCode);
+    const { children } = await readFamily(api, childCode);
+    expect(children.map((c) => "grade" in c.child)).toEqual([false, false]);
+  });
+
+  it.each([0, 7, 2.5, "3", null])("refuses a Grade of %j", async (grade) => {
+    const { api, parentCode } = await setup();
+    const noaId = await firstChildId(api, parentCode);
+    const body = JSON.stringify({ nickname: "Tom", emoji: "🦊", grade });
+    expect((await api("POST", "/api/family/children", { code: parentCode, body })).status).toBe(400);
+    expect((await api("PUT", `/api/family/children/${noaId}`, { code: parentCode, body })).status).toBe(400);
+    expect((await readFamily(api, parentCode)).children).toHaveLength(1);
+    expect("grade" in (await readFamily(api, parentCode)).children[0].child).toBe(false);
+  });
+
+  it("only the Parent Code sets a Grade", async () => {
+    const { api, parentCode, childCode } = await setup();
+    const noaId = await firstChildId(api, parentCode);
+    expect((await api("PUT", `/api/family/children/${noaId}`, { code: childCode, body: JSON.stringify({ nickname: "Noa", emoji: "🧒", grade: 6 }) })).status).toBe(403);
+    expect("grade" in (await readFamily(api, parentCode)).children[0].child).toBe(false);
   });
 
   it("a Child record saved without an emoji reads with the default one", async () => {
@@ -308,7 +347,17 @@ describe("Family sync API", () => {
     expect((await readFamily(api, parentCode)).children[0].child.emoji).toBe("🧒");
   });
 
+  it("gives the first Child the Grade the Parent picked, or none when the app sends none", async () => {
+    const api = callApi(memoryKV());
+    const picked = await (await api("POST", "/api/family", { body: JSON.stringify({ nickname: "Noa", grade: 3 }) })).json();
+    expect(picked).toMatchObject({ family: { children: [{ child: { nickname: "Noa", grade: 3 } }] } });
+    expect((await readFamily(api, picked.parentCode)).children[0].child).toMatchObject({ grade: 3 });
+    const { parentCode } = await createFamily(api);
+    expect((await readFamily(api, parentCode)).children[0].child).not.toHaveProperty("grade");
+  });
+
   it.each([
+    ["a Grade that isn't 1-6", JSON.stringify({ nickname: "Noa", grade: 7 }), 400],
     ["an emoji that is text", JSON.stringify({ nickname: "Noa", emoji: "hi" }), 400],
     ["not JSON", "{nope", 400],
     ["a JSON array", "[]", 400],
@@ -316,7 +365,9 @@ describe("Family sync API", () => {
     ["a blank nickname", JSON.stringify({ nickname: "   " }), 400],
     ["an over-long nickname", JSON.stringify({ nickname: "x".repeat(31) }), 400],
     ["a nickname that is not text", JSON.stringify({ nickname: 7 }), 400],
-    ["an oversized body", JSON.stringify({ nickname: "Noa", pad: "x".repeat(5000) }), 413],
+    ["an oversized body", JSON.stringify({ nickname: "Noa", pad: "x".repeat(9000) }), 413],
+    // Only the Daily Activity write may pass 4 KB.
+    ["a body past 4 KB", JSON.stringify({ nickname: "Noa", pad: "x".repeat(4100) }), 413],
   ])("rejects a create with %s", async (_, body, status) => {
     const api = callApi(memoryKV());
     const res = await api("POST", "/api/family", { body });
@@ -784,6 +835,48 @@ describe("Daily Activity API", () => {
       expect((await save(api, childCode, { deviceId, date: "2026-11-08", ...tally })).status).toBe(400);
     });
 
+  describe("its Math part", () => {
+    const math = { topics: { "add-subtract-10": { answers: 10, correct: 8 } }, rounds: { "add-subtract-10": 1, "clock-lesson": 2 } };
+    const day = (m: unknown) => ({ date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, math: m });
+
+    it("counts answers per Topic and rounds per Topic and Clock Lesson, summed over the devices", async () => {
+      const api = callApi(memoryKV());
+      const { parentCode, childCode } = await createFamily(api);
+      const childId = await firstChildId(api, parentCode);
+      await save(api, childCode, { deviceId: "play-1", ...day(math) });
+      await save(api, parentCode, { deviceId: "parent-1", childId, ...day({ topics: { "add-subtract-10": { answers: 3, correct: 3 } }, rounds: { "add-subtract-10": 1 } }) });
+      // A device on an older app sends no Math part.
+      await save(api, childCode, { deviceId: "play-2", date: "2026-11-08", ...tally });
+      expect((await read(api, parentCode)).activity).toEqual({
+        "2026-11-08": { ...tally, math: { topics: { "add-subtract-10": { answers: 13, correct: 11 } }, rounds: { "add-subtract-10": 2, "clock-lesson": 2 } } },
+      });
+    });
+
+    it("a day with no Math reads without a Math part", async () => {
+      const api = callApi(memoryKV());
+      const { parentCode, childCode } = await createFamily(api);
+      await save(api, childCode, { date: "2026-11-08", ...tally });
+      expect((await read(api, parentCode)).activity).toEqual({ "2026-11-08": tally });
+    });
+
+    it.each([
+      ["an unknown Topic's answers", { topics: { chess: { answers: 1, correct: 1 } }, rounds: {} }, "math.topics"],
+      ["an unknown Topic's rounds", { topics: {}, rounds: { chess: 1 } }, "math.rounds"],
+      ["a Clock Lesson's answers", { topics: { "clock-lesson": { answers: 1, correct: 1 } }, rounds: {} }, "math.topics"],
+      ["more correct answers than answers", { topics: { "add-subtract-10": { answers: 1, correct: 2 } }, rounds: {} }, "math.topics"],
+      ["a negative round count", { topics: {}, rounds: { "add-subtract-10": -1 } }, "math.rounds"],
+      ["a count past the bound", { topics: { "add-subtract-10": { answers: 100_001, correct: 0 } }, rounds: {} }, "math.topics"],
+      ["a Math part that isn't an object", [], "math"],
+      ["Topics that aren't an object", { topics: [], rounds: {} }, "math.topics"],
+    ])("rejects %s, naming the field", async (_, m, field) => {
+      const api = callApi(memoryKV());
+      const { childCode } = await createFamily(api);
+      const res = await save(api, childCode, day(m));
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toMatch(new RegExp(`^${field.replace(".", "\\.")}\\b`));
+    });
+  });
+
   it("keeps only the newest 90 days", async () => {
     const api = callApi(memoryKV());
     const { parentCode, childCode } = await createFamily(api);
@@ -847,6 +940,11 @@ describe("Daily Activity API", () => {
       rounds: Object.fromEntries(["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"].map((g) => [g, most])),
       // 40 Words of the longest English a Word can have.
       mistakes: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`${i}`.padStart(60, "a"), most])),
+      // Every Topic of every Grade, and the Clock Lesson.
+      math: {
+        topics: Object.fromEntries(TOPIC_IDS.map((id) => [id, { answers: most, correct: most }])),
+        rounds: Object.fromEntries(MATH_ROUND_IDS.map((id) => [id, most])),
+      },
     };
     expect((await save(api, childCode, body)).status).toBe(204);
   });

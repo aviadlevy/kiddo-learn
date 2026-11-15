@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 export function speak(text: string, rate = 0.85) {
   if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
@@ -42,4 +44,38 @@ export function speakLetterAndWord(letter: string, word: string, rate = 0.8) {
   };
 
   window.speechSynthesis.speak(u1);
+}
+
+/** The device's Hebrew voice, if it has one ("iw" is Hebrew's old code, still used by some Android voices). */
+export function hebrewVoice(): SpeechSynthesisVoice | undefined {
+  if (!("speechSynthesis" in window)) return undefined;
+  return window.speechSynthesis.getVoices().find((v) => /^(he|iw)\b/i.test(v.lang));
+}
+
+/**
+ * Speaks `text` in Hebrew; silent when the device has no Hebrew voice.
+ * `queue` waits for what is already being said (e.g. "כל הכבוד") instead of cutting it off.
+ */
+export function speakHebrew(text: string, { queue = false } = {}) {
+  const voice = hebrewVoice();
+  if (!voice) return;
+  if (!queue) window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "he-IL";
+  utterance.voice = voice;
+  utterance.rate = 0.9;
+  window.speechSynthesis.speak(utterance);
+}
+
+/** Whether the device has a Hebrew voice, updated when voices load after the page (browsers announce them with "voiceschanged"). */
+export function useHebrewVoice(): boolean {
+  const [has, setHas] = useState(() => !!hebrewVoice());
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const update = () => setHas(!!hebrewVoice());
+    update();
+    window.speechSynthesis.addEventListener("voiceschanged", update);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", update);
+  }, []);
+  return has;
 }

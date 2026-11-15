@@ -1,6 +1,6 @@
 # Kiddo Learn
 
-A learning app for Hebrew-speaking children; English is its first subject. A parent prepares what to practise; the children play.
+A learning app for Hebrew-speaking children, one Subject at a time: English and Math. A parent prepares what to practise; the children play.
 
 ## People
 
@@ -9,7 +9,7 @@ The adult who prepares Word Lists, chooses the Active List and may lock it.
 _Avoid_: admin, teacher, user
 
 **Child**:
-A learner in the Family who plays the Word Games. A Family may have several; only a Parent adds, renames or removes them. Each has their own progress, Active List and Difficulty.
+A learner in the Family who plays the Word Games. A Family may have several; only a Parent adds, renames or removes them. Each has their own progress, Active List, Difficulty and Grade.
 _Avoid_: kid, student, player, user, profile
 
 **Family**:
@@ -41,8 +41,30 @@ The Child a Play Device, or a Parent Device a Child is playing on, is playing as
 _Avoid_: current user, active profile, logged-in child
 
 **Guest Device**:
-A device not joined to any Family; it plays All Words and keeps its progress to itself.
+A device not joined to any Family; it plays All Words, plays Math at a Grade picked on the device, and keeps its progress to itself.
 _Avoid_: anonymous user, offline mode
+
+## Subjects
+
+**Subject**:
+One area of learning the app teaches, with its own activities: English or Math. Opening the app always shows the Subject picker first.
+_Avoid_: topic (kept for the units inside a Subject), course, module, app
+
+**Grade**:
+A Child's school year, 1 to 6, set only by a Parent and changed by hand each year. It decides what Math plays; English ignores it. A Child without a Grade can't play Math until a Parent sets one. A Guest Device, and a Parent Device with no Playing Child, play Math at a Grade picked on the device.
+_Avoid_: level, class, year, Difficulty
+
+**Topic**:
+One kind of Math practice taught in a Grade, such as splits of 10 or division with remainder. A Child plays any Topic of their Grade, in rounds of Exercises; a Grade with no Topics of its own plays those of the nearest lower Grade that has some.
+_Avoid_: skill, lesson, level, unit
+
+**Exercise**:
+One Math question made up fresh by the app for a Topic, with one right answer. The first wrong try counts as wrong.
+_Avoid_: question, problem, item
+
+**Clock Lesson**:
+A Math activity of Grades 1–3 (those playing Grade 1's Topics) for reading a clock at whole hours: the Child moves the hour hand and hears the time. It has no right or wrong answers.
+_Avoid_: clock game, clock quiz
 
 ## Words
 
@@ -117,7 +139,7 @@ The score and date of one Mock Test on a Word List, with the Words that were wro
 _Avoid_: grade, report
 
 **Daily Activity**:
-One Child's tally of one local day on whichever device the Child plays on (a Play Device, or a Parent Device while the Child plays there): answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). Each device always sends its own whole totals for the day, and the server sums the devices; the newest 90 days are kept and only a Parent sees them. A Guest Device, and a Parent Device with no Playing Child, record none.
+One Child's tally of one local day on whichever device the Child plays on (a Play Device, or a Parent Device while the Child plays there): answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). Each device always sends its own whole totals for the day, and the server sums the devices; the newest 90 days are kept and only a Parent sees them. It covers every Subject; Math's answers are tallied apart from English's per-Difficulty ones. A Guest Device, and a Parent Device with no Playing Child, record none.
 _Avoid_: stats, usage, log
 
 **Problem Word**:

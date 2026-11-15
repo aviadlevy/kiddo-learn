@@ -3,7 +3,7 @@ import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
-import { askedWord, countingFetch, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
+import { askedWord, childRow, countingFetch, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "Next test" });
@@ -21,7 +21,7 @@ describe("Progress page", () => {
 
   it("the Progress button shows on a Parent Device only", async () => {
     const kv = memoryKV();
-    openDevice(countingFetch(kv), "/");
+    openDevice(countingFetch(kv), "/english");
     expect(progressLink()).toBeNull();
 
     const { childCode } = await createFamily(countingFetch(kv));
@@ -31,7 +31,7 @@ describe("Progress page", () => {
     expect(screen.getByText(/עוד אין נתונים/)).toBeTruthy();
     expect(nextTest()).toBeNull();
 
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     expect(progressLink()).toBeNull();
   });
 
@@ -42,13 +42,13 @@ describe("Progress page", () => {
     await createList("Past", ["Dog", "Sun"], "2026-11-01");
     await createList("Later", ["Cat", "Sun"], "2026-12-01");
 
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv, ["Dog", "Cat"]);
     nextDay();
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     await takeMockTest(kv);
     nextDay();
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     // Dog and Cat are now answered right twice in a row, so only Sun stays Tricky.
     await takeMockTest(kv, ["Sun"]);
 
@@ -71,9 +71,9 @@ describe("Progress page", () => {
   it("the trend arrow points up after a better Mock Test, and is level after an equal one", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv, ["Dog"]);
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     await takeMockTest(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
@@ -82,7 +82,7 @@ describe("Progress page", () => {
     // No list has a Test Date ahead, so there's no next test.
     expect(nextTest()).toBeNull();
 
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "Every Word List" });
@@ -151,7 +151,7 @@ describe("Daily Activity", () => {
     // The 8th, at Easy: a Match round all right, then a Mock Test with Dog wrong.
     await joinedDevice(countingFetch(kv), childCode, "/match");
     playMatchRound();
-    fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
     await takeMockTest(kv, ["Dog"]);
     await settled(kv);
 
@@ -233,7 +233,7 @@ describe("Daily Activity", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
     const server = flakyServer(kv);
-    await joinedDevice(server.fetchFn, childCode, "/");
+    await joinedDevice(server.fetchFn, childCode, "/english");
     reopenApp(server.fetchFn, "/match", 60_000);
     playMatchRound();
     await settled(kv);
@@ -278,7 +278,7 @@ async function renameWord(english: string, newEnglish: string) {
 }
 const problemWords = () => screen.getByRole("region", { name: "Problem Words" });
 const problemRows = () => within(problemWords()).getAllByRole("listitem").map((li) => li.textContent);
-const home = () => fireEvent.click(screen.getAllByRole("link", { name: /בית/ })[0]);
+const home = () => fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
 
 describe("Problem Words", () => {
   beforeEach(() => {
@@ -291,12 +291,12 @@ describe("Problem Words", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
     // 30 days before the Parent looks, so a day past the window: Sun wrong, which has aged out.
-    await joinedDevice(countingFetch(kv), childCode, "/");
+    await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv, ["Sun"]);
     await settled(kv);
 
     for (let i = 0; i < 30; i++) nextDay();
-    reopenApp(countingFetch(kv), "/");
+    reopenApp(countingFetch(kv), "/english");
     await takeMockTest(kv, ["Dog", "Cat"]);
     home();
     await takeMockTest(kv, ["Dog"]);
@@ -357,6 +357,103 @@ describe("Problem Words", () => {
     await settled(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     expect(within(await screen.findByRole("region", { name: "Problem Words" })).getByText(/אין טעויות ב-30 הימים האחרונים/)).toBeTruthy();
+  });
+});
+
+describe("Math in Daily Activity", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 8, 10, 0));
+  });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
+
+  const TOPIC = "/math/add-subtract-10";
+  const math = () => screen.getByRole("region", { name: "Math" });
+  const topicRows = () => within(math()).queryAllByRole("listitem").map((li) => li.textContent);
+  /** On a Parent Device's Settings, sets Noa's Grade. */
+  async function setGrade(letter: string) {
+    fireEvent.click(within(childRow("Noa")).getByRole("button", { name: "עריכה" }));
+    const form = within(screen.getByRole("region", { name: "Children" })).getByRole("form", { name: "Noa" });
+    fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
+    fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
+    await waitFor(() => expect(childRow("Noa").textContent).toContain(`כיתה ${letter}`));
+  }
+
+  it("a Play Device's Math rounds count per Topic, and the Progress page lists the last 30 days' under Math, apart from English", async () => {
+    const kv = memoryKV();
+    const { parentCode, childCode } = await createFamily(countingFetch(kv));
+    await setGrade("א׳");
+    // A round 30 days before the Parent looks, so a day past the window.
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    playMathRound(5);
+    await settled(kv);
+
+    for (let i = 0; i < 30; i++) nextDay();
+    reopenApp(countingFetch(kv), TOPIC);
+    playMathRound(1);
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    playMathRound(2);
+    await settled(kv);
+
+    // A Grade change since leaves the earlier Math as it was.
+    await joinedDevice(countingFetch(kv), parentCode, "/settings");
+    await setGrade("ד׳");
+    reopenApp(countingFetch(kv), "/progress");
+    await screen.findByRole("region", { name: "Math" });
+    // First tries only: 20 answers, 3 of them wrong.
+    expect(topicRows()).toEqual(["➕ חיבור וחיסור עד 10: 20 תשובות · 85% נכונות · 2 סיבובים"]);
+    // English's tally doesn't count Math.
+    const english = screen.getByRole("region", { name: "English" });
+    expect(within(within(english).getByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
+  });
+
+  it("a visit to the Clock Lesson counts as one round of it in Daily Activity", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await setGrade("א׳");
+    await joinedDevice(countingFetch(kv), childCode, "/math/clock");
+    await screen.findByRole("region", { name: "Clock Lesson" });
+    await settled(kv);
+    const key = kv.keys().find((k) => k.endsWith(":activity"))!;
+    // Kept per day, then per device.
+    const days: Record<string, Record<string, { math?: { rounds: Record<string, number> } }>> = JSON.parse((await kv.get(key))!);
+    const rounds = Object.values(days).flatMap((devices) => Object.values(devices).map((d) => d.math?.rounds));
+    expect(rounds).toEqual([{ "clock-lesson": 1 }]);
+  });
+
+  it("a Grade without the Clock Lesson is sent from it back to the hub, and records no round of it", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await setGrade("ד׳");
+    await joinedDevice(countingFetch(kv), childCode, "/math/clock");
+    await screen.findByRole("region", { name: "Math" });
+    expect(window.location.pathname).toBe("/math");
+    expect(screen.queryByRole("region", { name: "Clock Lesson" })).toBeNull();
+    await settled(kv);
+    const key = kv.keys().find((k) => k.endsWith(":activity"));
+    expect(key ? await kv.get(key) : "").not.toContain("clock-lesson");
+  });
+
+  it("a Guest Device and a Parent Device with no Playing Child record no Math", async () => {
+    const kv = memoryKV();
+    const server = flakyServer(kv);
+    const pickGrade = () => fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: "א׳" }));
+    openDevice(server.fetchFn, "/math");
+    pickGrade();
+    reopenApp(server.fetchFn, TOPIC);
+    playMathRound(1);
+
+    await createFamily(server.fetchFn);
+    reopenApp(server.fetchFn, "/math");
+    pickGrade();
+    reopenApp(server.fetchFn, TOPIC);
+    playMathRound(1);
+    await settled(kv);
+    expect(server.state.activitySaves).toBe(0);
+
+    reopenApp(server.fetchFn, "/progress");
+    expect(within(await screen.findByRole("region", { name: "Math" })).getByText(/עוד לא תרגלו/)).toBeTruthy();
+    expect(topicRows()).toEqual([]);
   });
 });
 

@@ -1,7 +1,7 @@
 /** The Family sync data shapes, shared by the server and the app (ADR 0001). */
-import type { Level } from "../src/family/rules";
+import type { Grade, Level } from "../src/family/rules";
 
-export type { Level };
+export type { Grade, Level };
 
 /** The subset of Workers KV the backend uses. */
 export interface KV {
@@ -28,6 +28,8 @@ export interface Child {
   nickname: string;
   /** Shown beside the nickname. A record saved without one reads as DEFAULT_CHILD_EMOJI. */
   emoji: string;
+  /** School year 1-6, which decides what Math plays; absent until a Parent sets it. */
+  grade?: Grade;
   /** The Active List's id, or null for All Words. */
   activeListId: string | null;
   /** Whether the Child must play the Active List; when false the Play Device may pick another Word List. */
@@ -95,6 +97,16 @@ export interface DailyActivity {
   rounds: Partial<Record<Game, number>>;
   /** Mistakes on each Word, keyed by its lowercased English. */
   mistakes: Record<string, number>;
+  /** Math, absent on a day with none (and from older apps). */
+  math?: MathActivity;
+}
+
+/** A day's Math in Daily Activity, kept apart from English's per-Difficulty tally. */
+export interface MathActivity {
+  /** Answers and correct answers per Topic id. */
+  topics: Record<string, LevelTally>;
+  /** Rounds per Topic id, and Clock Lesson visits under its id. */
+  rounds: Record<string, number>;
 }
 
 /** One Child as a device sees them in a Family read: their record, progress and Mock Test Results. */

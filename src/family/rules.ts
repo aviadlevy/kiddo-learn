@@ -1,5 +1,5 @@
 /** The Family's domain rules, shared by the app and the sync server so both enforce the same numbers. Pure functions only. */
-import type { Game } from "../../server/types";
+import type { Game, LevelTally, MathActivity } from "../../server/types";
 
 /** The Difficulty levels, easiest first. */
 export const LEVELS = ["easy", "medium", "hard", "expert"] as const;
@@ -8,12 +8,24 @@ export type Level = (typeof LEVELS)[number];
 /** Most Children a Family holds. */
 export const MAX_CHILDREN = 8;
 
+/** The school years a Child's Grade can be. */
+export const GRADES = [1, 2, 3, 4, 5, 6] as const;
+export type Grade = (typeof GRADES)[number];
+export const isGrade = (v: unknown): v is Grade => (GRADES as readonly unknown[]).includes(v);
+
+/** A day's Math with nothing counted yet. */
+export const emptyMath = (): MathActivity => ({ topics: {}, rounds: {} });
+
+/** Two tallies of answers and correct answers added up; a missing one counts as none. */
+export const addTally = (was: LevelTally | undefined, more: LevelTally): LevelTally =>
+  ({ answers: (was?.answers ?? 0) + more.answers, correct: (was?.correct ?? 0) + more.correct });
+
 /** Every game whose finished rounds Daily Activity counts. */
 export const GAMES: readonly Game[] = ["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"];
 
 /**
  * Most Words a day's Mistakes count; past it, Mistakes on further Words that day aren't counted.
- * Keeps the day's whole tally inside the API's 4 KB request body, even at 40 Words of the longest English.
+ * Keeps the day's whole tally inside the Daily Activity write's 8 KB request body, even at 40 Words of the longest English and Math on every Topic.
  */
 export const MAX_DAY_MISTAKES = 40;
 

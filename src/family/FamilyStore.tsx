@@ -4,7 +4,7 @@ import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, Fami
 import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
-import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyRound } from "./progress";
+import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
 import { localDate } from "./dates";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
@@ -17,13 +17,13 @@ export type DeviceFamily =
 
 interface FamilyStore {
   family: DeviceFamily;
-  /** Creates a Family whose first Child is `childNickname` with `emoji`, and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
-  createFamily(childNickname: string, emoji: string): Promise<void>;
+  /** Creates a Family whose first Child is `firstChild`, and makes this device its first Parent Device. Throws FamilyError if the server refuses. */
+  createFamily(firstChild: ChildDraft): Promise<void>;
   /** The Family's Children, the first Child first, as last synced. Empty on a Guest Device. */
   children: Child[];
   /** Adds a Child, on All Words and unlocked. Parent Device only; throws FamilyError if refused. */
-  addChild(nickname: string, emoji: string): Promise<void>;
-  /** Renames a Child and sets their emoji. Parent Device only. */
+  addChild(draft: ChildDraft): Promise<void>;
+  /** Renames a Child and sets their emoji and Grade. Parent Device only. */
   updateChild(childId: string, draft: ChildDraft): Promise<void>;
   /** Deletes a Child with their progress, Mock Test history and Daily Activity; never the last Child. Parent Device only. */
   removeChild(childId: string): Promise<void>;
@@ -81,6 +81,10 @@ interface FamilyStore {
   recordAnswer(english: string, correct: boolean, level: Level): void;
   /** Reports a finished round of `game`, counted in the Playing Child's Daily Activity. */
   recordRound(game: Game): void;
+  /** Reports a Math answer on the Topic `topicId` (its first try at an Exercise), counted in the Playing Child's Daily Activity. */
+  recordMathAnswer(topicId: string, correct: boolean): void;
+  /** Reports a finished Math round of a Topic, or a Clock Lesson visit, by its id; counted in the Playing Child's Daily Activity. */
+  recordMathRound(id: string): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
   /** Every Child's record and progress, the first Child first; on a Parent Device also their Mock Test history and Daily Activity. Empty on a Guest Device. */
@@ -282,6 +286,12 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     return current && child ? { current, child } : null;
   };
 
+  /** Counts `count` in the Playing Child's tally of today; nothing where no Child is playing. */
+  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally) => {
+    const device = playing();
+    if (device) enqueue(...tallied(device.current, device.child.child.id, count));
+  };
+
   const recordAnswer = (english: string, correct: boolean, level: Level) => {
     if (!transport.loadMembership()) {
       const next = answered(transport.loadGuestProgress(), english, correct);
@@ -303,11 +313,10 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     );
   };
 
-  const recordRound = (game: Game) => {
-    const device = playing();
-    if (!device) return;
-    enqueue(...tallied(device.current, device.child.child.id, (tally, date) => tallyRound(tally, date, game)));
-  };
+  const recordRound = (game: Game) => recordTally((tally, date) => tallyRound(tally, date, game));
+
+  const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct));
+  const recordMathRound = (id: string) => recordTally((tally, date) => tallyMathRound(tally, date, id));
 
   const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
     const device = playing();
@@ -361,8 +370,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const store: FamilyStore = {
     family,
-    createFamily: async (childNickname, emoji) => {
-      const created = await transport.createFamily(childNickname, emoji);
+    createFamily: async (firstChild) => {
+      const created = await transport.createFamily(firstChild);
       join({ code: created.parentCode, state: created.state, playingChildId: null, shareCodes: { parent: created.parentCode, child: created.childCode } });
     },
     joinFamily: async (typedCode) => {
@@ -383,7 +392,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
       setRemoved(false);
     },
     children: membership?.state.children.map((c) => c.child) ?? [],
-    addChild: (nickname, emoji) => parentWrite((code) => transport.addChild(code, nickname, emoji)),
+    addChild: (draft) => parentWrite((code) => transport.addChild(code, draft)),
     updateChild: (childId, draft) => parentWrite((code) => transport.updateChild(code, childId, draft)),
     removeChild: (childId) => parentWrite((code) => transport.removeChild(code, childId)),
     playingChild: (membership && playingChild(membership)?.child) ?? null,
@@ -435,6 +444,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     setTrickyPractice: setPractising,
     recordAnswer,
     recordRound,
+    recordMathAnswer,
+    recordMathRound,
     mockTests: shown?.mockTests ?? {},
     childStates: membership?.state.children ?? [],
     saveMockTestResult,

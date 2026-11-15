@@ -83,3 +83,16 @@ export function PlayingChild() {
     </>
   );
 }
+
+/** "Not you?" under a greeting: opens the picker, when there's someone to switch to. */
+export function NotYou() {
+  const { family, children } = useFamily();
+  const [open, setOpen] = useState(false);
+  if (family.role === "guest" || !(family.parentDevice || children.length > 1)) return null;
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="font-body text-base text-primary underline">לא את/ה?</button>
+      {open && <WhosPlayingPicker onClose={() => setOpen(false)} />}
+    </>
+  );
+}
