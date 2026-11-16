@@ -1,47 +1,19 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
+import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { createFamily, openDevice, reopenApp } from "./test/familyApp";
 import { hebrewVoice } from "@/lib/speech";
+import { ANDROID_HEBREW, ANDROID_VOICES, APPLE_ENGLISH as ENGLISH, APPLE_HEBREW as HEBREW, installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
 
 const TOPIC = /חיבור וחיסור עד 10/;
-const HEBREW = { lang: "he-IL", name: "Carmit" } as SpeechSynthesisVoice;
-const ENGLISH = { lang: "en-US", name: "Samantha Female" } as SpeechSynthesisVoice;
-
-/** The browser's speech API, stubbed: what was spoken, in which language and voice. */
-class FakeSpeech extends EventTarget {
-  voices: SpeechSynthesisVoice[] = [];
-  spoken: { text: string; lang: string; voice: SpeechSynthesisVoice | null }[] = [];
-  getVoices = () => this.voices;
-  cancels = 0;
-  cancel = () => { this.cancels++; };
-  speak = (u: SpeechSynthesisUtterance) => { this.spoken.push({ text: u.text, lang: u.lang, voice: u.voice }); };
-  /** A voice arriving after the page loaded, as browsers announce it. */
-  load(voices: SpeechSynthesisVoice[]) {
-    this.voices = voices;
-    act(() => { this.dispatchEvent(new Event("voiceschanged")); });
-  }
-  texts = () => this.spoken.map((s) => s.text);
-}
-
-class FakeUtterance {
-  lang = "";
-  rate = 1;
-  pitch = 1;
-  voice: SpeechSynthesisVoice | null = null;
-  onend: (() => void) | null = null;
-  constructor(public text: string) {}
-}
-
 let speech: FakeSpeech;
 beforeEach(() => {
-  speech = new FakeSpeech();
-  Object.assign(window, { speechSynthesis: speech, SpeechSynthesisUtterance: FakeUtterance });
+  speech = installFakeSpeech();
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  delete (window as { speechSynthesis?: unknown }).speechSynthesis;
+  removeFakeSpeech();
 });
 
 const exercise = () => screen.getByRole("math", { name: "Exercise" });
@@ -95,10 +67,9 @@ describe("Hebrew voice in Math", () => {
   });
 
   it("finds Android's Hebrew voice, named with an underscore (he_IL)", async () => {
-    const android = { lang: "he_IL", name: "Hebrew Israel" } as SpeechSynthesisVoice;
-    speech.voices = [{ lang: "hi_IN", name: "Hindi India" } as SpeechSynthesisVoice, { lang: "hr_HR", name: "Croatian" } as SpeechSynthesisVoice, android];
+    speech.voices = ANDROID_VOICES;
     await guestRound();
-    expect(speech.spoken).toEqual([{ text: spokenNow(), lang: "he-IL", voice: android }]);
+    expect(speech.spoken).toEqual([{ text: spokenNow(), lang: "he-IL", voice: ANDROID_HEBREW }]);
   });
 
   it("finds Hebrew under its old code (iw_IL), and nothing when only other languages exist", () => {

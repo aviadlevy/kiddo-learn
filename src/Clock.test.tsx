@@ -2,33 +2,16 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { openDevice } from "./test/familyApp";
-
-const HEBREW = { lang: "he-IL", name: "Carmit" } as SpeechSynthesisVoice;
-
-/** The browser's speech API, stubbed: the texts spoken. */
-class FakeSpeech extends EventTarget {
-  voices: SpeechSynthesisVoice[] = [];
-  spoken: string[] = [];
-  getVoices = () => this.voices;
-  cancel = () => {};
-  speak = (u: SpeechSynthesisUtterance) => { this.spoken.push(u.text); };
-}
-class FakeUtterance {
-  lang = "";
-  rate = 1;
-  voice: SpeechSynthesisVoice | null = null;
-  constructor(public text: string) {}
-}
+import { APPLE_HEBREW as HEBREW, installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
 
 let speech: FakeSpeech;
 beforeEach(() => {
-  speech = new FakeSpeech();
-  Object.assign(window, { speechSynthesis: speech, SpeechSynthesisUtterance: FakeUtterance });
+  speech = installFakeSpeech();
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  delete (window as { speechSynthesis?: unknown }).speechSynthesis;
+  removeFakeSpeech();
 });
 
 /** A Guest Device on the Math hub, playing Grade `letter`. */
@@ -41,7 +24,7 @@ const LESSON = /^[^א-ת]*השעון/;
 const hourHand = () => screen.getByRole("slider", { name: "מחוג השעות" });
 const minuteHand = () => screen.getByRole("slider", { name: "מחוג הדקות" });
 const shownTime = () => screen.getByRole("status", { name: "Time" }).textContent;
-const lastSpoken = () => speech.spoken[speech.spoken.length - 1];
+const lastSpoken = () => speech.texts().slice(-1)[0];
 const press = (hand: HTMLElement, key: string, times = 1) => { for (let i = 0; i < times; i++) fireEvent.keyDown(hand, { key }); };
 
 describe("The Clock Lesson", () => {

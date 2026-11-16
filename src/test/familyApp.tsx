@@ -132,6 +132,12 @@ export async function joinedDevice(server: Server, code: string, route: string) 
   reopenApp(server, route);
 }
 
+/**
+ * Ends `element`'s CSS animation, firing React's onAnimationEnd. jsdom has no AnimationEvent, so React listens
+ * there for the prefixed "webkitAnimationEnd" and `fireEvent.animationEnd` reaches no handler.
+ */
+export const endAnimation = (element: Element) => fireEvent(element, new Event("webkitAnimationEnd", { bubbles: true }));
+
 /** Runs `step` with fake timers, then lets `ms` pass, so a test needn't wait for the app's delays in real time. */
 export function afterDelay(ms: number, step: () => void) {
   vi.useFakeTimers();
