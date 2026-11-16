@@ -1,7 +1,8 @@
-# English Fun (kiddo-english-trainer)
+# Kiddo Learn (kiddo-english-trainer)
 
-Hebrew-speaking kids' English trainer: React + Vite + Tailwind; Family sync through Cloudflare Pages Functions + KV (`functions/`, `server/`), device state in localStorage.
+English and Math for Hebrew-speaking kids: React + Vite + Tailwind; Family sync through Cloudflare Pages Functions + KV (`functions/`, `server/`), device state in localStorage.
 Run `npm run dev`, `npm test`, `npm run build`.
+Device-only bugs (speech voices, touch, small screens): `docs/agents/device-debugging.md`.
 
 ## Agent skills
 

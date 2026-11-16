@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
-import { mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, reopenApp, rightMathAnswer as rightAnswer } from "./test/familyApp";
+import { endAnimation, mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, reopenApp, rightMathAnswer as rightAnswer } from "./test/familyApp";
 
 const TOPIC = /חיבור וחיסור עד 10/;
 
@@ -90,8 +90,7 @@ describe("A Math round", () => {
     expect(screen.getByRole("status", { name: "Right answer" }).textContent).toContain("כל הכבוד");
     expect(screen.queryByRole("status", { name: "Wrong answer" })).toBeNull();
     // Once faded, the ✓ is gone, not left invisible on the page.
-    // jsdom has no AnimationEvent, so React listens for the prefixed name there; browsers send "animationend".
-    fireEvent(screen.getByRole("status", { name: "Right answer" }), new Event("webkitAnimationEnd", { bubbles: true }));
+    endAnimation(screen.getByRole("status", { name: "Right answer" }));
     expect(screen.queryByRole("status", { name: "Right answer" })).toBeNull();
 
     // Two wrong tries show the right answer, then the round moves on.
