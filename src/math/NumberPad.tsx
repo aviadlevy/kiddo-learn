@@ -1,7 +1,8 @@
+import { PRESS } from "./press";
 import { useState } from "react";
 
 const MAX_DIGITS = 7;
-const KEY = "rounded-2xl bg-card py-4 font-display text-3xl font-bold text-foreground shadow active:scale-95 disabled:opacity-40";
+const KEY = `rounded-2xl bg-card py-4 font-display text-3xl font-bold text-foreground shadow ${PRESS} disabled:opacity-40`;
 
 /** `typed` with `digit` added: a leading 0 is replaced, and at most `max` digits. */
 export const typeDigit = (typed: string, digit: string, max = MAX_DIGITS) => (typed.length < max ? (typed === "0" ? digit : typed + digit) : typed);

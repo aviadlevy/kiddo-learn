@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { createFamily, openDevice, reopenApp } from "./test/familyApp";
+import { hebrewVoice } from "@/lib/speech";
 
 const TOPIC = /חיבור וחיסור עד 10/;
 const HEBREW = { lang: "he-IL", name: "Carmit" } as SpeechSynthesisVoice;
@@ -91,6 +92,21 @@ describe("Hebrew voice in Math", () => {
     const before = speech.cancels;
     fireEvent.click(screen.getByRole("link", { name: /Kiddo Learn/ }));
     expect(speech.cancels).toBeGreaterThan(before);
+  });
+
+  it("finds Android's Hebrew voice, named with an underscore (he_IL)", async () => {
+    const android = { lang: "he_IL", name: "Hebrew Israel" } as SpeechSynthesisVoice;
+    speech.voices = [{ lang: "hi_IN", name: "Hindi India" } as SpeechSynthesisVoice, { lang: "hr_HR", name: "Croatian" } as SpeechSynthesisVoice, android];
+    await guestRound();
+    expect(speech.spoken).toEqual([{ text: spokenNow(), lang: "he-IL", voice: android }]);
+  });
+
+  it("finds Hebrew under its old code (iw_IL), and nothing when only other languages exist", () => {
+    const old = { lang: "iw_IL", name: "Hebrew" } as SpeechSynthesisVoice;
+    speech.voices = [{ lang: "hr", name: "Croatian" } as SpeechSynthesisVoice, old];
+    expect(hebrewVoice()).toBe(old);
+    speech.voices = [{ lang: "hr", name: "Croatian" } as SpeechSynthesisVoice, { lang: "hi_IN", name: "Hindi" } as SpeechSynthesisVoice];
+    expect(hebrewVoice()).toBeUndefined();
   });
 
   it("picks up a Hebrew voice that loads after the page", async () => {

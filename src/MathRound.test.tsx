@@ -78,12 +78,21 @@ describe("A Math round", () => {
     expect(exercise().getAttribute("dir")).toBe("ltr");
     expect(screen.queryAllByRole("textbox")).toEqual([]);
 
-    // A wrong try allows a retry on the same Exercise.
+    // A wrong try says so and allows a retry on the same Exercise; a right one flashes ✓.
     expect(exerciseNumber()).toBe("1 / 10");
+    expect(screen.queryByRole("status", { name: "Wrong answer" })).toBeNull();
     answer(rightAnswer() + 1);
     expect(exerciseNumber()).toBe("1 / 10");
+    expect(screen.getByRole("status", { name: "Wrong answer" }).textContent).toContain("נסו שוב");
+    expect(screen.queryByRole("status", { name: "Right answer" })).toBeNull();
     answer(rightAnswer());
     expect(exerciseNumber()).toBe("2 / 10");
+    expect(screen.getByRole("status", { name: "Right answer" }).textContent).toContain("כל הכבוד");
+    expect(screen.queryByRole("status", { name: "Wrong answer" })).toBeNull();
+    // Once faded, the ✓ is gone, not left invisible on the page.
+    // jsdom has no AnimationEvent, so React listens for the prefixed name there; browsers send "animationend".
+    fireEvent(screen.getByRole("status", { name: "Right answer" }), new Event("webkitAnimationEnd", { bubbles: true }));
+    expect(screen.queryByRole("status", { name: "Right answer" })).toBeNull();
 
     // Two wrong tries show the right answer, then the round moves on.
     const right = rightAnswer();
@@ -95,6 +104,8 @@ describe("A Math round", () => {
     expect(exerciseNumber()).toBe("3 / 10");
 
     for (let i = 3; i <= 10; i++) answer(rightAnswer());
+    // The last right answer flashes ✓ over the summary too.
+    expect(screen.getByRole("status", { name: "Right answer" })).toBeTruthy();
 
     // Both Exercises missed at first count as wrong.
     const summary = screen.getByRole("status", { name: "Round summary" });
