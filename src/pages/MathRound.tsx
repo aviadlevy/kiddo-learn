@@ -11,6 +11,8 @@ import ClockFace from "@/math/ClockFace";
 import { speakHebrew } from "@/lib/speech";
 
 const ROUND_LENGTH = 10;
+/** Said and shown for a right answer. */
+const PRAISE = "כל הכבוד";
 /** Wrong tries after which the right answer shows. */
 const TRIES = 2;
 
@@ -32,10 +34,13 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const [misses, setMisses] = useState(0);
   /** Exercises whose first try was wrong. */
   const [wrong, setWrong] = useState(0);
+  /** Right answers so far: each new one replays the ✓ flash, which hides when it has faded. */
+  const [rightAnswers, setRightAnswers] = useState(0);
+  const [flashing, setFlashing] = useState(false);
   // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
   const { recordMathAnswer, recordMathRound } = useFamily();
   const [muted, toggleMute] = useMathMute();
-  // Leaving the round silences it; not per Exercise, which would cut off "כל הכבוד".
+  // Leaving the round silences it; not per Exercise, which would cut off the praise.
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
   const next = () => {
@@ -48,18 +53,31 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     setIndex(0);
     setMisses(0);
     setWrong(0);
+    setFlashing(false);
   };
 
-  if (index === ROUND_LENGTH) return <Summary topic={topic} right={ROUND_LENGTH - wrong} onAgain={again} />;
+  // Shown over the next Exercise (or the summary, after the last one) and fading out, so a right answer is seen without slowing the round or blocking taps.
+  const flash = flashing && (
+    <div key={rightAnswers} role="status" aria-label="Right answer" onAnimationEnd={() => setFlashing(false)}
+      className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center animate-cheer motion-reduce:animate-cheer-fade">
+      <span className="text-9xl">✅</span>
+      <span className="font-display text-5xl font-bold text-success drop-shadow">{PRAISE}!</span>
+    </div>
+  );
+
+  if (index === ROUND_LENGTH) return <>{flash}<Summary topic={topic} right={ROUND_LENGTH - wrong} onAgain={again} /></>;
 
   const exercise = exercises[index];
   const revealed = misses >= TRIES;
+  const retrying = misses > 0 && !revealed;
   // Every try lands here: the first try of each Exercise is the one that counts.
   const answer = (given: Given) => {
     const right = isCorrect(exercise, given);
     if (misses === 0) recordMathAnswer(topic.id, right);
     if (right) {
-      if (!muted) speakHebrew("כל הכבוד");
+      if (!muted) speakHebrew(PRAISE);
+      setRightAnswers((n) => n + 1);
+      setFlashing(true);
       return next();
     }
     if (misses === 0) setWrong((w) => w + 1);
@@ -67,24 +85,28 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   };
 
   return (
-    <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
-      <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
-      <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
-      {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
-      {exercise.clock !== undefined && <ClockFace time={exercise.clock} />}
-      <ExerciseDisplay exercise={exercise} />
-      <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
-      {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
-      {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
-      <div key={`${index}-${misses}`} className={`w-full ${misses > 0 && !revealed ? "animate-shake" : ""}`}>
-        <AnswerInput exercise={exercise} revealed={revealed} onAnswer={answer} />
-      </div>
-      {revealed && (
-        <button type="button" onClick={next} className="rounded-2xl bg-primary px-8 py-3 font-display text-2xl font-bold text-primary-foreground shadow">
-          הבא ←
-        </button>
-      )}
-    </section>
+    <>
+      {flash}
+      <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
+        <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
+        <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
+        {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
+        {exercise.clock !== undefined && <ClockFace time={exercise.clock} />}
+        <ExerciseDisplay exercise={exercise} />
+        <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
+        {retrying && <p role="status" aria-label="Wrong answer" className="font-display text-2xl font-bold text-destructive">❌ נסו שוב</p>}
+        {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
+        {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
+        <div key={`${index}-${misses}`} className={`w-full ${retrying ? "animate-shake motion-reduce:animate-none" : ""}`}>
+          <AnswerInput exercise={exercise} revealed={revealed} onAnswer={answer} />
+        </div>
+        {revealed && (
+          <button type="button" onClick={next} className="rounded-2xl bg-primary px-8 py-3 font-display text-2xl font-bold text-primary-foreground shadow">
+            הבא ←
+          </button>
+        )}
+      </section>
+    </>
   );
 }
 

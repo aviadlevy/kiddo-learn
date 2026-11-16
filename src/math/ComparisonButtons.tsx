@@ -1,8 +1,9 @@
+import { PRESS } from "./press";
 import type { ComparisonExercise } from "./exercise";
 
 type Sign = ComparisonExercise["answer"];
 const SIGNS: readonly Sign[] = ["<", "=", ">"];
-const KEY = "rounded-2xl bg-card py-6 font-display text-5xl font-bold text-foreground shadow active:scale-95 disabled:opacity-40";
+const KEY = `rounded-2xl bg-card py-6 font-display text-5xl font-bold text-foreground shadow ${PRESS} disabled:opacity-40`;
 
 /**
  * Big `<` `=` `>` buttons for comparing, so the Child never types a symbol.

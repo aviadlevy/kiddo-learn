@@ -94,6 +94,16 @@ export default {
           "20%, 60%": { transform: "translateX(-10px)" },
           "40%, 80%": { transform: "translateX(10px)" },
         },
+        cheer: {
+          "0%": { opacity: "0", transform: "scale(0.5)" },
+          "20%": { opacity: "1", transform: "scale(1.1)" },
+          "70%": { opacity: "1", transform: "scale(1)" },
+          "100%": { opacity: "0", transform: "scale(1)" },
+        },
+        cheer_fade: {
+          "0%, 70%": { opacity: "1" },
+          "100%": { opacity: "0" },
+        },
         bounce_soft: {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-8px)" },
@@ -105,6 +115,8 @@ export default {
         wiggle: "wiggle 0.5s ease-in-out infinite",
         "bounce-soft": "bounce_soft 2s ease-in-out infinite",
         shake: "shake 0.4s ease-in-out",
+        cheer: "cheer 1s ease-out forwards",
+        "cheer-fade": "cheer_fade 1s ease-out forwards",
       },
     },
   },

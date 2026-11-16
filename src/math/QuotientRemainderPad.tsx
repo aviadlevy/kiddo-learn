@@ -1,3 +1,4 @@
+import { PRESS } from "./press";
 import { useState } from "react";
 import type { QuotientRemainderExercise } from "./exercise";
 import { PadKeys, typeDigit } from "./NumberPad";
@@ -24,7 +25,7 @@ export default function QuotientRemainderPad({ onAnswer, shown }: { onAnswer(pai
           <div key={box} className="flex flex-col gap-1">
             <span dir="rtl" className="font-display text-xl font-bold text-muted-foreground">{label}</span>
             <button type="button" aria-label={label} aria-pressed={!locked && active === box} disabled={locked} onClick={() => setActive(box)}
-              className={`min-h-16 rounded-2xl border-4 bg-card py-2 text-center font-display text-5xl font-bold text-foreground ${!locked && active === box ? "border-primary" : "border-muted"}`}>
+              className={`min-h-16 rounded-2xl border-4 bg-card py-2 text-center font-display text-5xl font-bold text-foreground ${PRESS} ${!locked && active === box ? "border-primary" : "border-muted"}`}>
               {locked ? shown[box] : typed[box]}
             </button>
           </div>

@@ -46,10 +46,10 @@ export function speakLetterAndWord(letter: string, word: string, rate = 0.8) {
   window.speechSynthesis.speak(u1);
 }
 
-/** The device's Hebrew voice, if it has one ("iw" is Hebrew's old code, still used by some Android voices). */
+/** The device's Hebrew voice, if it has one ("iw" is Hebrew's old code; Android writes he_IL with an underscore). */
 export function hebrewVoice(): SpeechSynthesisVoice | undefined {
   if (!("speechSynthesis" in window)) return undefined;
-  return window.speechSynthesis.getVoices().find((v) => /^(he|iw)\b/i.test(v.lang));
+  return window.speechSynthesis.getVoices().find((v) => /^(he|iw)([-_]|$)/i.test(v.lang));
 }
 
 /**

@@ -1,3 +1,4 @@
+import { PRESS } from "./press";
 import { useState } from "react";
 import type { Fraction } from "./exercise";
 import { PadKeys, typeDigit } from "./NumberPad";
@@ -18,7 +19,7 @@ export default function FractionInput({ onAnswer, shown }: { onAnswer(fraction: 
 
   const box = (part: Part, label: string) => (
     <button type="button" aria-label={label} aria-pressed={!locked && active === part} disabled={locked} onClick={() => setActive(part)}
-      className={`${BOX} ${!locked && active === part ? "border-primary" : "border-muted"}`}>
+      className={`${BOX} ${PRESS} ${!locked && active === part ? "border-primary" : "border-muted"}`}>
       {locked ? shown[part] : typed[part]}
     </button>
   );
