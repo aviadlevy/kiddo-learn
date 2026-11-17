@@ -8,17 +8,11 @@ import { useDifficulty } from "@/context/DifficultyContext";
 import { shuffleArray } from "@/lib/shuffle";
 import { useFamily } from "@/family/FamilyStore";
 
-// Generate extra distractors
-const allWords = [...new Set(readingSentences.flatMap((s) => s.options))];
-
+// Distractors come only from the sentence's own authored options, so none of them fits it.
 function getOptions(sentence: typeof readingSentences[0], count: number): string[] {
   const correct = sentence.missingWord;
-  const base = sentence.options.filter((o) => o !== correct);
-  const extra = allWords.filter((w) => w !== correct && !base.includes(w));
-  const shuffled = [...base, ...extra].sort(() => Math.random() - 0.5);
-  const distractors = shuffled.slice(0, count - 1);
-  const result = [...distractors, correct].sort(() => Math.random() - 0.5);
-  return result;
+  const distractors = shuffleArray(sentence.options.filter((o) => o !== correct)).slice(0, count - 1);
+  return shuffleArray([...distractors, correct]);
 }
 
 export default function Reading() {
@@ -44,8 +38,9 @@ export default function Reading() {
   const optionCount = difficulty === "easy" ? 3 : difficulty === "medium" ? 4 : 6;
 
   const options = useMemo(
-    () => (isExpert ? [] : getOptions(sentence, optionCount)),
-    [current, difficulty]
+    // After the last sentence there is none left; the finished screen renders instead.
+    () => (isExpert || !sentence ? [] : getOptions(sentence, optionCount)),
+    [sentence, isExpert, optionCount]
   );
 
   const checkAnswer = (answer: string) => {
@@ -154,10 +149,13 @@ export default function Reading() {
                 {sentence.sentence.replace("___", "______")}
               </p>
               <button
-                onClick={() => speak(sentence.sentence.replace("___", sentence.missingWord), 0.75)}
-                className="flex-shrink-0 rounded-full bg-fun-blue p-2 text-card shadow transition-transform hover:scale-110"
+                type="button"
+                aria-label="השמעת המשפט"
+                // Says "something" for the blank so listening never gives the answer away.
+                onClick={() => speak(sentence.sentence.replace("___", "something"), 0.75)}
+                className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-fun-blue text-card shadow transition-transform hover:scale-110"
               >
-                <Volume2 className="h-5 w-5" />
+                <Volume2 className="h-6 w-6" />
               </button>
             </div>
             {showHebrew && (
@@ -171,6 +169,13 @@ export default function Reading() {
               /* Expert: type the answer */
               <div className="flex flex-col items-center gap-3">
                 <input
+                  aria-label="Type the missing word"
+                  autoCapitalize="off"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  lang="en"
+                  dir="ltr"
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleTypedSubmit()}

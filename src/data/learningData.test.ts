@@ -27,4 +27,10 @@ describe("learning data", () => {
       expect(s.sentence).toContain("___");
     }
   });
+
+  it("authors 5 distinct distractors per reading sentence, enough for hard's 6 options", () => {
+    for (const s of readingSentences) {
+      expect(new Set(s.options.filter((o) => o !== s.missingWord)).size, s.sentence).toBe(5);
+    }
+  });
 });
