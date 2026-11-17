@@ -5,7 +5,7 @@ import { PadKeys, typeDigit } from "./NumberPad";
 
 const MAX_DIGITS = 2;
 type Part = "numerator" | "denominator";
-const BOX = "min-h-16 w-24 rounded-2xl border-4 bg-card py-1 text-center font-display text-5xl font-bold text-foreground disabled:opacity-100";
+const BOX = "min-h-12 w-24 rounded-2xl border-4 bg-card text-center font-display text-4xl low:min-h-10 low:text-3xl font-bold text-foreground disabled:opacity-100";
 
 /**
  * A stacked fraction, numerator over denominator, filled on the number pad: tap a box to choose which part the digits go to.
@@ -26,7 +26,7 @@ export default function FractionInput({ onAnswer, shown }: { onAnswer(fraction: 
 
   return (
     <div role="group" aria-label="Fraction" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-1">
         {box("numerator", "מונה")}
         <div aria-hidden className="h-1.5 w-28 rounded bg-foreground" />
         {box("denominator", "מכנה")}
