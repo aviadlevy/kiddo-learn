@@ -4,4 +4,5 @@ import { configure } from "@testing-library/react";
 configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom has no scrollIntoView; pages call it to bring results into view. A test that checks the call spies on it.
-Element.prototype.scrollIntoView = () => {};
+// The server's tests run in Node, without a DOM.
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView = () => {};
