@@ -54,7 +54,7 @@ export function WhosPlayingPicker({ onClose }: { onClose?: () => void }) {
               {c.emoji} {c.nickname}
             </button>
           ))}
-          {family.role !== "guest" && family.parentDevice && <ParentChoice current={!playingChild} onChosen={() => choose(null)} />}
+          {family.role !== "guest" && family.parentDevice && <ParentChoice current={family.role === "parent"} onChosen={() => choose(null)} />}
         </div>
       </div>
     </div>,
