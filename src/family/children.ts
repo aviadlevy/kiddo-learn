@@ -19,7 +19,7 @@ export const withChild = (state: FamilyState, childId: string, change: (c: Child
 
 /**
  * The membership after a change of Family state: on a Play Device, a Playing Child no longer listed gives way to the only Child, or to asking who's playing.
- * A Parent Device keeps the gone Child's id, so it stays in Child mode and asks who's playing: only the Parent hold may leave Child mode.
+ * A Parent Device keeps the gone Child's id, so it still acts as a Play Device and asks who's playing: only a deliberate hold switches it back to the Parent.
  */
 export const stillPlaying = (m: Membership): Membership =>
   m.playingChildId === null || m.state.role === "parent" || m.state.children.some((c) => c.child.id === m.playingChildId) ? m : { ...m, playingChildId: defaultPlayingChildId(m.state) };
