@@ -47,9 +47,9 @@ export default function ExerciseSpeech({ spoken, muted, onToggleMute }: { spoken
   if (!hasVoice) return null;
   return (
     <div className="flex gap-3">
-      <button type="button" aria-label="השמעה חוזרת" onClick={() => speakHebrew(spoken)} className="rounded-full bg-muted px-4 py-2 text-3xl shadow">🔊</button>
+      <button type="button" aria-label="השמעה חוזרת" onClick={() => speakHebrew(spoken)} className="rounded-full bg-muted px-3 py-1 text-2xl shadow">🔊</button>
       <button type="button" role="switch" aria-checked={muted} aria-label="השתקת ההקראה" onClick={onToggleMute}
-        className={`rounded-full px-4 py-2 text-3xl shadow ${muted ? "bg-primary" : "bg-muted"}`}>🔇</button>
+        className={`rounded-full px-3 py-1 text-2xl shadow ${muted ? "bg-primary" : "bg-muted"}`}>🔇</button>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { useFamily } from "@/family/FamilyStore";
 import AnswerInput from "@/math/AnswerInput";
 import ExerciseDisplay from "@/math/ExerciseDisplay";
 import ExerciseSpeech, { useMathMute } from "@/math/ExerciseSpeech";
-import ClockFace from "@/math/ClockFace";
+import ClockFace, { ROUND_CLOCK } from "@/math/ClockFace";
 import { speakHebrew } from "@/lib/speech";
 
 const ROUND_LENGTH = 10;
@@ -56,12 +56,12 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     setFlashing(false);
   };
 
-  // Shown over the next Exercise (or the summary, after the last one) and fading out, so a right answer is seen without slowing the round or blocking taps.
+  // A band over the nav bar, fading out, so a right answer is seen without slowing the round, blocking taps or covering the next answer.
   const flash = flashing && (
     <div key={rightAnswers} role="status" aria-label="Right answer" onAnimationEnd={() => setFlashing(false)}
-      className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center animate-cheer motion-reduce:animate-cheer-fade">
-      <span className="text-9xl">✅</span>
-      <span className="font-display text-5xl font-bold text-success drop-shadow">{PRAISE}!</span>
+      className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex items-center justify-center gap-3 bg-card py-2 shadow-md animate-cheer motion-reduce:animate-cheer-fade">
+      <span className="text-4xl">✅</span>
+      <span className="font-display text-4xl font-bold text-success">{PRAISE}!</span>
     </div>
   );
 
@@ -87,24 +87,31 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   return (
     <>
       {flash}
-      <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
-        <h1 className="font-display text-3xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
-        <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
-        {exercise.prompt && <p className="font-display text-3xl font-bold text-foreground">{exercise.prompt}</p>}
-        {exercise.clock !== undefined && <ClockFace time={exercise.clock} />}
-        <ExerciseDisplay exercise={exercise} />
-        <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
-        {retrying && <p role="status" aria-label="Wrong answer" className="font-display text-2xl font-bold text-destructive">❌ נסו שוב</p>}
-        {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
-        {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
-        <div key={`${index}-${misses}`} className={`w-full ${retrying ? "animate-shake motion-reduce:animate-none" : ""}`}>
-          <AnswerInput exercise={exercise} revealed={revealed} onAnswer={answer} />
+      {/* Compact, so a phone shows the Exercise, its answer and ✓ (or הבא) without scrolling; held sideways, side by side. */}
+      <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-3 text-center low:py-2 short:max-w-3xl short:flex-row short:gap-6">
+        <div className="flex w-full flex-col items-center gap-3 short:flex-1">
+          <div className="flex flex-wrap items-baseline justify-center gap-x-3">
+            <h1 className="font-display text-2xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
+            <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
+          </div>
+          {exercise.prompt && <p className="font-display text-2xl font-bold text-foreground">{exercise.prompt}</p>}
+          {exercise.clock !== undefined && <ClockFace time={exercise.clock} className={ROUND_CLOCK} />}
+          <ExerciseDisplay exercise={exercise} />
+          <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
+          {retrying && <p role="status" aria-label="Wrong answer" className="font-display text-2xl font-bold text-destructive">❌ נסו שוב</p>}
+          {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
         </div>
-        {revealed && (
-          <button type="button" onClick={next} className="rounded-2xl bg-primary px-8 py-3 font-display text-2xl font-bold text-primary-foreground shadow">
-            הבא ←
-          </button>
-        )}
+        <div className="flex w-full flex-col items-center gap-3 short:flex-1">
+          {/* Keyed by try, so a wrong try clears the input and replays the shake. */}
+          <div key={`${index}-${misses}`} className={`w-full ${retrying ? "animate-shake motion-reduce:animate-none" : ""}`}>
+            <AnswerInput exercise={exercise} revealed={revealed} onAnswer={answer} />
+          </div>
+          {revealed && (
+            <button type="button" onClick={next} className="rounded-2xl bg-primary px-8 py-2 font-display text-2xl font-bold text-primary-foreground shadow">
+              הבא ←
+            </button>
+          )}
+        </div>
       </section>
     </>
   );

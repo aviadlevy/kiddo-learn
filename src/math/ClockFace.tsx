@@ -1,6 +1,9 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { addMinutes, dragHour, dragMinute, formatTime, grabbedHand, handAngles, minuteAt, type Time } from "./clock";
 
+/** A round's clock: as big as fits on a phone with the Exercise, its answer and ✓ (or הבא); bigger held sideways, beside the Exercise. */
+export const ROUND_CLOCK = "w-[min(20rem,30dvh)] short:w-[min(20rem,50dvh)]";
+
 const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const C = 100;
 type Hand = "hour" | "minute";
@@ -10,7 +13,7 @@ const KEY_STEP: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft:
  * A clock face showing `time`. With `onChange` the Child moves its hands, by dragging (the long hand snaps
  * to five minutes and carries the hour across 12; the short hand jumps whole hours) or with the arrow keys.
  */
-export default function ClockFace({ time, onChange }: { time: Time; onChange?(time: Time): void }) {
+export default function ClockFace({ time, onChange, className = "w-full max-w-xs" }: { time: Time; onChange?(time: Time): void; className?: string }) {
   const angles = handAngles(time);
   const label = formatTime(time);
   const set = (t: Time) => { if (t.hour !== time.hour || t.minute !== time.minute) onChange?.(t); };
@@ -44,7 +47,7 @@ export default function ClockFace({ time, onChange }: { time: Time; onChange?(ti
       // An image's children are hidden from assistive tech, so the movable clock is no image: its hands are sliders.
       role={interactive ? undefined : "img"}
       aria-label={interactive ? undefined : label}
-      className={`w-full max-w-xs ${interactive ? "cursor-grab touch-none select-none" : ""}`}
+      className={`${className} ${interactive ? "cursor-grab touch-none select-none" : ""}`}
       onPointerDown={interactive ? (e) => { e.currentTarget.setPointerCapture(e.pointerId); follow(e, true); } : undefined}
       onPointerMove={interactive ? (e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) follow(e, false); } : undefined}
     >

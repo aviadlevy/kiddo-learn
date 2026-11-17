@@ -23,9 +23,9 @@ export default function QuotientRemainderPad({ onAnswer, shown }: { onAnswer(pai
       <div className="grid grid-cols-2 gap-2">
         {BOXES.map(([box, label]) => (
           <div key={box} className="flex flex-col gap-1">
-            <span dir="rtl" className="font-display text-xl font-bold text-muted-foreground">{label}</span>
+            <span dir="rtl" className="font-display text-lg font-bold text-muted-foreground">{label}</span>
             <button type="button" aria-label={label} aria-pressed={!locked && active === box} disabled={locked} onClick={() => setActive(box)}
-              className={`min-h-16 rounded-2xl border-4 bg-card py-2 text-center font-display text-5xl font-bold text-foreground ${PRESS} ${!locked && active === box ? "border-primary" : "border-muted"}`}>
+              className={`min-h-14 rounded-2xl border-4 bg-card py-1 text-center font-display text-4xl low:min-h-12 low:text-3xl font-bold text-foreground ${PRESS} ${!locked && active === box ? "border-primary" : "border-muted"}`}>
               {locked ? shown[box] : typed[box]}
             </button>
           </div>

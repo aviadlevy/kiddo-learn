@@ -142,7 +142,7 @@ describe("A Math round", () => {
     press(wrongSign(0));
     press(wrongSign(1));
     expect(within(signs()).getByRole("status", { name: "Answer" }).textContent).toBe(right);
-    for (const button of within(signs()).getAllByRole("button")) expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(within(signs()).queryAllByRole("button")).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
 
     for (let i = 3; i <= 10; i++) press(rightSign());
@@ -180,7 +180,7 @@ describe("A Math round", () => {
     answerPair([right[0] + 2, right[1]]);
     expect(screen.getByText("התשובה הנכונה:")).toBeTruthy();
     expect([box("מנה").textContent, box("שארית").textContent]).toEqual(right.map(String));
-    expect((within(boxes()).getByRole("button", { name: "1" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(boxes()).queryByRole("button", { name: "1" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
 
     for (let i = 3; i <= 10; i++) answerPair(rightPair());
