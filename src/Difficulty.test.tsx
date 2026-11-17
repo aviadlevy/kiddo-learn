@@ -329,7 +329,7 @@ describe("Letters at each Difficulty", () => {
     // Opening the card says the same as Listen.
     expect(speech.texts()).toEqual(said);
     speech.spoken = [];
-    afterDelay(1000, () => fireEvent.click(screen.getByRole("button", { name: /Listen/ })));
+    afterDelay(1000, () => fireEvent.click(screen.getByRole("button", { name: /השמעה/ })));
     expect(speech.texts()).toEqual(said);
     expect(shown("Juice")).toBe(said.length > 1);
   });
