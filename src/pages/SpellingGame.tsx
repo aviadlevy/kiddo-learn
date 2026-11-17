@@ -82,11 +82,11 @@ function SpellingBoard() {
   if (!current) return null;
 
   return (
-    <div className="container mx-auto px-4 py-4 sm:py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
+    <div className="container mx-auto px-4 pb-4 pt-2 sm:py-8">
+      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground compact:text-3xl">
         ✏️ Spelling Game
       </h1>
-      <p className="mb-2 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
+      <p className="mb-1 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
         אייתו את המילה לפי התמונה
       </p>
 

@@ -29,7 +29,7 @@ export default function CollapsibleSection({
   }, [open, storageKey]);
 
   return (
-    <div className="mx-auto mb-2 max-w-md sm:mb-4">
+    <div className="mx-auto mb-1 max-w-md sm:mb-4">
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
