@@ -110,10 +110,10 @@ describe("Word Lists", () => {
     await makeActive("Test Nov 5");
 
     await childDevice(kv, childCode, "/english");
-    expect(await screen.findByText("📝 Practising: Test Nov 5 (3 words)")).toBeTruthy();
+    expect(await screen.findByText("📝 מתרגלים: Test Nov 5 (3 מילים)")).toBeTruthy();
 
     reopenApp(kv, "/vocabulary");
-    expect(banner()).toBe("📝 Practising: Test Nov 5 (3 words)");
+    expect(banner()).toBe("📝 מתרגלים: Test Nov 5 (3 מילים)");
     for (const word of ["Dog", "Cat", "Sun"]) expect(screen.getByText(word)).toBeTruthy();
     expect(screen.queryByText("Fish")).toBeNull();
 
@@ -312,18 +312,18 @@ describe("Word Lists", () => {
     await childDevice(kv, childCode, "/english");
     const picker = await screen.findByRole("group", { name: "Pick a list" });
     // A list too small to play isn't offered.
-    expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["🌍 All Words", "Test", "Space"]);
+    expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["🌍 כל המילים", "Test", "Space"]);
     expect(within(picker).getByRole("button", { name: "Test" }).getAttribute("aria-pressed")).toBe("true");
     await pickList("Space");
-    expect(banner()).toBe("📝 Practising: Space (2 words)");
+    expect(banner()).toBe("📝 מתרגלים: Space (2 מילים)");
 
     reopenApp(kv, "/vocabulary");
-    expect(banner()).toBe("📝 Practising: Space (2 words)");
+    expect(banner()).toBe("📝 מתרגלים: Space (2 מילים)");
     expect(screen.getByText("Sun")).toBeTruthy();
     expect(screen.queryByText("Dog")).toBeNull();
 
     reopenApp(kv, "/english");
-    await pickList("🌍 All Words");
+    await pickList("🌍 כל המילים");
     expect(banner()).toBeNull();
   });
 
@@ -336,7 +336,7 @@ describe("Word Lists", () => {
     await lockActiveList();
 
     await childDevice(kv, childCode, "/english");
-    expect(await screen.findByText("📝 Practising: Test (2 words) 🔒")).toBeTruthy();
+    expect(await screen.findByText("📝 מתרגלים: Test (2 מילים) 🔒")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
   });
 
@@ -347,7 +347,7 @@ describe("Word Lists", () => {
     await lockActiveList();
 
     await childDevice(kv, childCode, "/english");
-    expect(await screen.findByText(/^📝 Practising: All Words \(\d+ words\) 🔒$/)).toBeTruthy();
+    expect(await screen.findByText(/^📝 מתרגלים: כל המילים \(\d+ מילים\) 🔒$/)).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
   });
 

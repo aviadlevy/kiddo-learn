@@ -113,7 +113,7 @@ function SpellingBoard() {
       </CollapsibleSection>
 
       {/* Stats bar */}
-      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4">
+      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4" dir="rtl">
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
           ניקוד: <span className="font-bold text-primary">{score}/{total}</span>
         </p>
@@ -136,7 +136,7 @@ function SpellingBoard() {
         keyboard={difficulty === "expert"}
         onWrongLetter={() => recordAnswer(current.english, false, difficulty)}
         onComplete={handleComplete}
-        nextLabel="▶ מילה הבאה"
+        nextLabel="מילה הבאה ◀"
         onNext={() => nextWord()}
       />
     </div>

@@ -171,7 +171,7 @@ describe("Each Child's Active List", () => {
 
     // Until a Play Device can switch Children, it plays as the first Child.
     await joinedDevice(kv, childCode, "/english");
-    expect((await screen.findByRole("status", { name: "Active List" })).textContent).toBe("📝 Practising: Test (2 words)");
+    expect((await screen.findByRole("status", { name: "Active List" })).textContent).toBe("📝 מתרגלים: Test (2 מילים)");
   });
 
   it("refuses a list with too few Words as a Child's Active List, showing why", async () => {

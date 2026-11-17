@@ -153,7 +153,7 @@ function MemoryBoard() {
       </div>
 
       {/* Stats bar */}
-      <div className="mx-auto mb-6 flex max-w-xl items-center justify-between rounded-2xl bg-card p-4 shadow-md">
+      <div className="mx-auto mb-6 flex max-w-xl items-center justify-between rounded-2xl bg-card p-4 shadow-md" dir="rtl">
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
           מהלכים: <span className="font-bold text-primary">{moves}</span>
         </p>

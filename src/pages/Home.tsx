@@ -10,7 +10,7 @@ const learningItems = [
     emoji: "🔤",
     title: "אותיות ABC",
     titleEn: "Letters",
-    description: "לימדו את האותיות באנגלית",
+    description: "למדו את האותיות באנגלית",
     color: "bg-fun-pink",
   },
   {
@@ -84,8 +84,8 @@ export default function Home() {
         >
           🌟
         </motion.div>
-        <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl">
-          !Kiddo Learn
+        <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl" dir="ltr">
+          Kiddo Learn!
         </h1>
         <p className="mt-2 font-display text-2xl text-primary" dir="rtl">לומדים בכיף</p>
         <p className="mt-4 font-body text-xl text-muted-foreground" dir="rtl">

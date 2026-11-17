@@ -93,8 +93,8 @@ export default function Reading() {
           <h2 className="font-display text-4xl font-bold text-foreground">
             !כל הכבוד
           </h2>
-          <p className="font-body text-2xl text-muted-foreground">
-            Score: {score} / {shuffledSentences.length} ⭐
+          <p className="font-body text-2xl text-muted-foreground" dir="rtl">
+            ניקוד: <span dir="ltr">{score} / {shuffledSentences.length}</span> ⭐
           </p>
           <div className="flex gap-2">
             {Array.from({ length: score }).map((_, i) => (
@@ -113,7 +113,7 @@ export default function Reading() {
             onClick={handleRestart}
             className="rounded-xl bg-primary px-8 py-3 font-display text-xl font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
           >
-            🔄 Try Again
+            🔄 נסו שוב
           </button>
         </motion.div>
       </div>
@@ -190,7 +190,7 @@ export default function Reading() {
                     disabled={!typed.trim()}
                     className="rounded-xl bg-primary px-6 py-2.5 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105 disabled:opacity-50"
                   >
-                    Check ✓
+                    בדיקה ✓
                   </button>
                 )}
               </div>
@@ -234,7 +234,7 @@ export default function Reading() {
                   onClick={handleNext}
                   className="min-h-11 rounded-xl bg-primary px-6 py-2 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
                 >
-                  Next ▶
+                  הבא ◀
                 </button>
               </motion.div>
             )}

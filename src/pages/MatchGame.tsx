@@ -166,7 +166,7 @@ function MatchBoard() {
       </CollapsibleSection>
 
       {/* Stats bar */}
-      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4">
+      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4" dir="rtl">
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
           ניקוד: <span className="font-bold text-primary">{score}</span>
         </p>
@@ -208,7 +208,7 @@ function MatchBoard() {
               onClick={handleNextRound}
               className="rounded-xl bg-card px-6 py-3 font-body font-bold text-primary shadow-md transition-transform hover:scale-105"
             >
-              <span dir="rtl">▶ סיבוב הבא</span>
+              <span dir="rtl">סיבוב הבא ◀</span>
             </button>
           </motion.div>
         )}

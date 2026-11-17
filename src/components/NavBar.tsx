@@ -202,6 +202,7 @@ export default function NavBar() {
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="overflow-hidden border-t border-border bg-card sm:hidden"
+            dir="rtl"
           >
             <div className="flex flex-col gap-1 px-4 py-3">
               {/* The current Subject's hub */}

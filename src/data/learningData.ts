@@ -124,10 +124,10 @@ export const vocabularyWords: VocabWord[] = [
   { english: "School", hebrew: "בית ספר", emoji: "🏫", category: "School", difficulty: "medium" },
   { english: "Pencil", hebrew: "עיפרון", emoji: "✏️", category: "School", difficulty: "medium" },
   { english: "Chair", hebrew: "כיסא", emoji: "🪑", category: "School", difficulty: "hard" },
-  { english: "Table", hebrew: "שולחן", emoji: "🪵", category: "School", difficulty: "hard" },
+  { english: "Table", hebrew: "שולחן", emoji: "", category: "School", difficulty: "hard" },
   { english: "Clock", hebrew: "שעון", emoji: "🕐", category: "School", difficulty: "hard" },
   { english: "Computer", hebrew: "מחשב", emoji: "💻", category: "School", difficulty: "expert" },
-  { english: "Eraser", hebrew: "מחק", emoji: "🧹", category: "School", difficulty: "hard" },
+  { english: "Eraser", hebrew: "מחק", emoji: "", category: "School", difficulty: "hard" },
   { english: "Paper", hebrew: "נייר", emoji: "📄", category: "School", difficulty: "medium" },
   { english: "Student", hebrew: "תלמיד", emoji: "🧑‍🎓", category: "School", difficulty: "hard" },
   // Nature (10)
@@ -156,10 +156,10 @@ export const vocabularyWords: VocabWord[] = [
   { english: "Phone", hebrew: "טלפון", emoji: "📱", category: "Home", difficulty: "hard" },
   { english: "Lamp", hebrew: "מנורה", emoji: "💡", category: "Home", difficulty: "hard" },
   { english: "Garden", hebrew: "גינה", emoji: "🌻", category: "Home", difficulty: "expert" },
-  { english: "Shoe", hebrew: "נעל", emoji: "👟", category: "Home", difficulty: "medium" },
-  { english: "Hat", hebrew: "כובע", emoji: "🎩", category: "Home", difficulty: "medium" },
-  { english: "Shirt", hebrew: "חולצה", emoji: "👕", category: "Home", difficulty: "hard" },
-  { english: "Dress", hebrew: "שמלה", emoji: "👗", category: "Home", difficulty: "hard" },
+  { english: "Shoe", hebrew: "נעל", emoji: "👟", category: "Clothes", difficulty: "medium" },
+  { english: "Hat", hebrew: "כובע", emoji: "🎩", category: "Clothes", difficulty: "medium" },
+  { english: "Shirt", hebrew: "חולצה", emoji: "👕", category: "Clothes", difficulty: "hard" },
+  { english: "Dress", hebrew: "שמלה", emoji: "👗", category: "Clothes", difficulty: "hard" },
   // Numbers (8)
   { english: "One", hebrew: "אחד", emoji: "1️⃣", category: "Numbers", difficulty: "easy" },
   { english: "Two", hebrew: "שניים", emoji: "2️⃣", category: "Numbers", difficulty: "easy" },
@@ -186,7 +186,7 @@ export const vocabularyWords: VocabWord[] = [
   { english: "Dance", hebrew: "לרקוד", emoji: "💃", category: "Actions", difficulty: "hard" },
   { english: "Cook", hebrew: "לבשל", emoji: "👨‍🍳", category: "Actions", difficulty: "hard" },
   { english: "Draw", hebrew: "לצייר", emoji: "🎨", category: "Actions", difficulty: "medium" },
-  // Clothes (8)
+  // Clothes (12)
   { english: "Pants", hebrew: "מכנסיים", emoji: "👖", category: "Clothes", difficulty: "medium" },
   { english: "Socks", hebrew: "גרביים", emoji: "🧦", category: "Clothes", difficulty: "hard" },
   { english: "Coat", hebrew: "מעיל", emoji: "🧥", category: "Clothes", difficulty: "hard" },
@@ -194,7 +194,7 @@ export const vocabularyWords: VocabWord[] = [
   { english: "Watch", hebrew: "שעון יד", emoji: "⌚", category: "Clothes", difficulty: "hard" },
   { english: "Scarf", hebrew: "צעיף", emoji: "🧣", category: "Clothes", difficulty: "expert" },
   { english: "Boots", hebrew: "מגפיים", emoji: "🥾", category: "Clothes", difficulty: "expert" },
-  { english: "Cap", hebrew: "כיפה", emoji: "🧢", category: "Clothes", difficulty: "medium" },
+  { english: "Cap", hebrew: "כובע מצחייה", emoji: "🧢", category: "Clothes", difficulty: "medium" },
   // Weather (6)
   { english: "Hot", hebrew: "חם", emoji: "🥵", category: "Weather", difficulty: "easy" },
   { english: "Cold", hebrew: "קר", emoji: "🥶", category: "Weather", difficulty: "easy" },

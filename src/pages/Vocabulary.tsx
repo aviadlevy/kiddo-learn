@@ -125,7 +125,7 @@ export default function Vocabulary() {
                           }}
                           className="mt-1 flex min-h-11 items-center gap-1 rounded-full bg-fun-blue px-4 py-1 text-sm font-bold text-card shadow transition-transform hover:scale-110"
                         >
-                          <Volume2 className="h-3.5 w-3.5" /> Listen
+                          <Volume2 className="h-3.5 w-3.5" /> השמעה
                         </button>
                       </motion.div>
                     )}

@@ -44,7 +44,7 @@ describe("A Child plays on a Parent Device", () => {
     const kv = memoryKV();
     const { parentCode } = await parentDevice(kv);
     reopenApp(kv, "/english");
-    expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
+    expect(await screen.findByText("Kiddo Learn!")).toBeTruthy();
     expect(screen.queryByText(/שלום Noa/)).toBeNull();
 
     await playAs("Noa");
@@ -173,12 +173,12 @@ describe("A Child plays on a Parent Device", () => {
     const { parentCode } = await parentDevice(kv);
     await callApi(kv)("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "Space", testDate: null, words: ["sun", "moon"] }) });
     reopenApp(kv, "/english");
-    expect(await screen.findByText("!Kiddo Learn")).toBeTruthy();
+    expect(await screen.findByText("Kiddo Learn!")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
 
     await playAs("Noa");
     await pickList("Space");
-    await waitFor(() => expect(screen.getByRole("status", { name: "Active List" }).textContent).toBe("📝 Practising: Space (2 words)"));
+    await waitFor(() => expect(screen.getByRole("status", { name: "Active List" }).textContent).toBe("📝 מתרגלים: Space (2 מילים)"));
     reopenApp(kv, "/vocabulary");
     expect(screen.getByText("Sun")).toBeTruthy();
     expect(screen.queryByText("Dog")).toBeNull();

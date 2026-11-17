@@ -24,12 +24,12 @@ describe("Reading", () => {
       const offered = sentence.options.map((o) => screen.queryByRole("button", { name: o })).filter(Boolean);
       expect(offered, sentence.sentence).toHaveLength(optionCount); // the answer + distractors, all authored for this sentence
       fireEvent.click(screen.getByRole("button", { name: sentence.missingWord }));
-      fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+      fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
       // The answered card animates out before the next sentence shows.
       if (i < readingSentences.length - 1) await waitFor(() => expect(shownSentence()).not.toBe(sentence));
     }
     const n = readingSentences.length;
-    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === `Score: ${n} / ${n} ⭐`)).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === `ניקוד: ${n} / ${n} ⭐`)).toBeTruthy();
   });
 
   it("reads the sentence aloud without saying the missing word", () => {

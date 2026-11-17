@@ -96,7 +96,7 @@ function playMatchRound() {
     fireEvent.click(screen.getByRole("button", { name: english }));
     fireEvent.click(screen.getByRole("button", { name: hebrew }));
   }
-  expect(screen.getByText("▶ סיבוב הבא")).toBeTruthy();
+  expect(screen.getByText("סיבוב הבא ◀")).toBeTruthy();
 }
 /** Lets the app's own short delays pass in real time (only Date is faked). */
 const pause = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
@@ -208,7 +208,7 @@ describe("Daily Activity", () => {
     await joinedDevice(server.fetchFn, childCode, "/match");
     server.state.now = false;
     playMatchRound();
-    fireEvent.click(screen.getByText("▶ סיבוב הבא"));
+    fireEvent.click(screen.getByText("סיבוב הבא ◀"));
     playMatchRound();
     // Reopened while still offline: the day's tally stays on the device.
     reopenApp(server.fetchFn, "/match");

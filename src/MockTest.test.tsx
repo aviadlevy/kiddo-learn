@@ -3,7 +3,7 @@ import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-libra
 import { memoryKV } from "../server/testServer";
 import { afterDelay, askedWord, childRow, countingFetch as serverFetch, createList, familyWithList, joinedDevice, listRow, mockTestTile, openDevice, pickList, progressListRow, reopenApp, savedMockTestCount, takeMockTest, tile } from "./test/familyApp";
 
-const trickyButton = () => screen.queryByRole("button", { name: /^🔁 Tricky words/ });
+const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים קשות/ });
 
 describe("Mock Test", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
@@ -46,7 +46,7 @@ describe("Mock Test", () => {
     // Tricky Practice isn't offered inside the Mock Test, only around it.
     expect(trickyButton()).toBeNull();
     fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
-    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים קשות (1)");
 
     // The Parent Device shows it in the Child's row, for their Active List.
     await joinedDevice(serverFetch(kv), parentCode, "/settings");

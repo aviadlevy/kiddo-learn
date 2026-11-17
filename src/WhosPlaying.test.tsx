@@ -50,7 +50,7 @@ async function setActiveList(kv: KV, parentCode: string, childId: string, listId
 
 const activeListBanner = () => screen.getByRole("status", { name: "Active List" }).textContent;
 const pickedList = () => within(screen.getByRole("group", { name: "Pick a list" })).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
-const trickyButton = () => screen.queryByRole("button", { name: /^🔁 Tricky words/ });
+const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים קשות/ });
 
 /** In Match, pairs an English Word with a wrong Hebrew one. */
 async function wrongPair(english: string, hebrew: string) {
@@ -102,7 +102,7 @@ describe("Who's playing", () => {
 
     await joinAs(kv, childCode, "Noa", "/english");
     expect(activeListBanner()).toContain("Animals");
-    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים קשות (1)");
 
     await switchTo("Tom");
     expect(activeListBanner()).toContain("Sky");

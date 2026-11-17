@@ -79,7 +79,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
           </p>
           {/* No help, whatever the Difficulty: the score should be honest. */}
           <SpellingRound key={index} word={word} help={false} canHear={false} onComplete={handleComplete}
-            nextLabel={isLast ? "🏁 סיום" : "▶ מילה הבאה"} onNext={handleNext} />
+            nextLabel={isLast ? "🏁 סיום" : "מילה הבאה ◀"} onNext={handleNext} />
         </>
       )}
     </div>
