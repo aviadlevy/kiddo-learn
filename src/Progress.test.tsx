@@ -285,7 +285,7 @@ describe("Problem Words", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 8, 10, 0));
   });
-  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
   it("lists the Words with the most Mistakes in the last 30 days, in English and Hebrew, marking those Tricky now", async () => {
     const kv = memoryKV();
@@ -319,20 +319,23 @@ describe("Problem Words", () => {
     fireEvent.click(screen.getByRole("button", { name: "חתול" }));
     await pause(850);
     // At Hard there's no letter-by-letter help, so a misspelled Word finishes as one wrong answer.
+    // With Math.random at 0, Spelling's shuffle of Dog, Cat, Sun asks Cat first, so Cat and Dog each get one Mistake.
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
     reopenApp(countingFetch(kv), "/spelling");
     setLevel("hard");
-    const misspelled = askedWord();
+    expect(askedWord()).toBe("Cat");
     spell(true);
+    random.mockRestore();
     await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/settings");
     await renameWord("Dog", "Puppy");
+    // The rename moves Dog's progress on the server; read Progress only once it has.
+    await settled(kv);
     reopenApp(countingFetch(kv), "/progress");
     await screen.findByRole("region", { name: "Problem Words" });
     // Renamed, Dog's Mistakes moved to Puppy's Tricky status but stay in the day's tally under "dog".
-    const hebrew: Record<string, string> = { Cat: "חתול", Sun: "שמש" };
-    const expected = misspelled === "Dog" ? ["dog×2"] : ["dog×1", `${misspelled} · ${hebrew[misspelled]}×1🔁`];
-    expect(problemRows().sort()).toEqual(expected.sort());
+    expect(problemRows().sort()).toEqual(["Cat · חתול×1🔁", "dog×1"].sort());
   });
 
   it("shows only the 10 Words with the most Mistakes", async () => {
