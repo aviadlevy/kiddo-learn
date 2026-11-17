@@ -36,19 +36,20 @@ export default function Letters() {
     recordRound("letters");
   };
 
-  // Difficulty affects what's shown:
-  // easy: letter + emoji + word
-  // medium: letter + emoji (no word on grid)
-  // hard: letter only (no emoji, no word until opened)
-  // expert: shuffled + letter only
+  // Difficulty affects what's shown, and Listen speaks only what's shown:
+  // easy: letter + emoji + word on the card
+  // medium: letter + emoji on the card; the word once opened
+  // hard: letter only on the card; emoji and word once opened
+  // expert: shuffled, letter only; once opened, emoji but no word
 
+  const showWordOnCard = difficulty === "easy";
   const showEmojiOnCard = difficulty === "easy" || difficulty === "medium";
   const showWordInModal = difficulty === "easy" || difficulty === "medium" || difficulty === "hard";
   const showEmojiInModal = true;
 
   useEffect(() => {
     if (selected) {
-      if (difficulty === "easy" || difficulty === "medium") {
+      if (showWordInModal) {
         speakLetterAndWord(selected.lower, selected.word);
       } else {
         speak(selected.lower);
@@ -81,6 +82,9 @@ export default function Letters() {
             {letter.upper}
             {showEmojiOnCard && (
               <span className="text-lg sm:text-xl">{letter.emoji}</span>
+            )}
+            {showWordOnCard && (
+              <span className="font-body text-[10px] leading-tight sm:text-xs">{letter.word}</span>
             )}
           </motion.button>
         ))}
@@ -119,7 +123,7 @@ export default function Letters() {
               )}
 
               <button
-                onClick={() => speakLetterAndWord(selected.lower, selected.word, 0.7)}
+                onClick={() => (showWordInModal ? speakLetterAndWord(selected.lower, selected.word, 0.7) : speak(selected.lower, 0.7))}
                 className="flex items-center gap-2 rounded-full bg-fun-blue px-5 py-2.5 font-body font-bold text-card shadow-md transition-transform hover:scale-105"
               >
                 <Volume2 className="h-5 w-5" />

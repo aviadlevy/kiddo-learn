@@ -80,7 +80,7 @@ describe("Word Games play All Words", () => {
   it("plays every Word at expert Difficulty", () => {
     localStorage.setItem("difficulty-level", "expert");
     renderApp("/vocabulary", memoryTransport().transport);
-    expect(screen.getAllByText("?")).toHaveLength(vocabularyWords.length);
+    expect(vocabularyWords.filter((w) => screen.queryAllByText(w.english, { exact: true }).length === 0)).toEqual([]);
   });
 });
 

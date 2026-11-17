@@ -113,7 +113,7 @@ An activity built on the fixed A–Z alphabet or fixed sentences, independent of
 _Avoid_: game (alone)
 
 **Difficulty**:
-Each Child's own level, kept on each device the Child plays on (a Play Device, or a Parent Device while the Child plays there): easy, medium, hard or expert. It sets how much help a Word Game gives (Clues, Hebrew, locked letters; on expert, Spelling is typed with no letter tiles). On All Words it also filters what Vocabulary, Match and Memory play: each level adds its Words to those of the levels below, and a Word with no level counts as easy. An Active List always plays every Word, and Spelling and the Mock Test are never filtered.
+Each Child's own level, kept on each device the Child plays on (a Play Device, or a Parent Device while the Child plays there): easy, medium, hard or expert. It sets how much help a Word Game or Letters gives (Clues, Hebrew, locked letters; on expert, Spelling is typed with no letter tiles). In Letters, easy shows each letter's word on its card, medium hides it until the card is opened, hard also hides the emoji, and expert shuffles the letters and never shows or speaks the word. In Vocabulary, hard and expert show the same card, just the English Word, with its Clue and Hebrew once turned: expert differs only in the Words it plays. On All Words it also filters what Vocabulary, Match and Memory play: each level adds its Words to those of the levels below, and a Word with no level counts as easy. An Active List always plays every Word, and Spelling and the Mock Test are never filtered.
 _Avoid_: level
 
 ## Progress

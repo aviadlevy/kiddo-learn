@@ -27,10 +27,10 @@ export default function Vocabulary() {
   // Difficulty affects card display:
   // easy: emoji visible, hebrew shown on flip
   // medium: emoji visible, no hebrew hint (must remember)
-  // hard: no emoji on card, shows on flip
-  // expert: no emoji, no hebrew, just english word — flip to reveal all
+  // hard: just the english word on the card; emoji and hebrew on flip
+  // expert: same cards as hard; it differs only in its Words (on All Words it adds the expert ones)
   const showEmojiDefault = difficulty === "easy" || difficulty === "medium";
-  const showHebrewOnFlip = difficulty === "easy" || difficulty === "hard";
+  const showHebrewOnFlip = difficulty !== "medium";
 
   const toggleFlip = (word: string) => {
     if (!flipped.has(word)) recordRound("vocabulary");
@@ -101,14 +101,9 @@ export default function Vocabulary() {
                     <Clue word={word} emojiClass="text-5xl" hebrewClass="font-body text-2xl font-bold" />
                   )}
 
-                  {/* Word: show question mark in expert when not flipped */}
-                  {difficulty === "expert" && !isFlipped ? (
-                    <span className="font-display text-3xl font-bold text-muted-foreground">?</span>
-                  ) : (
-                    <span className="font-display text-xl font-bold">
-                      {word.english}
-                    </span>
-                  )}
+                  <span className="font-display text-xl font-bold">
+                    {word.english}
+                  </span>
 
                   <AnimatePresence>
                     {isFlipped && (
@@ -119,11 +114,6 @@ export default function Vocabulary() {
                         className="flex flex-col items-center gap-1"
                       >
                         {showHebrewOnFlip && (
-                          <span className="font-body text-lg font-semibold text-accent-foreground" dir="rtl">
-                            {word.hebrew}
-                          </span>
-                        )}
-                        {difficulty === "expert" && (
                           <span className="font-body text-lg font-semibold text-accent-foreground" dir="rtl">
                             {word.hebrew}
                           </span>
