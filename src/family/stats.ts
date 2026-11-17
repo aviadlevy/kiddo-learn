@@ -34,9 +34,15 @@ export function lastDays(today: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => localDate(new Date(y, m - 1, d - (count - 1 - i), 12)));
 }
 
-/** Whether the Child played at all on a day: a finished round or an answer. */
+/** Whether the Child played at all on a day: a finished round or an answer, in English or Math. */
 export const playedOn = (day: DailyActivity | undefined) =>
-  !!day && (Object.values(day.rounds).some((n) => n > 0) || Object.values(day.levels).some((l) => l.answers > 0));
+  !!day &&
+  [
+    ...Object.values(day.rounds),
+    ...Object.values(day.levels).map((l) => l?.answers),
+    ...Object.values(day.math?.rounds ?? {}),
+    ...Object.values(day.math?.topics ?? {}).map((t) => t.answers),
+  ].some((n) => (n ?? 0) > 0);
 
 /** The 10 Words (by key) with the most Mistakes over `days`, most first, with their counts. */
 export function problemWords(activity: Record<string, DailyActivity>, days: string[]): [string, number][] {

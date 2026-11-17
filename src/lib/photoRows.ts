@@ -1,4 +1,5 @@
 import type { VocabWord } from "@/data/learningData";
+import { LATIN } from "@/family/rules";
 
 /** One word tesseract recognised in a photo, with its position in pixels. */
 export interface OcrWord {
@@ -17,7 +18,6 @@ export interface PhotoRow {
 }
 
 const MIN_CONFIDENCE = 60;
-const LATIN = /^[A-Za-z]+(?:['’-][A-Za-z]+)*$/;
 const HEBREW = /^[א-ת"'׳״]+$/;
 const EDGE_PUNCTUATION = /^[^\p{L}]+|[^\p{L}]+$/gu;
 

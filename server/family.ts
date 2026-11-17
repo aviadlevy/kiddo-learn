@@ -284,6 +284,16 @@ export async function setActiveList(request: Request, env: Env) {
   return json(200, await familyState(caller));
 }
 
+/**
+ * Whether the built-in Word keyed `key` was renamed, freeing its English for an added Word.
+ * shortcut: misses an added Word clashing with another built-in Word renamed onto its English; only a hand-made request does that, since the client refuses it.
+ */
+async function renamedAway(repo: FamilyRepository, index: string[], key: string) {
+  if (!index.includes(`edits:${key}`)) return false;
+  const edit = await repo.readWord(`edits:${key}`);
+  return !!edit && wordKey(edit.english) !== key;
+}
+
 /** PUT /api/family/words {kind, key, word}: Parent Code only; a null word deletes it. Each Word is its own item, so saves are last-save-wins per Word. */
 export async function writeWordBank(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
@@ -291,6 +301,9 @@ export async function writeWordBank(request: Request, env: Env) {
   const { kind, key, word } = readWordBankWrite(await readBody(request));
   const id = `${kind}:${key}`;
   const index = await repo.readWordIndex();
+  // The client keeps an edit only for a built-in Word, and an added Word only when no built-in Word goes by its English.
+  if (word && kind === "edits" && !BUILT_IN_KEYS.has(key)) throw new HttpError(400, "only a built-in Word can be edited");
+  if (word && kind === "added" && BUILT_IN_KEYS.has(key) && !(await renamedAway(repo, index, key))) throw new HttpError(409, "a built-in Word already has this English");
   // shortcut: like the list index, two Parents adding Words in the same instant can drop one index update.
   if (word) {
     if (!index.includes(id)) requireRoom(index.length, MAX_WORD_BANK_ENTRIES, "Word Bank entries");

@@ -402,9 +402,9 @@ describe("Math in Daily Activity", () => {
     await screen.findByRole("region", { name: "Math" });
     // First tries only: 20 answers, 3 of them wrong.
     expect(topicRows()).toEqual(["➕ חיבור וחיסור עד 10: 20 תשובות · 85% נכונות · 2 סיבובים"]);
-    // English's tally doesn't count Math.
-    const english = screen.getByRole("region", { name: "English" });
-    expect(within(within(english).getByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
+    // Today shows as played (the round 30 days back is outside the 14), but English's week tally doesn't count Math.
+    expect(daysPlayed()).toHaveLength(1);
+    expect(within(activity()).getByText("השבוע: אין תשובות באנגלית")).toBeTruthy();
   });
 
   it("a visit to the Clock Lesson counts as one round of it in Daily Activity", async () => {

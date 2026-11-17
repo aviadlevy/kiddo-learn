@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addRows, changeRow, reviewSave, shownRows } from "./lib/reviewRows";
+import { ENGLISH_ONLY, addRows, changeRow, reviewSave, shownRows } from "./lib/reviewRows";
 
 const bank = [{ english: "Dog", hebrew: "כלב", emoji: "🐶", category: "Animals" }];
 
@@ -21,5 +21,16 @@ describe("the review rows", () => {
   it("can't save a ticked row with no English", () => {
     const shown = shownRows(addRows([], [{ english: "", hebrew: "מחדד", ticked: true }], bank), bank);
     expect(reviewSave(shown, bank)).toEqual({ problem: expect.stringContaining("אנגלית") });
+  });
+
+  it("still saves a list holding a Word saved before the English rule, while it's left unchanged", () => {
+    const old = [...bank, { english: "R2D2", hebrew: "רובוט", emoji: "🤖", category: "Custom" }];
+    const shown = shownRows(addRows([], [{ english: "R2D2", hebrew: "", ticked: true }], old), old);
+    expect(reviewSave(shown, old)).toEqual({ words: ["r2d2"], newWords: [], editedWords: [] });
+  });
+
+  it.each(["כלב", "🐶", "R2D2"])("can't save a ticked row whose English (%s) isn't English letters", (english) => {
+    const shown = shownRows(addRows([], [{ english, hebrew: "כלב", ticked: true }], bank), bank);
+    expect(reviewSave(shown, bank)).toEqual({ problem: `"${english}": ${ENGLISH_ONLY}` });
   });
 });
