@@ -8,10 +8,12 @@ describe("learning data", () => {
     expect(dupes).toEqual([]);
   });
 
-  it("gives every word Hebrew, an emoji and a known category", () => {
+  it("gives every word Hebrew, an emoji (unless none fits) and a known category", () => {
+    // No emoji depicts these; their Clue shows the Hebrew instead.
+    const noEmojiFits = ["Eraser", "Table"];
     for (const w of vocabularyWords) {
       expect(w.hebrew, w.english).toBeTruthy();
-      expect(w.emoji, w.english).toBeTruthy();
+      expect(Boolean(w.emoji), w.english).toBe(!noEmojiFits.includes(w.english));
       expect(categoryLabels[w.category], `${w.english}: ${w.category}`).toBeTruthy();
     }
   });
