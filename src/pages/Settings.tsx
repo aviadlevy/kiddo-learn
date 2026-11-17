@@ -320,7 +320,7 @@ export default function Settings() {
                             value={editEmoji}
                             onChange={(e) => setEditEmoji(e.target.value)}
                             aria-label="Emoji"
-                            className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-center text-lg outline-none focus:ring-2 focus:ring-ring"
+                            className="min-h-11 w-20 rounded-lg border border-input bg-background px-2 py-1 text-center text-lg outline-none focus:ring-2 focus:ring-ring"
                           />
                         </div>
                         <div className="flex flex-wrap gap-1">
