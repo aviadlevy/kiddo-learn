@@ -1,6 +1,6 @@
 /** Reads and checks what a request sends, so the handlers only ever see well-formed values. */
 import { isDate } from "../src/family/dates";
-import { GAMES, GRADES, LEVELS, MAX_DAY_MISTAKES, wordKey, isGrade, type Grade } from "../src/family/rules";
+import { GAMES, GRADES, LEVELS, MAX_DAY_MISTAKES, wordKey, isEnglishWord, isGrade, type Grade } from "../src/family/rules";
 import { isPlainObject } from "../src/lib/isPlainObject";
 import { MATH_ROUND_IDS, TOPIC_IDS } from "../src/math/topicIds";
 import type { DailyActivity, Word, WordKind } from "./types";
@@ -120,6 +120,7 @@ function readWord(v: unknown): Word {
   const hebrew = trimmed(w.hebrew);
   const category = trimmed(w.category);
   if (!english || english.length > MAX_WORD) throw new HttpError(400, `english must be 1-${MAX_WORD} characters`);
+  if (!isEnglishWord(english)) throw new HttpError(400, "english must be English letters, with a space, ' or - between them");
   if (!hebrew || hebrew.length > MAX_HEBREW) throw new HttpError(400, `hebrew must be 1-${MAX_HEBREW} characters`);
   if (typeof w.emoji !== "string" || w.emoji.length > MAX_EMOJI) throw new HttpError(400, `emoji must be text of up to ${MAX_EMOJI} characters`);
   if (!category || category.length > MAX_CATEGORY) throw new HttpError(400, `category must be 1-${MAX_CATEGORY} characters`);

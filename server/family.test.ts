@@ -556,10 +556,49 @@ describe("Word Bank API", () => {
     ["an unknown kind", "other", "rocket", rocket],
     ["a key that is not lowercased", "edits", "Dog", rocket],
     ["an over-long English", "added", "x".repeat(61), { ...rocket, english: "x".repeat(61) }],
+    ["a Hebrew English", "added", "כלב", { ...rocket, english: "כלב" }],
+    ["an emoji English", "added", "🐶", { ...rocket, english: "🐶" }],
+    ["an English mixing in an emoji", "added", "dog🐶", { ...rocket, english: "Dog🐶" }],
+    ["an English with digits", "added", "r2d2", { ...rocket, english: "R2D2" }],
+    ["an English with punctuation", "added", "rocket!", { ...rocket, english: "Rocket!" }],
+    ["an English with two spaces between words", "added", "space  ship", { ...rocket, english: "Space  ship" }],
+    ["a built-in Word edited to a non-English name", "edits", "dog", { ...rocket, english: "כלב" }],
+    ["an edit to a key that isn't a built-in Word", "edits", "notaword", { ...rocket, english: "Notaword" }],
   ])("rejects a Word with %s", async (_, kind, key, word) => {
     const { api, parentCode, read } = await setup();
     expect((await api("PUT", "/api/family/words", { code: parentCode, body: write(kind, key, word) })).status).toBe(400);
     expect(await read()).toEqual({ added: {}, edits: {} });
+  });
+
+  it("accepts English with a space, an apostrophe or a hyphen inside", async () => {
+    const { api, parentCode, read } = await setup();
+    for (const english of ["Space Ship", "Don't", "X-ray"]) {
+      const word = { ...rocket, english };
+      expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", english.toLowerCase(), word) })).status).toBe(200);
+    }
+    expect(Object.keys((await read()).added)).toEqual(["space ship", "don't", "x-ray"]);
+  });
+
+  it("refuses adding a Word a built-in Word already goes by, until that built-in Word is renamed", async () => {
+    const { api, parentCode, read } = await setup();
+    const dog = { english: "Dog", hebrew: "כלבלב", emoji: "🐕", category: "Animals" };
+    const res = await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "dog", dog) });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("a built-in Word already has this English");
+    expect(await read()).toEqual({ added: {}, edits: {} });
+
+    // An edit that keeps the built-in Word's English still holds it.
+    await api("PUT", "/api/family/words", { code: parentCode, body: write("edits", "dog", { ...dog, hebrew: "כלב" }) });
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "dog", dog) })).status).toBe(409);
+
+    const puppy = { english: "Puppy", hebrew: "כלב", emoji: "🐶", category: "Animals" };
+    await api("PUT", "/api/family/words", { code: parentCode, body: write("edits", "dog", puppy) });
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "dog", dog) })).status).toBe(200);
+  });
+
+  it("still deletes an edit to a key that isn't a built-in Word, so one saved before can be cleared", async () => {
+    const { api, parentCode } = await setup();
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("edits", "notaword", null) })).status).toBe(200);
   });
 
   describe("renaming carries the Child's progress over", () => {
@@ -953,6 +992,8 @@ describe("Daily Activity API", () => {
 describe("Family size limits", () => {
   // Every Family read touches each list, Word and progress item, so KV's per-request operation limit caps them.
   const word = (english: string) => ({ english, hebrew: "מילה", emoji: "", category: "Custom" });
+  /** The `i`th of many distinct English Words, in letters only: "wa", "wb", … */
+  const nth = (i: number) => `w${i.toString(26).replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 26)))}`;
 
   it("refuses a Word List past 100", async () => {
     const api = callApi(memoryKV());
@@ -966,24 +1007,24 @@ describe("Family size limits", () => {
     const api = callApi(memoryKV());
     const { parentCode } = await createFamily(api);
     const put = (key: string, w: object | null) => api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key, word: w }) });
-    for (let i = 0; i < 300; i++) expect((await put(`w${i}`, word(`w${i}`))).status).toBe(200);
+    for (let i = 0; i < 300; i++) expect((await put(nth(i), word(nth(i)))).status).toBe(200);
     expect((await put("one more", word("one more"))).status).toBe(413);
-    expect((await put("w0", { ...word("w0"), hebrew: "אחרת" })).status).toBe(200);
-    expect((await put("w0", null)).status).toBe(200);
+    expect((await put(nth(0), { ...word(nth(0)), hebrew: "אחרת" })).status).toBe(200);
+    expect((await put(nth(0), null)).status).toBe(200);
   });
 
   it("refuses progress on a new Word past 400, but still updates Words that have some", async () => {
     const api = callApi(memoryKV());
     const { parentCode, childCode } = await createFamily(api);
     for (let i = 0; i < 300; i++) {
-      await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key: `w${i}`, word: word(`w${i}`) }) });
+      await api("PUT", "/api/family/words", { code: parentCode, body: JSON.stringify({ kind: "added", key: nth(i), word: word(nth(i)) }) });
     }
     const answer = (w: string) => api("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ word: w, correctStreak: 0 }) });
-    for (let i = 0; i < 300; i++) await answer(`w${i}`);
+    for (let i = 0; i < 300; i++) await answer(nth(i));
     const builtIn = vocabularyWords.map((w) => w.english);
     for (const english of builtIn.slice(0, 100)) expect((await answer(english)).status).toBe(204);
     expect((await answer(builtIn[100])).status).toBe(413);
-    expect((await answer("w0")).status).toBe(204);
+    expect((await answer(nth(0))).status).toBe(204);
   });
 });
 

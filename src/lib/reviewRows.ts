@@ -1,6 +1,9 @@
 /** The review screen's rows and the rules for editing and saving them. Pure functions only. */
 import type { VocabWord } from "@/data/learningData";
-import { wordKey } from "@/family/rules";
+import { isEnglishWord, wordKey } from "@/family/rules";
+
+/** What the Parent sees when a Word's English isn't English. */
+export const ENGLISH_ONLY = "האנגלית צריכה להיות באותיות באנגלית בלבד (אפשר רווח, ' או -)";
 
 /** One candidate Word on the review screen. Ticking, typing and photos all produce these. */
 export interface ReviewRow {
@@ -113,8 +116,14 @@ export function addRows(rows: ReviewRow[], incoming: IncomingRow[], bank: VocabW
 export function reviewSave(rows: ShownRow[], bank: VocabWord[]): ReviewSave | { problem: string } {
   const ticked = rows.filter((r) => r.ticked).map((r) => ({ ...r, english: cleanEnglish(r.english), hebrew: r.hebrew.trim(), emoji: r.emoji.trim() }));
   if (ticked.some((r) => !r.english)) return { problem: "מלאו אנגלית לכל שורה מסומנת" };
-  if (ticked.some((r) => !r.hebrew)) return { problem: "מלאו עברית לכל מילה מסומנת" };
   const known = byKey(bank);
+  // Only the rows saving would write: a Word saved before this rule can stay in a list until it's changed.
+  const notEnglish = ticked.find((r) => {
+    const w = known.get(wordKey(r.english));
+    return (!w || w.hebrew !== r.hebrew || w.emoji !== r.emoji) && !isEnglishWord(r.english);
+  });
+  if (notEnglish) return { problem: `"${notEnglish.english}": ${ENGLISH_ONLY}` };
+  if (ticked.some((r) => !r.hebrew)) return { problem: "מלאו עברית לכל מילה מסומנת" };
   const words = [...new Set(ticked.map((r) => wordKey(r.english)))];
   const first = (key: string) => ticked.find((r) => wordKey(r.english) === key)!;
   const toWord = (r: ReviewRow): VocabWord => ({ english: r.english, hebrew: r.hebrew, emoji: r.emoji, category: r.category });
