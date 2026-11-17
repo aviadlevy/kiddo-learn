@@ -27,7 +27,7 @@ export default function ActiveListBanner({ offerTrickyPractice = true }: { offer
       {activeList && offerTrickyPractice && trickyWords.length > 0 && (
         <button onClick={toggleTrickyPractice} aria-pressed={trickyPractice} dir="rtl"
           className={`min-h-11 rounded-2xl px-4 py-2 font-display font-bold shadow-md sm:py-3 ${trickyPractice ? "bg-fun-orange text-card" : "bg-card text-foreground"}`}>
-          {`🔁 מילים לחזרה (${trickyWords.length})`}
+          {`🔁 מילים מאתגרות (${trickyWords.length})`}
         </button>
       )}
     </div>

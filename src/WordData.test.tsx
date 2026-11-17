@@ -24,8 +24,8 @@ describe("Corrected built-in Words", () => {
     for (const english of ["cap", "shoe"]) await transport.saveProgress(childCode, childId, english, 0);
 
     await joinedDevice(kv, childCode, "/match");
-    const tricky = await screen.findByRole("button", { name: /^🔁 מילים לחזרה/ });
-    expect(tricky.textContent).toBe("🔁 מילים לחזרה (2)");
+    const tricky = await screen.findByRole("button", { name: /^🔁 מילים מאתגרות/ });
+    expect(tricky.textContent).toBe("🔁 מילים מאתגרות (2)");
     fireEvent.click(tricky);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Dog" })).toBeNull());
     expect(screen.getByRole("button", { name: "Cap" })).toBeTruthy();

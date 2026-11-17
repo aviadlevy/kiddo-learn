@@ -19,7 +19,7 @@ function serverFetch(kv: KV): typeof fetch {
 
 /** The progress a Guest Device keeps, as the app reads it back from the device. */
 const guestProgress = () => createDeviceTransport(fakeFetch()).loadGuestProgress();
-const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים לחזרה/ });
+const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים מאתגרות/ });
 const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
 const hebrewOf = (english: string) => [...vocabularyWords, rocket].find((w) => w.english === english)!.hebrew;
 /** Pairs an English Word with a Hebrew one in Match. */
@@ -56,7 +56,7 @@ describe("Mistakes and Tricky Words", () => {
     expect(trickyButton()).toBeNull();
 
     await pair("Dog", "חתול");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
 
     await joinedDevice(serverFetch(kv), parentCode, "/progress");
     expect(progressListRow("Test").textContent).toMatch(/🔁 1/);
@@ -86,7 +86,7 @@ describe("Mistakes and Tricky Words", () => {
     nextMatchRound();
     await pair("Dog", "חתול");
     await pair("Dog", "כלב");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("several wrong letters in one Spelling round count as one Mistake", async () => {
@@ -102,7 +102,7 @@ describe("Mistakes and Tricky Words", () => {
     for (const letter of word) fireEvent.click(tile(letter));
 
     expect(progressWrites).toMatchObject([{ word: word.toLowerCase(), correctStreak: 0 }]);
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("Tricky Practice plays only the Tricky Words", async () => {
@@ -111,7 +111,7 @@ describe("Mistakes and Tricky Words", () => {
     await joinedDevice(serverFetch(kv), childCode, "/match");
     await pair("Dog", "חתול");
     await pair("Cat", "שמש");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (2)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (2)");
 
     fireEvent.click(trickyButton()!);
     expect(screen.getAllByText(/^(Dog|Cat|Sun)$/).map((b) => b.textContent).sort()).toEqual(["Cat", "Dog"]);
@@ -147,7 +147,7 @@ describe("Mistakes and Tricky Words", () => {
     // A second right answer in a row clears Dog, leaving Animals with only Cat.
     await pair("Dog", hebrewOf("Dog"));
 
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (2)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (2)");
     expect(screen.queryByText(/צריך לפחות 2/)).toBeNull();
     expect(screen.getByRole("button", { name: /^All/ }).className).toMatch(/bg-primary/);
   });
@@ -201,7 +201,7 @@ describe("Mistakes and Tricky Words", () => {
     await waitFor(() => expect(progressListRow("Test").textContent).toMatch(/🔁 1/));
 
     await joinedDevice(serverFetch(kv), childCode, "/match");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("merging a Tricky Word onto a cleared one keeps it Tricky on the Play Device that cleared it", async () => {
@@ -223,7 +223,7 @@ describe("Mistakes and Tricky Words", () => {
     nextMatchRound();
     await pair("Cat", hebrewOf("Cat"));
     await waitFor(() => expect(progressWrites).toHaveLength(5));
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
 
     // Meanwhile a Parent renames Rocket onto Cat, which merges them: as the Settings editor does it.
     const { lists } = await (await api("GET", "/api/family", { code: parentCode })).json() as { lists: { id: string }[] };
@@ -233,7 +233,7 @@ describe("Mistakes and Tricky Words", () => {
 
     reopenApp(serverFetch(kv), "/match");
     await waitFor(() => expect(screen.queryByRole("status", { name: "רשימה פעילה" })?.textContent).toBe("📝 מתרגלים: Test (2 מילים)"));
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("renaming a Tricky Word on a Guest Device keeps it Tricky", async () => {
@@ -288,7 +288,7 @@ describe("Progress while the Play Device is offline", () => {
     // Reopening the app offline keeps what was played.
     reopenApp(flakyFetch, "/match");
     await pair("Cat", "שמש");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (2)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (2)");
     expect(progressWrites).toEqual([]);
 
     online = true;

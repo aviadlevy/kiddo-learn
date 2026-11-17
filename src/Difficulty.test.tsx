@@ -94,7 +94,7 @@ describe("Spelling at Expert", () => {
     expect(progressWrites).toMatchObject([{ word: word.toLowerCase(), correctStreak: 0 }]);
 
     // Tricky Practice asks for the same Word again.
-    fireEvent.click(screen.getByRole("button", { name: /^🔁 מילים לחזרה/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^🔁 מילים מאתגרות/ }));
     type(word);
     expect(screen.getByText("מצוין!")).toBeTruthy();
     await waitFor(() => expect(progressWrites).toContainEqual(expect.objectContaining({ word: word.toLowerCase(), correctStreak: 1 })));
@@ -191,7 +191,7 @@ describe("Memory pairs English Words with their Hebrew", () => {
     turn(0, pairOf0);
     expect(faceDown(cards()[0]) || faceDown(cards()[pairOf0])).toBe(false);
     expect(progressWrites).toEqual([]);
-    expect(screen.queryByRole("button", { name: /^🔁 מילים לחזרה/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^🔁 מילים מאתגרות/ })).toBeNull();
   });
 
   it("restarting while a matched pair is being checked starts a clean game that ends only when every pair is matched", async () => {
