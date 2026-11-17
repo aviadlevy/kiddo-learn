@@ -34,7 +34,7 @@ const levelName = (level: Level) => {
   return `${info.emoji} ${info.labelHe}`;
 };
 
-/** The last 14 days played, and this week's (the last 7 days') answers, games and levels. */
+/** The last 14 days played (English or Math), and this week's (the last 7 days') English answers, games and levels. */
 function ActivitySection({ activity, today }: { activity: Record<string, DailyActivity>; today: string }) {
   const days = lastDays(today, 14);
   const week = summaryOf(activity, days.slice(-7));
@@ -58,7 +58,7 @@ function ActivitySection({ activity, today }: { activity: Record<string, DailyAc
             })}
           </ol>
           <p className="font-semibold text-foreground">
-            {week.answers > 0 ? `השבוע: ${week.answers} תשובות · ${percent(week.correct, week.answers)} נכונות` : "השבוע: אין תשובות"}
+            {week.answers > 0 ? `השבוע: ${week.answers} תשובות · ${percent(week.correct, week.answers)} נכונות` : "השבוע: אין תשובות באנגלית"}
           </p>
           {week.topGames.length > 0 && (
             <p className="text-foreground">{`משחקים מובילים: ${week.topGames.map(([game, n]) => `${GAME_NAMES[game]} ×${n}`).join(" · ")}`}</p>
