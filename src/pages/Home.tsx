@@ -76,6 +76,7 @@ export default function Home() {
         animate={{ opacity: 1, y: 0 }}
         className="mb-12 text-center"
       >
+        {/* inline-block: the pulse scales only the star, not a full-width row that would push the page sideways. */}
         <motion.div
           className="mb-4 inline-block text-7xl"
           animate={{ scale: [1, 1.1, 1] }}

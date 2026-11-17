@@ -16,7 +16,8 @@ export default {
     extend: {
       // A phone held sideways: too short to stack the exercise over its answer.
       // low: a small phone, or one held sideways, where the number pad shrinks to fit under (or beside) the Exercise.
-      screens: { short: { raw: "(orientation: landscape) and (max-height: 500px)" }, low: { raw: "(max-height: 600px)" } },
+      // compact: an upright phone (e.g. 375×740), where Spelling's Clue shrinks so the letter tiles fit without scrolling.
+      screens: { short: { raw: "(orientation: landscape) and (max-height: 500px)" }, low: { raw: "(max-height: 600px)" }, compact: { raw: "(max-height: 760px)" } },
       fontFamily: {
         display: ["Fredoka", "sans-serif"],
         body: ["Nunito", "sans-serif"],

@@ -160,7 +160,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
         animate={{ opacity: 1, scale: 1 }}
         className="mb-8 flex flex-col items-center gap-3"
       >
-        <Clue word={word} emojiClass="text-8xl [@media(max-height:760px)]:text-6xl" hebrewClass="font-body text-5xl font-bold text-foreground" />
+        <Clue word={word} emojiClass="text-8xl compact:text-6xl" hebrewClass="font-body text-5xl font-bold text-foreground" />
 
         {/* Hebrew hint */}
         {word.emoji && (

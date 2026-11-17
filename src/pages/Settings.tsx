@@ -10,6 +10,9 @@ import FamilySection from "@/components/FamilySection";
 import ChildrenSection from "@/components/ChildrenSection";
 import WordListsSection from "@/components/WordListsSection";
 
+/** A 44px icon button, big enough for a finger. */
+const ICON_BUTTON = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5";
+
 const EMOJI_QUICK = ["📦", "🎈", "🏀", "🎸", "🌸", "🍕", "✈️", "🚗", "📱", "🎨", "💡", "🧸", "🐕", "🐱", "🐦", "🌳", "⭐", "❤️", "🎵", "🏠", "🍎", "🌈", "👨", "👩", "🧒", "✋", "👁️", "🦁", "🐘", "🎯", "🔥", "💎"];
 
 const NEW_CATEGORY_VALUE = "__new__";
@@ -175,7 +178,7 @@ export default function Settings() {
             <button
               key={e}
               onClick={() => setNewEmoji(e)}
-              className={`rounded-lg p-1.5 min-h-11 min-w-11 inline-flex items-center justify-center text-xl transition-all ${
+              className={`${ICON_BUTTON} text-xl transition-all ${
                 newEmoji === e ? "bg-primary/20 ring-2 ring-primary scale-110" : "bg-muted hover:bg-border"
               }`}
             >
@@ -376,14 +379,14 @@ export default function Settings() {
                       </div>
                       <button
                         onClick={() => speak(word.english)}
-                        className="rounded-lg p-1.5 min-h-11 min-w-11 inline-flex items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        className={`${ICON_BUTTON} text-muted-foreground transition-colors hover:bg-accent hover:text-foreground`}
                         title="השמע מילה"
                       >
                         <Volume2 className="h-4 w-4" />
                       </button>
                       {!readOnly && <button
                         onClick={() => startEdit(word)}
-                        className="rounded-lg p-1.5 min-h-11 min-w-11 inline-flex items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        className={`${ICON_BUTTON} text-muted-foreground transition-colors hover:bg-accent hover:text-foreground`}
                         title="ערוך מילה"
                         aria-label={`Edit ${word.english}`}
                       >
@@ -394,7 +397,7 @@ export default function Settings() {
                           onClick={() => remove(word.english)}
                           title="מחק מילה"
                           aria-label={`Delete ${word.english}`}
-                          className="rounded-lg p-1.5 min-h-11 min-w-11 inline-flex items-center justify-center text-destructive transition-colors hover:bg-destructive/10"
+                          className={`${ICON_BUTTON} text-destructive transition-colors hover:bg-destructive/10`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
