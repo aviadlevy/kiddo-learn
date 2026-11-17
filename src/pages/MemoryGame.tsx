@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { speak } from "@/lib/speech";
 import { RotateCcw, Trophy } from "lucide-react";
@@ -38,6 +38,8 @@ function MemoryBoard() {
   const [moves, setMoves] = useState(0);
   const [gameComplete, setGameComplete] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  // The pending match/mismatch check, cancelled on restart so it can't write into the new game.
+  const pendingCheck = useRef<ReturnType<typeof setTimeout>>();
   const { recordRound } = useFamily();
 
   const buildCards = useCallback((pairs: number) => {
@@ -49,6 +51,7 @@ function MemoryBoard() {
   }, [words]);
 
   const startGame = useCallback((pairs: number) => {
+    clearTimeout(pendingCheck.current);
     setPairCount(pairs);
     setCards(buildCards(pairs));
     setFlipped([]);
@@ -82,7 +85,7 @@ function MemoryBoard() {
 
       if (first.matchKey === second.matchKey && first.id !== second.id) {
         // Match found
-        setTimeout(() => {
+        pendingCheck.current = setTimeout(() => {
           // No other card can turn while this pair is checked, so `matched` is current here.
           const next = new Set([...matched, first.id, second.id]);
           setMatched(next);
@@ -95,7 +98,7 @@ function MemoryBoard() {
         }, 600);
       } else {
         // No match
-        setTimeout(() => {
+        pendingCheck.current = setTimeout(() => {
           setFlipped([]);
           setIsChecking(false);
         }, 900);
@@ -155,7 +158,7 @@ function MemoryBoard() {
           מהלכים: <span className="font-bold text-primary">{moves}</span>
         </p>
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
-          זוגות: <span className="font-bold text-primary">{matched.size / 2}</span> / {pairCount}
+          זוגות: <span dir="ltr"><span className="font-bold text-primary">{matched.size / 2}</span> / {pairCount}</span>
         </p>
         <button
           onClick={() => startGame(pairCount)}
