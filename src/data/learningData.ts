@@ -232,15 +232,16 @@ export interface ReadingSentence {
   options: string[];
 }
 
+// Each option set is the answer plus 5 distractors that never complete the sentence; Reading offers only these.
 export const readingSentences: ReadingSentence[] = [
-  { sentence: "The ___ is red.", hebrew: "ה___ אדום/אדומה.", missingWord: "apple", options: ["apple", "blue", "run", "big"] },
-  { sentence: "I have a big ___.", hebrew: "יש לי ___ גדול.", missingWord: "dog", options: ["dog", "run", "the", "is"] },
-  { sentence: "The cat is on the ___.", hebrew: "החתול על ה___.", missingWord: "table", options: ["table", "run", "blue", "eat"] },
-  { sentence: "She can ___ very fast.", hebrew: "היא יכולה ___ מהר מאוד.", missingWord: "run", options: ["run", "apple", "big", "red"] },
-  { sentence: "We go to ___ every day.", hebrew: "אנחנו הולכים ל___ כל יום.", missingWord: "school", options: ["school", "eat", "red", "cat"] },
-  { sentence: "The ___ is shining.", hebrew: "ה___ זורחת.", missingWord: "sun", options: ["sun", "dog", "run", "eat"] },
-  { sentence: "I like to ___ books.", hebrew: "אני אוהב/ת ___ ספרים.", missingWord: "read", options: ["read", "sun", "big", "cat"] },
-  { sentence: "My ___ is very nice.", hebrew: "ה___ שלי מאוד נחמד/ה.", missingWord: "friend", options: ["friend", "apple", "run", "blue"] },
-  { sentence: "The bird can ___.", hebrew: "הציפור יכולה ___.", missingWord: "fly", options: ["fly", "eat", "red", "big"] },
-  { sentence: "I ___ milk every morning.", hebrew: "אני ___ חלב כל בוקר.", missingWord: "drink", options: ["drink", "fly", "sun", "dog"] },
+  { sentence: "The ___ is red.", hebrew: "ה___ אדום/אדומה.", missingWord: "apple", options: ["apple", "run", "eat", "read", "sing", "swim"] },
+  { sentence: "I have a big ___.", hebrew: "יש לי ___ גדול.", missingWord: "dog", options: ["dog", "run", "eat", "is", "sing", "slowly"] },
+  { sentence: "The cat is on the ___.", hebrew: "החתול על ה___.", missingWord: "table", options: ["table", "happy", "eat", "sing", "read", "slowly"] },
+  { sentence: "She can ___ very fast.", hebrew: "היא יכולה ___ מהר מאוד.", missingWord: "run", options: ["run", "apple", "table", "red", "book", "happy"] },
+  { sentence: "We go to ___ every day.", hebrew: "אנחנו הולכים ל___ כל יום.", missingWord: "school", options: ["school", "red", "cat", "apple", "happy", "milk"] },
+  { sentence: "The ___ is shining.", hebrew: "ה___ זורחת.", missingWord: "sun", options: ["sun", "run", "eat", "read", "sing", "swim"] },
+  { sentence: "I like to ___ books.", hebrew: "אני אוהב/ת ___ ספרים.", missingWord: "read", options: ["read", "sun", "big", "cat", "red", "table"] },
+  { sentence: "My ___ is very nice.", hebrew: "ה___ שלי מאוד נחמד/ה.", missingWord: "friend", options: ["friend", "is", "eat", "happy", "sing", "slowly"] },
+  { sentence: "The bird can ___.", hebrew: "הציפור יכולה ___.", missingWord: "fly", options: ["fly", "red", "big", "table", "apple", "book"] },
+  { sentence: "I ___ milk every morning.", hebrew: "אני ___ חלב כל בוקר.", missingWord: "drink", options: ["drink", "sun", "dog", "table", "red", "book"] },
 ];
