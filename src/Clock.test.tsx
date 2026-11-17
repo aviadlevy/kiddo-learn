@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { cleanup, screen, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { openDevice } from "./test/familyApp";
 import { APPLE_HEBREW as HEBREW, installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
+import { SETTLE_MS } from "./pages/ClockLesson";
 
 let speech: FakeSpeech;
 beforeEach(() => {
@@ -12,7 +13,21 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   removeFakeSpeech();
+  vi.useRealTimers();
 });
+
+/**
+ * Opens the Clock Lesson from the hub. It says the time once the hands rest, so from here the clock is a test clock
+ * that moves only when the test moves it (see `rest`).
+ */
+async function openLesson() {
+  fireEvent.click(await screen.findByRole("link", { name: LESSON }));
+  vi.useFakeTimers();
+}
+
+/** Lets the hands rest long enough for the Clock Lesson to say the time. */
+// Round tests (no test clock) speak at once; there is nothing to wait for.
+const rest = () => { if (vi.isFakeTimers()) act(() => { vi.advanceTimersByTime(SETTLE_MS); }); };
 
 /** A Guest Device on the Math hub, playing Grade `letter`. */
 function guestMathHub(letter: string) {
@@ -24,7 +39,7 @@ const LESSON = /^[^א-ת]*השעון/;
 const hourHand = () => screen.getByRole("slider", { name: "מחוג השעות" });
 const minuteHand = () => screen.getByRole("slider", { name: "מחוג הדקות" });
 const shownTime = () => screen.getByRole("status", { name: "Time" }).textContent;
-const lastSpoken = () => speech.texts().slice(-1)[0];
+const lastSpoken = () => { rest(); return speech.texts().slice(-1)[0]; };
 const press = (hand: HTMLElement, key: string, times = 1) => { for (let i = 0; i < times; i++) fireEvent.keyDown(hand, { key }); };
 
 describe("The Clock Lesson", () => {
@@ -55,7 +70,7 @@ describe("The Clock Lesson", () => {
   it("moves the hour hand by whole hours, shows the time and says it in Hebrew", async () => {
     speech.voices = [HEBREW];
     guestMathHub("א׳");
-    fireEvent.click(await screen.findByRole("link", { name: LESSON }));
+    await openLesson();
     expect(shownTime()).toBe("12:00");
 
     press(hourHand(), "ArrowRight");
@@ -74,7 +89,7 @@ describe("The Clock Lesson", () => {
 
   it("by touch: near the centre at 12:00 grabs the short hand; the long hand goes the short way; touching the short hand keeps the hour", async () => {
     guestMathHub("א׳");
-    fireEvent.click(await screen.findByRole("link", { name: LESSON }));
+    await openLesson();
     // The face drawn 200px across at the page's corner, so pixels are clock-face units from (100, 100).
     const face = hourHand().closest("svg")!;
     face.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200 }) as DOMRect;
@@ -104,7 +119,7 @@ describe("The Clock Lesson", () => {
   it("moves the minute hand by five minutes, carrying the hour across 12; the hour hand keeps the minutes", async () => {
     speech.voices = [HEBREW];
     guestMathHub("א׳");
-    fireEvent.click(await screen.findByRole("link", { name: LESSON }));
+    await openLesson();
     press(hourHand(), "ArrowRight", 3);
 
     press(minuteHand(), "ArrowRight");
@@ -132,12 +147,42 @@ describe("The Clock Lesson", () => {
     expect(lastSpoken()).toBe("השעה חמישה לחמש");
   });
 
-  it("is silent without a Hebrew voice", async () => {
+  it("is silent without a Hebrew voice, and has no 🔇 then", async () => {
     guestMathHub("א׳");
-    fireEvent.click(await screen.findByRole("link", { name: LESSON }));
+    await openLesson();
     press(hourHand(), "ArrowRight");
+    rest();
     expect(shownTime()).toBe("1:00");
     expect(speech.spoken).toEqual([]);
+    expect(screen.queryByRole("switch", { name: "השתקת ההקראה" })).toBeNull();
+  });
+
+  it("says only where the hands stop, not every step on the way", async () => {
+    speech.voices = [HEBREW];
+    guestMathHub("א׳");
+    await openLesson();
+    press(minuteHand(), "ArrowRight", 6);
+    expect(speech.spoken).toEqual([]);
+    expect(lastSpoken()).toBe("השעה שתים עשרה וחצי");
+    expect(speech.texts()).toEqual(["השעה שתים עשרה וחצי"]);
+  });
+
+  it("keeps quiet with Math's 🔇 on, which it shares with the rounds", async () => {
+    speech.voices = [HEBREW];
+    guestMathHub("א׳");
+    await openLesson();
+    const mute = screen.getByRole("switch", { name: "השתקת ההקראה" });
+    press(hourHand(), "ArrowRight");
+    fireEvent.click(mute);
+    rest();
+    expect(mute.getAttribute("aria-checked")).toBe("true");
+    press(hourHand(), "ArrowRight");
+    rest();
+    expect(speech.spoken).toEqual([]);
+
+    fireEvent.click(mute);
+    press(hourHand(), "ArrowRight");
+    expect(lastSpoken()).toBe("השעה שלוש");
   });
 });
 
