@@ -117,6 +117,41 @@ describe("Mistakes and Tricky Words", () => {
     expect(screen.getAllByText(/^(Dog|Cat|Sun)$/).map((b) => b.textContent).sort()).toEqual(["Cat", "Dog"]);
   });
 
+  it("Match with only 1 Tricky Word keeps the Tricky Practice toggle and says why it can't play", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(serverFetch(kv), childCode, "/match");
+    await pair("Dog", hebrewOf("Cat"));
+    fireEvent.click(trickyButton()!);
+
+    expect(screen.getByText(/צריך לפחות 2 מילים מאתגרות/)).toBeTruthy();
+    expect(screen.queryByText(/הפעילו מילים בהגדרות/)).toBeNull();
+    fireEvent.click(trickyButton()!);
+    expect(trickyButton()?.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Dog" })).toBeTruthy();
+  });
+
+  it("in Tricky Practice, a picked category left with 1 Tricky Word falls back to all of them", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(serverFetch(kv), childCode, "/match");
+    await pair("Dog", hebrewOf("Cat"));
+    await pair("Cat", hebrewOf("Sun"));
+    await pair("Sun", hebrewOf("Dog"));
+    fireEvent.click(trickyButton()!);
+    fireEvent.click(screen.getByRole("button", { name: "קטגוריה" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Animals/ }));
+    await pair("Dog", hebrewOf("Dog"));
+    await pair("Cat", hebrewOf("Cat"));
+    nextMatchRound();
+    // A second right answer in a row clears Dog, leaving Animals with only Cat.
+    await pair("Dog", hebrewOf("Dog"));
+
+    expect(trickyButton()?.textContent).toBe("🔁 Tricky words (2)");
+    expect(screen.queryByText(/צריך לפחות 2/)).toBeNull();
+    expect(screen.getByRole("button", { name: /^All/ }).className).toMatch(/bg-primary/);
+  });
+
   it("picking another list ends Tricky Practice", async () => {
     const kv = memoryKV();
     const { childCode } = await familyWithList(serverFetch(kv), ["Dog", "Cat", "Sun"]);
