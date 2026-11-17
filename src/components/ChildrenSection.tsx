@@ -11,7 +11,7 @@ const CHILD_EMOJI = [DEFAULT_CHILD_EMOJI, "🦊", "🐼", "🐯", "🦁", "🐨"
 
 const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
-const smallButton = "rounded-lg bg-muted px-3 py-1.5 text-sm font-bold text-muted-foreground disabled:opacity-50";
+const smallButton = "min-h-11 rounded-lg bg-muted px-3 py-1.5 text-sm font-bold text-muted-foreground disabled:opacity-50";
 
 export const newChildDraft = (): ChildDraft => ({ nickname: "", emoji: DEFAULT_CHILD_EMOJI });
 
@@ -26,7 +26,7 @@ export function ChildFields({ id, label, draft, onChange }: { id: string; label:
         {CHILD_EMOJI.map((emoji) => (
           <button key={emoji} type="button" role="radio" aria-checked={draft.emoji === emoji} aria-label={emoji}
             onClick={() => onChange({ ...draft, emoji })}
-            className={`shrink-0 rounded-lg p-1.5 text-2xl ${draft.emoji === emoji ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted"}`}>
+            className={`min-h-11 min-w-11 shrink-0 rounded-lg p-1.5 text-2xl ${draft.emoji === emoji ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted"}`}>
             {emoji}
           </button>
         ))}
@@ -103,12 +103,12 @@ export default function ChildrenSection() {
               <div className="flex w-full flex-wrap items-center gap-3">
                 <select aria-label="רשימה פעילה" value={child.activeListId ?? ""} disabled={busy}
                   onChange={(e) => run(() => setActiveList(child.id, e.target.value || null))}
-                  className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground">
+                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground">
                   <option value="">🌍 כל המילים</option>
                   {wordLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
                 </select>
-                <label className="flex items-center gap-2 text-sm font-bold text-foreground">
-                  <input type="checkbox" checked={child.listLocked} disabled={busy} className="h-5 w-5"
+                <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-foreground">
+                  <input type="checkbox" checked={child.listLocked} disabled={busy} className="h-6 w-6"
                     onChange={(e) => run(() => setActiveList(child.id, child.activeListId, e.target.checked))} />
                   🔒 נעילת הרשימה הפעילה
                 </label>

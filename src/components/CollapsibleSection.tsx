@@ -29,10 +29,11 @@ export default function CollapsibleSection({
   }, [open, storageKey]);
 
   return (
-    <div className="mx-auto mb-4 max-w-md">
+    <div className="mx-auto mb-1 max-w-md sm:mb-4">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 font-body text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted"
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 font-body text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted"
       >
         <span>{label}</span>
         <ChevronDown

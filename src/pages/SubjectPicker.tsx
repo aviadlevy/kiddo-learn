@@ -14,7 +14,8 @@ export default function SubjectPicker() {
   return (
     <div className="container mx-auto px-4 py-12">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-12 text-center">
-        <motion.div className="mb-4 text-7xl" animate={{ scale: [1, 1.1, 1] }} transition={{ repeat: Infinity, duration: 2 }}>
+        {/* inline-block: the pulse scales only the star, not a full-width row that would push the page sideways. */}
+        <motion.div className="mb-4 inline-block text-7xl" animate={{ scale: [1, 1.1, 1] }} transition={{ repeat: Infinity, duration: 2 }}>
           🌟
         </motion.div>
         <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl">!Kiddo Learn</h1>

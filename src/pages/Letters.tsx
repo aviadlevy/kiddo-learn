@@ -149,19 +149,19 @@ export default function Letters() {
               role="dialog"
               aria-modal="true"
               aria-label={`האות ${selected.upper}`}
-              className="m-auto flex w-full max-w-sm flex-col items-center gap-6 rounded-3xl bg-card p-6 shadow-2xl sm:p-10 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-4"
+              className="m-auto flex w-full max-w-sm flex-col items-center gap-6 rounded-3xl bg-card p-6 shadow-2xl sm:p-10 short:gap-2 short:p-4"
               onClick={(e) => e.stopPropagation()}
               ref={dialog}
             >
               <div className="flex items-center gap-4">
-                <span className="font-display text-8xl font-bold text-primary [@media(max-height:480px)]:text-6xl">
+                <span className="font-display text-8xl font-bold text-primary short:text-6xl">
                   {selected.upper}
                 </span>
-                <span className="font-display text-8xl font-bold text-fun-pink [@media(max-height:480px)]:text-6xl">
+                <span className="font-display text-8xl font-bold text-fun-pink short:text-6xl">
                   {selected.lower}
                 </span>
               </div>
-              {showEmojiInModal && <span className="text-7xl [@media(max-height:480px)]:text-5xl">{selected.emoji}</span>}
+              {showEmojiInModal && <span className="text-7xl short:text-5xl">{selected.emoji}</span>}
               {showWordInModal && (
                 <p className="font-display text-3xl font-bold text-foreground">
                   {selected.word}
@@ -179,7 +179,7 @@ export default function Letters() {
               <div className="flex gap-2">
                 <button
                   onClick={() => show(Math.max(0, (selectedIdx ?? 0) - 1))}
-                  className="rounded-xl bg-muted px-3 py-2 font-body font-bold text-foreground transition-colors hover:bg-border"
+                  className="min-h-11 rounded-xl bg-muted px-3 py-2 font-body font-bold text-foreground transition-colors hover:bg-border"
                   disabled={selectedIdx === 0}
                 >
                   ◀ הקודם
@@ -187,13 +187,13 @@ export default function Letters() {
                 <button
                   autoFocus
                   onClick={close}
-                  className="rounded-xl bg-primary px-3 py-2 font-body font-bold text-primary-foreground"
+                  className="min-h-11 rounded-xl bg-primary px-3 py-2 font-body font-bold text-primary-foreground"
                 >
                   ✕ סגירה
                 </button>
                 <button
                   onClick={() => show(Math.min(displayLetters.length - 1, (selectedIdx ?? 0) + 1))}
-                  className="rounded-xl bg-muted px-3 py-2 font-body font-bold text-foreground transition-colors hover:bg-border"
+                  className="min-h-11 rounded-xl bg-muted px-3 py-2 font-body font-bold text-foreground transition-colors hover:bg-border"
                   disabled={selectedIdx === displayLetters.length - 1}
                 >
                   הבא ▶

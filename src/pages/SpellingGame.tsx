@@ -82,11 +82,11 @@ function SpellingBoard() {
   if (!current) return null;
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
+    <div className="container mx-auto px-4 pb-4 pt-2 sm:py-8">
+      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground compact:text-3xl">
         ✏️ Spelling Game
       </h1>
-      <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
+      <p className="mb-1 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
         אייתו את המילה לפי התמונה
       </p>
 
@@ -100,7 +100,7 @@ function SpellingBoard() {
             <button
               key={cat}
               onClick={() => handleCategoryChange(cat)}
-              className={`rounded-full px-4 py-2 font-body text-sm font-semibold transition-colors ${
+              className={`min-h-11 rounded-full px-4 py-2 font-body text-sm font-semibold transition-colors ${
                 category === cat
                   ? "bg-primary text-primary-foreground shadow-md"
                   : "bg-muted text-muted-foreground hover:bg-border"
@@ -113,7 +113,7 @@ function SpellingBoard() {
       </CollapsibleSection>
 
       {/* Stats bar */}
-      <div className="mx-auto mb-6 flex max-w-xl items-center justify-between rounded-2xl bg-card p-4 shadow-md">
+      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4">
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
           ניקוד: <span className="font-bold text-primary">{score}/{total}</span>
         </p>
@@ -122,7 +122,7 @@ function SpellingBoard() {
         </p>
         <button
           onClick={handleRestart}
-          className="flex items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 font-body text-sm font-bold text-muted-foreground transition-transform hover:scale-105"
+          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 font-body text-sm font-bold text-muted-foreground transition-transform hover:scale-105"
         >
           <RotateCcw className="h-4 w-4" />
           <span dir="rtl">התחל מחדש</span>

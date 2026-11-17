@@ -64,7 +64,7 @@ export default function Vocabulary() {
             <button
               key={cat}
               onClick={() => setCategory(cat)}
-              className={`rounded-full px-4 py-2 font-body font-semibold transition-colors ${
+              className={`min-h-11 rounded-full px-4 py-2 font-body font-semibold transition-colors ${
                 category === cat
                   ? "bg-primary text-primary-foreground shadow-md"
                   : "bg-muted text-muted-foreground hover:bg-border"
@@ -123,7 +123,7 @@ export default function Vocabulary() {
                             e.stopPropagation();
                             speak(word.english, 0.7);
                           }}
-                          className="mt-1 flex items-center gap-1 rounded-full bg-fun-blue px-3 py-1 text-sm font-bold text-card shadow transition-transform hover:scale-110"
+                          className="mt-1 flex min-h-11 items-center gap-1 rounded-full bg-fun-blue px-4 py-1 text-sm font-bold text-card shadow transition-transform hover:scale-110"
                         >
                           <Volume2 className="h-3.5 w-3.5" /> Listen
                         </button>

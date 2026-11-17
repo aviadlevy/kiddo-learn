@@ -79,7 +79,7 @@ function DesktopDropdown({ section, currentPath }: { section: NavSection; curren
     <div ref={ref} className="relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1 rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+        className={`flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
           hasActive
             ? "bg-primary text-primary-foreground"
             : "text-foreground hover:bg-muted"
@@ -105,7 +105,7 @@ function DesktopDropdown({ section, currentPath }: { section: NavSection; curren
                   key={item.path}
                   to={item.path}
                   onClick={() => setOpen(false)}
-                  className={`block rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                  className={`flex min-h-11 items-center rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
                     isActive
                       ? "bg-primary text-primary-foreground"
                       : "text-foreground hover:bg-muted"
@@ -136,7 +136,7 @@ export default function NavBar() {
     <nav className="sticky top-0 z-50 border-b border-border bg-card/90 shadow-sm backdrop-blur-md">
       <div className="container mx-auto flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-3">
-        <Link to="/" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
+        <Link to="/" className="flex min-h-11 items-center gap-2" onClick={() => setMobileOpen(false)}>
           <motion.span
             className="text-3xl"
             animate={{ rotate: [0, 10, -10, 0] }}
@@ -154,7 +154,7 @@ export default function NavBar() {
           {subject && (
             <Link
               to={subject.hub.path}
-              className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+              className={`relative flex min-h-11 items-center rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
                 location.pathname === subject.hub.path ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
               }`}
             >
@@ -172,7 +172,7 @@ export default function NavBar() {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                className={`relative flex min-h-11 items-center rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
                   isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
                 }`}
               >
@@ -184,9 +184,10 @@ export default function NavBar() {
 
         {/* Mobile hamburger */}
         <button
-          className="rounded-lg p-2 text-foreground transition-colors hover:bg-muted sm:hidden"
+          className="rounded-lg p-2.5 text-foreground transition-colors hover:bg-muted sm:hidden"
           onClick={() => setMobileOpen((v) => !v)}
           aria-label="Toggle menu"
+          aria-expanded={mobileOpen}
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
@@ -253,7 +254,7 @@ export default function NavBar() {
                                   key={item.path}
                                   to={item.path}
                                   onClick={() => setMobileOpen(false)}
-                                  className={`rounded-xl px-4 py-2.5 font-body text-sm font-semibold transition-colors ${
+                                  className={`flex min-h-11 items-center rounded-xl px-4 py-2.5 font-body text-sm font-semibold transition-colors ${
                                     isActive
                                       ? "bg-primary text-primary-foreground"
                                       : "text-foreground hover:bg-muted"

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, fireEvent } from "@testing-library/react";
 import App from "./App";
 
 const routes = ["/", "/english", "/math", "/letters", "/vocabulary", "/reading", "/memory", "/match", "/spelling", "/settings", "/nope"];
@@ -22,5 +22,18 @@ describe("every page renders", () => {
     const { getByRole, getByText } = render(<App />);
     expect(getByRole("heading", { level: 1 }).textContent).toContain("Kiddo Learn");
     expect(getByText("לומדים בכיף")).toBeTruthy();
+  });
+
+  it("the menu button and a collapsed section tell screen readers whether they are open", () => {
+    window.history.pushState({}, "", "/letters");
+    const { getByRole } = render(<App />);
+    const menu = getByRole("button", { name: "Toggle menu" });
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(menu);
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    const difficulty = getByRole("button", { name: "רמת קושי" });
+    expect(difficulty.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(difficulty);
+    expect(difficulty.getAttribute("aria-expanded")).toBe("true");
   });
 });

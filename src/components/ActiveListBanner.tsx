@@ -20,13 +20,13 @@ export default function ActiveListBanner({ offerTrickyPractice = true }: { offer
   };
 
   return (
-    <div className="mx-auto mb-4 flex max-w-md flex-col gap-2">
-      <p role="status" aria-label="Active List" className="rounded-2xl bg-primary/15 px-4 py-3 text-center font-display font-bold text-foreground">
+    <div className="mx-auto mb-2 flex max-w-md flex-col gap-2 sm:mb-4">
+      <p role="status" aria-label="Active List" className="rounded-2xl bg-primary/15 px-4 py-1.5 text-center font-display font-bold text-foreground sm:py-3">
         {`📝 Practising: ${activeList?.name ?? "All Words"} (${activeWords.length} words)${listLocked ? " 🔒" : ""}`}
       </p>
       {activeList && offerTrickyPractice && trickyWords.length > 0 && (
         <button onClick={toggleTrickyPractice} aria-pressed={trickyPractice}
-          className={`rounded-2xl px-4 py-3 font-display font-bold shadow-md ${trickyPractice ? "bg-fun-orange text-card" : "bg-card text-foreground"}`}>
+          className={`min-h-11 rounded-2xl px-4 py-2 font-display font-bold shadow-md sm:py-3 ${trickyPractice ? "bg-fun-orange text-card" : "bg-card text-foreground"}`}>
           {`🔁 Tricky words (${trickyWords.length})`}
         </button>
       )}

@@ -43,7 +43,7 @@ export default function Join() {
       ) : (
         <>
           <p role="alert" className="mb-4 font-bold text-destructive">{message}</p>
-          <Link to="/settings" className="text-primary underline">⚙️ להגדרות</Link>
+          <Link to="/settings" className="inline-flex min-h-11 items-center px-2 text-primary underline">⚙️ להגדרות</Link>
         </>
       )}
     </div>

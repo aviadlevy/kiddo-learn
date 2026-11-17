@@ -141,7 +141,7 @@ function MemoryBoard() {
           <button
             key={pairs}
             onClick={() => startGame(pairs)}
-            className={`rounded-xl px-4 py-2 font-body text-sm font-bold transition-all ${
+            className={`min-h-11 rounded-xl px-4 py-2 font-body text-sm font-bold transition-all ${
               pairCount === pairs
                 ? "bg-primary text-primary-foreground shadow-md scale-105"
                 : "bg-muted text-muted-foreground hover:bg-border"
@@ -162,7 +162,7 @@ function MemoryBoard() {
         </p>
         <button
           onClick={() => startGame(pairCount)}
-          className="flex items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 font-body text-sm font-bold text-muted-foreground transition-transform hover:scale-105"
+          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 font-body text-sm font-bold text-muted-foreground transition-transform hover:scale-105"
         >
           <RotateCcw className="h-4 w-4" />
           <span dir="rtl">התחל מחדש</span>

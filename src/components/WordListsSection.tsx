@@ -48,7 +48,7 @@ function saveDraft(draft: Draft | null) {
 
 const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const primaryButton = "rounded-xl bg-primary px-5 py-3 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
-const smallButton = "rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foreground disabled:opacity-50";
+const smallButton = "inline-flex min-h-11 items-center rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foreground disabled:opacity-50";
 
 /** Creates a Word List, or edits `list`, by ticking Words on the review screen, typing them one per line, or reading photos. */
 function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draft; onDone(): void }) {
