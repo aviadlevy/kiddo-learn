@@ -52,7 +52,7 @@ const smallButton = "rounded-lg bg-muted px-3 py-2 text-sm font-bold text-foregr
 
 /** Creates a Word List, or edits `list`, by ticking Words on the review screen, typing them one per line, or reading photos. */
 function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draft; onDone(): void }) {
-  const { words, saveWordList, addWords, editWord } = useFamily();
+  const { words, wordLists, saveWordList, addWords, editWord } = useFamily();
   const [name, setName] = useState(draft?.name ?? list?.name ?? "");
   const [testDate, setTestDate] = useState(draft?.testDate ?? list?.testDate ?? "");
   const [rows, setRows] = useState(() => draft?.rows ?? startRows(list?.words ?? [], words));
@@ -66,6 +66,8 @@ function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draf
   const shown = shownRows(rows, words);
   const outcome = reviewSave(shown, words);
   const problem = "problem" in outcome ? outcome.problem : null;
+  // Two lists with one name can't be told apart in the Active List picker.
+  const nameTaken = wordLists.some((l) => l.id !== list?.id && l.name.trim().toLowerCase() === name.trim().toLowerCase());
 
   /** Ticks each typed line's Word, adding a row for each one the review doesn't have yet. */
   const addTyped = () => {
@@ -113,6 +115,7 @@ function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draf
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           שם הרשימה
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="לדוגמה: מבחן 5 בנובמבר" className={fieldClass} />
+          {nameTaken && <span role="alert" className="font-bold text-destructive">כבר יש רשימה בשם הזה. בחרו שם אחר.</span>}
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
           תאריך מבחן (לא חובה)
@@ -140,7 +143,7 @@ function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draf
       {/* Stays in reach of the thumb while scrolling a long Word Bank. */}
       <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-border bg-card px-5 py-3">
         {problem && <p className="w-full text-sm font-bold text-destructive">{problem}</p>}
-        <button onClick={save} disabled={busy || !name.trim() || "problem" in outcome || outcome.words.length === 0} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
+        <button onClick={save} disabled={busy || !name.trim() || nameTaken || "problem" in outcome || outcome.words.length === 0} className={`flex-1 ${primaryButton}`}>שמירת הרשימה</button>
         <button onClick={onDone} disabled={busy} className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">ביטול</button>
       </div>
     </div>
