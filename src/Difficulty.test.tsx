@@ -193,6 +193,33 @@ describe("Memory pairs English Words with their Hebrew", () => {
     expect(screen.queryByRole("button", { name: /^🔁 Tricky words/ })).toBeNull();
   });
 
+  it("restarting while a matched pair is being checked starts a clean game that ends only when every pair is matched", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // the same deal every game, so a pair's cards stay put across the restart
+    await childAt("easy", "/memory", serverFetch(memoryKV()));
+    const partner: Record<string, string> = { Dog: "כלב", Cat: "חתול", "כלב": "Dog", "חתול": "Cat" };
+    const faces = revealAll().map((f) => lettersOf(f) || f);
+    const pairOf = (i: number) => faces.indexOf(partner[faces[i]]);
+    const counter = () => screen.getByText((_, el) => el?.getAttribute("dir") === "ltr" && /^\d+ \/ \d+$/.test(el.textContent!)).textContent;
+    const won = () => screen.queryByRole("button", { name: /שחקו שוב/ });
+
+    afterDelay(1000, () => {
+      fireEvent.click(cards()[0]);
+      fireEvent.click(cards()[pairOf(0)]);
+      fireEvent.click(screen.getByRole("button", { name: /התחל מחדש/ }));
+    });
+    expect(counter()).toBe("0 / 2");
+    expect(screen.getByText(/מהלכים:/).textContent).toBe("מהלכים: 0");
+    expect(cards().every(faceDown)).toBe(true);
+
+    const secondPair = [1, 2, 3].find((j) => j !== pairOf(0))!;
+    turn(0, pairOf(0));
+    expect(counter()).toBe("1 / 2");
+    expect(won()).toBeNull();
+    turn(secondPair, pairOf(secondPair));
+    expect(counter()).toBe("2 / 2");
+    expect(won()).not.toBeNull();
+  });
+
   it.each([["easy", true], ["medium", true], ["hard", false], ["expert", false]])("at %s, the English card shows its emoji: %s", async (level, emoji) => {
     await childAt(level as string, "/memory");
     const dog = revealAll().find((text) => lettersOf(text) === "Dog")!;
