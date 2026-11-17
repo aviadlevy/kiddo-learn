@@ -4,6 +4,7 @@ import App from "./App";
 import { VocabWord, getCategoryLabel, vocabularyWords } from "./data/learningData";
 import type { FamilyTransport } from "./family/transport";
 import type { WordBankDelta } from "./family/wordBank";
+import { ENGLISH_ONLY } from "./family/rules";
 
 // jsdom has no scrollIntoView; Settings calls it on a timer that can outlive a test.
 Element.prototype.scrollIntoView = () => {};
@@ -197,6 +198,22 @@ describe("Word Bank editing in Settings", () => {
     expect(hasRow("Rocket")).toBe(false);
     expect(within(row("Comet")).getByText("שביט")).toBeTruthy();
     expect(screen.getByText(String(vocabularyWords.length + 1))).toBeTruthy();
+  });
+
+  it("says inline, before saving, that a Word's English must be English letters", async () => {
+    const server = memoryTransport();
+    renderApp("/settings", server.transport);
+    fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
+    fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "כלב" } });
+    fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "כלב" } });
+    expect(screen.getByText(ENGLISH_ONLY)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /הוסף$/ }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: `Edit ${dog.english}` }));
+    fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: "🐶" } });
+    expect(screen.getAllByText(ENGLISH_ONLY)).toHaveLength(2);
+    expect((screen.getByRole("button", { name: /שמירה/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(server.saved()).toEqual({ added: [], edits: {} });
   });
 
   it("refuses to add a Word that is already in the Word Bank", async () => {

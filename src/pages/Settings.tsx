@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
 import { wordKey } from "@/family/wordBank";
+import { ENGLISH_ONLY, isEnglishWord } from "@/family/rules";
 import { familyErrorOf } from "@/family/transport";
 import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
@@ -83,9 +84,10 @@ export default function Settings() {
   };
 
   const effectiveCategory = isNewCategory ? newCustomCategory.trim() : newCategory;
+  const notEnglish = (english: string) => !!english.trim() && !isEnglishWord(english);
 
   const handleAdd = async () => {
-    if (!newEnglish.trim() || !newHebrew.trim() || !effectiveCategory) return;
+    if (!newEnglish.trim() || notEnglish(newEnglish) || !newHebrew.trim() || !effectiveCategory) return;
     const added = await run(() => addWords([{
       english: newEnglish.trim(),
       hebrew: newHebrew.trim(),
@@ -110,7 +112,7 @@ export default function Settings() {
   };
 
   const saveEdit = async (word: VocabWord) => {
-    if (!editEnglish.trim() || !editHebrew.trim()) return;
+    if (!editEnglish.trim() || notEnglish(editEnglish) || !editHebrew.trim()) return;
     const saved = await run(() => editWord(word.english, {
       english: editEnglish.trim(),
       hebrew: editHebrew.trim(),
@@ -142,6 +144,7 @@ export default function Settings() {
             placeholder="e.g. Flower"
             className="w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring"
           />
+          {notEnglish(newEnglish) && <p className="mt-1 font-body text-sm font-bold text-destructive" dir="rtl">{ENGLISH_ONLY}</p>}
         </div>
         <div>
           <label className="mb-1 block font-body text-sm font-semibold text-muted-foreground" dir="rtl">
@@ -223,7 +226,7 @@ export default function Settings() {
       <div className="mt-5 flex gap-3">
         <button
           onClick={handleAdd}
-          disabled={!newEnglish.trim() || !newHebrew.trim() || !effectiveCategory}
+          disabled={!newEnglish.trim() || notEnglish(newEnglish) || !newHebrew.trim() || !effectiveCategory}
           className="flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105 disabled:opacity-50"
         >
           <Check className="h-4 w-4" /> הוסף
@@ -337,6 +340,7 @@ export default function Settings() {
                           className="rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                           placeholder="English"
                         />
+                        {notEnglish(editEnglish) && <p className="font-body text-sm font-bold text-destructive" dir="rtl">{ENGLISH_ONLY}</p>}
                         <input
                           value={editHebrew}
                           onChange={(e) => setEditHebrew(e.target.value)}
@@ -347,7 +351,8 @@ export default function Settings() {
                         <div className="flex gap-2">
                           <button
                             onClick={() => saveEdit(word)}
-                            className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                            disabled={notEnglish(editEnglish)}
+                            className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50"
                           >
                             <Check className="h-3 w-3" /> שמירה
                           </button>

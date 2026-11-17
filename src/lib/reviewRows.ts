@@ -1,6 +1,6 @@
 /** The review screen's rows and the rules for editing and saving them. Pure functions only. */
 import type { VocabWord } from "@/data/learningData";
-import { wordKey } from "@/family/rules";
+import { ENGLISH_ONLY, isEnglishWord, wordKey } from "@/family/rules";
 
 /** One candidate Word on the review screen. Ticking, typing and photos all produce these. */
 export interface ReviewRow {
@@ -113,6 +113,8 @@ export function addRows(rows: ReviewRow[], incoming: IncomingRow[], bank: VocabW
 export function reviewSave(rows: ShownRow[], bank: VocabWord[]): ReviewSave | { problem: string } {
   const ticked = rows.filter((r) => r.ticked).map((r) => ({ ...r, english: cleanEnglish(r.english), hebrew: r.hebrew.trim(), emoji: r.emoji.trim() }));
   if (ticked.some((r) => !r.english)) return { problem: "מלאו אנגלית לכל שורה מסומנת" };
+  const notEnglish = ticked.find((r) => !isEnglishWord(r.english));
+  if (notEnglish) return { problem: `"${notEnglish.english}": ${ENGLISH_ONLY}` };
   if (ticked.some((r) => !r.hebrew)) return { problem: "מלאו עברית לכל מילה מסומנת" };
   const known = byKey(bank);
   const words = [...new Set(ticked.map((r) => wordKey(r.english)))];

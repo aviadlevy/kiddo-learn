@@ -38,6 +38,13 @@ export const TRICKY_CLEARED = 2;
 /** Word identity: the English, ignoring case. */
 export const wordKey = (english: string) => english.trim().toLowerCase();
 
+/** One Latin word, with an apostrophe or hyphen allowed inside it, e.g. "don't". */
+export const LATIN = /^[A-Za-z]+(?:['’-][A-Za-z]+)*$/;
+/** Whether a Word's English can be played: Latin words with single spaces between them, e.g. "Ice cream". */
+export const isEnglishWord = (english: string) => english.trim().split(/\s+/).every((w) => LATIN.test(w));
+/** What the Parent sees when a Word's English isn't English. */
+export const ENGLISH_ONLY = "האנגלית צריכה להיות באותיות באנגלית בלבד (אפשר רווח, ' או -)";
+
 /** Whether a Word with this many correct answers since its last Mistake is Tricky; undefined means it never had a Mistake. */
 export const isTrickyStreak = (streak: number | undefined) => streak !== undefined && streak < TRICKY_CLEARED;
 
