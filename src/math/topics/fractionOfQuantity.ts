@@ -1,5 +1,5 @@
-import { randomInt, type Topic } from "../exercise";
-import { spokenFraction } from "../fraction";
+import { pick, randomInt, type Topic } from "../exercise";
+import { reducedNumerators, spokenFraction } from "../fraction";
 
 /** Grade 4: n/d of a quantity that d divides, up to 60, so the answer is whole. */
 export const fractionOfQuantity: Topic = {
@@ -9,7 +9,7 @@ export const fractionOfQuantity: Topic = {
   kind: "number",
   generate(random) {
     const denominator = randomInt(random, 2, 10);
-    const numerator = randomInt(random, 1, denominator - 1);
+    const numerator = pick(random, reducedNumerators(denominator, denominator - 1));
     const quantity = denominator * randomInt(random, 1, Math.floor(60 / denominator));
     return {
       kind: "number",

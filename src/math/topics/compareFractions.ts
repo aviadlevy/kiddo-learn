@@ -1,33 +1,36 @@
 import { pick, randomInt, type Random, type Topic } from "../exercise";
-import { spokenFraction } from "../fraction";
+import { isReduced, reducedNumerators, spokenFraction } from "../fraction";
 
 /** [numerator, denominator]; a denominator of 1 is the whole number 1. */
 type Side = [number, number];
 
-/** The pairs Grade 4 compares without a common denominator. */
+/** A reduced numerator over d, from 1 to max (d/d included). */
+const pickNumerator = (random: Random, d: number, max: number) => pick(random, reducedNumerators(d, max));
+
+/** The pairs Grade 4 compares without a common denominator, each fraction reduced. */
 const PAIRS: ((random: Random) => [Side, Side])[] = [
   // Same denominator.
   (random) => {
     const d = randomInt(random, 2, 10);
-    return [[randomInt(random, 1, d), d], [randomInt(random, 1, d), d]];
+    return [[pickNumerator(random, d, d), d], [pickNumerator(random, d, d), d]];
   },
   // Same numerator, two different denominators.
   (random) => {
     const a = randomInt(random, 2, 10);
     const other = randomInt(random, 2, 9);
     const b = other >= a ? other + 1 : other;
-    const n = randomInt(random, 1, Math.min(a, b) - 1);
+    const n = pick(random, reducedNumerators(a, Math.min(a, b) - 1).filter((m) => isReduced(m, b)));
     return [[n, a], [n, b]];
   },
   // Against ½.
   (random) => {
     const d = randomInt(random, 3, 10);
-    return [[randomInt(random, 1, d - 1), d], [1, 2]];
+    return [[pickNumerator(random, d, d - 1), d], [1, 2]];
   },
   // Against 1, from below it to just above it.
   (random) => {
     const d = randomInt(random, 2, 10);
-    return [[randomInt(random, 1, d + 1), d], [1, 1]];
+    return [[pickNumerator(random, d, d + 1), d], [1, 1]];
   },
 ];
 

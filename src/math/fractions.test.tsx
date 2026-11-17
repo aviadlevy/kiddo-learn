@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { topicById, topicsForGrade } from "./catalogue";
 import { isCorrect, type ComparisonExercise, type FractionExercise, type NumberExercise } from "./exercise";
-import { spokenFraction } from "./fraction";
+import { isReduced, spokenFraction } from "./fraction";
 import ExerciseDisplay from "./ExerciseDisplay";
 import { draw } from "@/test/seededRandom";
 
@@ -103,17 +103,25 @@ describe("Compare fractions", () => {
   });
 });
 
+describe.each(["fraction-of-quantity", "compare-fractions"])("Fractions in %s", (id) => {
+  it("are shown reduced (d/d as the whole 1)", () => {
+    for (const e of draw(topicById(id)!.generate)) {
+      for (const [n, d] of fractions(e.show)) expect(isReduced(n, d), e.show).toBe(true);
+    }
+  });
+});
+
 describe("Add and subtract fractions", () => {
   const exercises = draw(topicById("add-subtract-fractions")!.generate) as FractionExercise[];
 
-  it("keeps the denominator, with a result between 0 and 1 and both + and − drawn", () => {
+  it("keeps the denominator, with a result above 0 and up to 1 and both + and − drawn", () => {
     for (const e of exercises) {
       expect(e.show).toMatch(/^\d+\/\d+ [+−] \d+\/\d+ = \?$/);
       const [[a, d], [b, d2]] = fractions(e.show);
       expect(d2).toBe(d);
       const result = e.show.includes("+") ? a + b : a - b;
       expect(e.answer).toEqual({ numerator: result, denominator: d });
-      expect(result >= 0 && result <= d).toBe(true);
+      expect(result > 0 && result <= d).toBe(true);
       expect(e.spoken).toMatch(HEBREW);
     }
     expect(new Set(exercises.map((e) => e.show.includes("+")))).toEqual(new Set([true, false]));

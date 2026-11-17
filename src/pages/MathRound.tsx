@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { topicsForGrade } from "@/math/catalogue";
-import { isCorrect, type Exercise, type Given, type Random, type Topic } from "@/math/exercise";
+import { drawRound, isCorrect, type Given, type Random, type Topic } from "@/math/exercise";
 import { useMathGrade } from "@/math/useMathGrade";
 import { useFamily } from "@/family/FamilyStore";
 import AnswerInput from "@/math/AnswerInput";
@@ -16,7 +16,7 @@ const PRAISE = "כל הכבוד";
 /** Wrong tries after which the right answer shows. */
 const TRIES = 2;
 
-const newRound = (topic: Topic, random: Random): Exercise[] => Array.from({ length: ROUND_LENGTH }, () => topic.generate(random));
+const newRound = (topic: Topic, random: Random) => drawRound(topic, random, ROUND_LENGTH);
 
 /** A Topic's round at /math/<topicId>; without a Grade, or for a Topic the Grade doesn't play, back to the Math hub. */
 export default function MathRound() {
