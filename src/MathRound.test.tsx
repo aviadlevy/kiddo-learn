@@ -60,7 +60,8 @@ describe("A word-problem round", () => {
       // Every answer is at least 1, so 0 is wrong: two misses reveal the answer.
       answer(0);
       answer(0);
-      expect(Number(within(pad()).getByRole("status", { name: "תשובה" }).textContent)).toBeGreaterThan(0);
+      // Answers of 1,000 and up show a thousands separator.
+      expect(Number(within(pad()).getByRole("status", { name: "תשובה" }).textContent!.replaceAll(",", ""))).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
     }
     expect(screen.getByRole("status", { name: "סיכום סיבוב" }).textContent).toContain("0 / 10");
