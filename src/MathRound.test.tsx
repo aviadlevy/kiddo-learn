@@ -61,7 +61,7 @@ describe("A word-problem round", () => {
       answer(0);
       answer(0);
       // Answers of 1,000 and up show a thousands separator.
-      expect(Number(within(pad()).getByRole("status", { name: "תשובה" }).textContent!.replaceAll(",", ""))).toBeGreaterThan(0);
+      expect(Number(within(pad()).getByRole("status", { name: "תשובה" }).textContent!.replace(/,/g, ""))).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole("button", { name: /הבא/ }));
     }
     expect(screen.getByRole("status", { name: "סיכום סיבוב" }).textContent).toContain("0 / 10");
