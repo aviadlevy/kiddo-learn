@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Volume2 } from "lucide-react";
 import type { VocabWord } from "@/data/learningData";
@@ -40,6 +40,16 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
   // Per-slot feedback with help: "correct" | "wrong" | null
   const [slotFeedback, setSlotFeedback] = useState<(string | null)[]>(() => new Array(answer.length).fill(null));
 
+  // With help, a wrong letter shows for a moment before it is taken back: its slot and the pending take-back.
+  const takingBack = useRef<{ slot: number; timer: number } | null>(null);
+  useEffect(() => () => window.clearTimeout(takingBack.current?.timer), []);
+  // Just under the result panel. Layout ignores the panel's grow-in scale, so this is where its full size ends.
+  const resultEnd = useRef<HTMLDivElement>(null);
+  // On a phone the result and its next button can sit below the fold.
+  useEffect(() => {
+    if (showResult) resultEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [showResult]);
+
   const noteWrongLetter = () => {
     if (madeMistake) return;
     setMadeMistake(true);
@@ -73,32 +83,43 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
     if (showResult) return;
     if (usedIndices.has(scrambledIndex)) return;
 
-    const nextEmptySlot = placed.indexOf(null);
+    // A wrong letter still showing is taken back now, so a fast tap lands in its slot rather than after it.
+    const back = takingBack.current?.slot;
+    window.clearTimeout(takingBack.current?.timer);
+    takingBack.current = null;
+    const without = <T,>(slots: (T | null)[]) => slots.map((v, i) => (i === back ? null : v));
+    const newPlaced = without(placed);
+    const newPlacedSrc = without(placedSrc);
+    const newUsed = new Set(usedIndices);
+    if (back !== undefined) newUsed.delete(placedSrc[back]!);
+    const newFeedback = without(slotFeedback);
+
+    const nextEmptySlot = newPlaced.indexOf(null);
     if (nextEmptySlot === -1) return;
 
     const placedLetter = scrambled[scrambledIndex];
-    const newPlaced = [...placed];
     newPlaced[nextEmptySlot] = placedLetter;
     setPlaced(newPlaced);
 
-    const newPlacedSrc = [...placedSrc];
     newPlacedSrc[nextEmptySlot] = scrambledIndex;
     setPlacedSrc(newPlacedSrc);
 
-    setUsedIndices(new Set([...usedIndices, scrambledIndex]));
+    newUsed.add(scrambledIndex);
+    setUsedIndices(newUsed);
+    setSlotFeedback(newFeedback);
 
     const isCorrectLetter = placedLetter === answer[nextEmptySlot];
     if (!isCorrectLetter) noteWrongLetter();
 
     // With help: immediate per-letter feedback
     if (help) {
-      const newFeedback = [...slotFeedback];
       newFeedback[nextEmptySlot] = isCorrectLetter ? "correct" : "wrong";
       setSlotFeedback(newFeedback);
 
       if (!isCorrectLetter) {
         // Auto-remove wrong letter after a short delay
-        setTimeout(() => {
+        takingBack.current = { slot: nextEmptySlot, timer: window.setTimeout(() => {
+          takingBack.current = null;
           setPlaced((prev) => {
             const p = [...prev];
             p[nextEmptySlot] = null;
@@ -119,7 +140,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
             f[nextEmptySlot] = null;
             return f;
           });
-        }, 600);
+        }, 600) };
         return;
       }
     }
@@ -134,6 +155,12 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
     if (placed[slotIndex] === null) return;
     // With help, correct letters are locked
     if (help && slotFeedback[slotIndex] === "correct") return;
+    // Tapping a wrong letter takes it back now; its pending take-back is moot.
+    if (takingBack.current?.slot === slotIndex) {
+      window.clearTimeout(takingBack.current.timer);
+      takingBack.current = null;
+      setSlotFeedback((f) => f.map((v, i) => (i === slotIndex ? null : v)));
+    }
 
     const srcIndex = placedSrc[slotIndex];
 
@@ -185,6 +212,8 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
       <div role="group" aria-label="Answer" className="mb-8 flex justify-center gap-2 flex-wrap">
         {placed.map((letter, idx) => {
           if (answer[idx] === GAP) return <span key={idx} aria-hidden className="w-6" />;
+          // Counted over letters only: a phrase's space is no slot.
+          const position = answer.slice(0, idx + 1).filter((l) => l !== GAP).length;
           const feedback = slotFeedback[idx];
           const slotClass = letter
             ? showResult === "correct"
@@ -202,6 +231,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
             <motion.button
               key={idx}
               onClick={() => handlePlacedClick(idx)}
+              aria-label={letter ? undefined : `Letter ${position} of ${scrambled.length}, empty`}
               whileTap={letter && !help ? { scale: 0.9 } : {}}
               className={`flex h-14 w-12 items-center justify-center rounded-xl border-2 font-display text-2xl font-bold shadow-sm transition-all ${slotClass}`}
             >
@@ -290,6 +320,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
           </motion.div>
         )}
       </AnimatePresence>
+      <div ref={resultEnd} aria-hidden />
     </div>
   );
 }
