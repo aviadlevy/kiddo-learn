@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
 import { useLevelWords } from "@/family/levels";
@@ -56,10 +56,13 @@ function MatchBoard() {
   const [score, setScore] = useState(0);
   const [totalRounds, setTotalRounds] = useState(0);
   const [moves, setMoves] = useState(0);
+  // The pending wrong-pair check, cancelled when a new round starts so it can't clear a selection made there.
+  const pendingCheck = useRef<ReturnType<typeof setTimeout>>();
 
   const isRoundComplete = matched.size === round.words.length;
 
   const startNewRound = (cat: string) => {
+    clearTimeout(pendingCheck.current);
     setRound(buildRound(cat));
     setSelectedEnglish(null);
     setMatched(new Set());
@@ -106,7 +109,7 @@ function MatchBoard() {
       // A wrong pairing is a Mistake on the English Word.
       recordAnswer(selectedEnglish, false, difficulty);
       setWrongPair({ english: selectedEnglish, hebrew });
-      setTimeout(() => {
+      pendingCheck.current = setTimeout(() => {
         setWrongPair(null);
         setSelectedEnglish(null);
       }, 800);
@@ -225,6 +228,7 @@ function MatchBoard() {
               <motion.button
                 key={word.english}
                 onClick={() => handleEnglishClick(word.english)}
+                aria-pressed={isSelected}
                 whileTap={!isMatched ? { scale: 0.95 } : {}}
                 className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 font-display text-lg font-bold shadow-sm transition-all ${
                   isMatched
