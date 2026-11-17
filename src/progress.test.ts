@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { afterRead } from "./family/progress";
-import { topicSummaries } from "./family/stats";
-import type { ChildState, FamilyState } from "./family/transport";
+import { playedOn, topicSummaries } from "./family/stats";
+import type { ChildState, DailyActivity, FamilyState, LevelTally } from "./family/transport";
 
 const child = (id: string, progress: ChildState["progress"], mockTests: ChildState["mockTests"] = {}): ChildState => ({
   child: { id, nickname: id, emoji: "🧒", activeListId: null, listLocked: false }, progress, mockTests,
@@ -46,5 +46,17 @@ describe("Math Topics on the Progress page", () => {
       ["a", { answers: 10, correct: 5, rounds: 1 }],
       ["b", { answers: 10, correct: 9, rounds: 1 }],
     ]);
+  });
+});
+
+describe("A day played", () => {
+  const mathDay = (topics: Record<string, LevelTally>, rounds: Record<string, number>): DailyActivity =>
+    ({ levels: {}, rounds: {}, mistakes: {}, math: { topics, rounds } });
+
+  it("counts a day with only Math, by an answer or a Clock Lesson visit", () => {
+    expect(playedOn(mathDay({ "add-subtract-10": { answers: 3, correct: 2 } }, {}))).toBe(true);
+    expect(playedOn(mathDay({}, { "clock-lesson": 1 }))).toBe(true);
+    expect(playedOn(mathDay({}, {}))).toBe(false);
+    expect(playedOn({ levels: {}, rounds: {}, mistakes: {} })).toBe(false);
   });
 });
