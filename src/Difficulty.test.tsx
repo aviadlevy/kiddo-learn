@@ -4,6 +4,7 @@ import { vocabularyWords } from "./data/learningData";
 import { createDeviceTransport, type Level } from "./family/transport";
 import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
+import { installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
 import { afterDelay, createFamily, familyWithList, joinedDevice, level, openDevice, reopenApp, setLevel } from "./test/familyApp";
 
 const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
@@ -277,5 +278,43 @@ describe("Difficulty per Child", () => {
     setLevel("expert");
     reopenApp(memoryKV(), "/match");
     expect(level()).toBe("מומחה");
+  });
+});
+
+/** The Letters card for `upper`: the grid's button whose text starts with it. */
+const letterCard = (upper: string) => screen.getAllByRole("button").find((b) => b.textContent!.startsWith(upper) && b.closest(".grid"))!;
+
+describe("Letters at each Difficulty", () => {
+  let speech: FakeSpeech;
+  afterEach(() => { cleanup(); localStorage.clear(); removeFakeSpeech(); });
+
+  it.each([["easy", true], ["medium", false], ["hard", false], ["expert", false]])("at %s, the card shows its word: %s", (level, word) => {
+    guestAt(level as string, "/letters");
+    expect(letterCard("J").textContent!.includes("Juice")).toBe(word);
+  });
+
+  it.each([["easy", ["j", "Juice"]], ["hard", ["j", "Juice"]], ["expert", ["j"]]])("at %s, Listen speaks %j", (level, said) => {
+    speech = installFakeSpeech();
+    // The word follows the letter once it ends, as a real voice would announce.
+    speech.speak = (u) => { speech.spoken.push({ text: u.text, lang: u.lang, voice: u.voice }); u.onend?.(new Event("end") as SpeechSynthesisEvent); };
+    guestAt(level as string, "/letters");
+    afterDelay(1000, () => fireEvent.click(letterCard("J")));
+    speech.spoken = [];
+    afterDelay(1000, () => fireEvent.click(screen.getByRole("button", { name: /Listen/ })));
+    expect(speech.texts()).toEqual(said);
+    expect(shown("Juice")).toBe(said.length > 1);
+  });
+});
+
+describe("Vocabulary at Expert", () => {
+  afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it("shows only the English Word on the card, and its Clue and Hebrew once turned", async () => {
+    await childAt("expert", "/vocabulary");
+    const dog = screen.getByRole("button", { name: "Dog" });
+    expect(dog.textContent).toBe("Dog");
+    fireEvent.click(dog);
+    expect(dog.textContent).toContain("🐕");
+    expect(dog.textContent).toContain("כלב");
   });
 });
