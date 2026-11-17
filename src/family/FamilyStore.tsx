@@ -361,7 +361,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const family: DeviceFamily = membership
     ? {
-        role: playingChild(membership) ? "child" : membership.state.role,
+        // A Parent Device whose Playing Child was removed is still in Child mode, with nobody picked yet.
+        role: membership.playingChildId !== null ? "child" : membership.state.role,
         parentDevice: membership.state.role === "parent",
         childNickname: shownChild(membership).child.nickname,
         shareCodes: membership.shareCodes,

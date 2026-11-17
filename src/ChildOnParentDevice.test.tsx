@@ -184,6 +184,30 @@ describe("A Child plays on a Parent Device", () => {
     expect(screen.queryByText("Dog")).toBeNull();
   });
 
+  it("when the Playing Child is removed on another device, this one asks who's playing; only the hold returns it to the Parent", async () => {
+    const kv = memoryKV();
+    const { parentCode } = await parentDevice(kv);
+    const added = await callApi(kv)("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊" }) });
+    const tomId = ((await added.json()) as Read).children[1].child.id;
+    reopenApp(kv, "/settings");
+    fireEvent.click(playingButton());
+    fireEvent.click(await within(picker()).findByRole("button", { name: /Tom/ }));
+    await waitFor(() => expect(playingButton().textContent).toContain("Tom"));
+
+    await callApi(kv)("DELETE", `/api/family/children/${tomId}`, { code: parentCode });
+    reopenApp(kv, "/settings");
+    const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
+    expect(within(asked).getAllByRole("button").map((b) => b.textContent)).toEqual(["🧒 Noa", expect.stringContaining("הורה")]);
+    expect(parentChoice().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("region", { name: "Children" })).toBeNull();
+
+    fireEvent.click(parentChoice());
+    expect(screen.getByRole("dialog", { name: "מי משחק/ת?" })).toBeTruthy();
+    afterDelay(2000, () => fireEvent.pointerDown(parentChoice()));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region", { name: "Children" })).toBeTruthy();
+  });
+
   it("while a Child plays, Settings can't edit Word Lists or Children", async () => {
     const kv = memoryKV();
     await parentDevice(kv);
