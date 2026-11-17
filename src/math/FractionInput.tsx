@@ -8,7 +8,8 @@ type Part = "numerator" | "denominator";
 const BOX = "min-h-12 w-24 rounded-2xl border-4 bg-card text-center font-display text-4xl low:min-h-10 low:text-3xl font-bold text-foreground disabled:opacity-100";
 
 /**
- * A stacked fraction, numerator over denominator, filled on the number pad: tap a box to choose which part the digits go to.
+ * A stacked fraction, numerator over denominator, filled on the number pad: ✓ (or Enter) after the numerator moves to the
+ * denominator, and ✓ with the denominator left blank answers a whole number (1 for 9/10 + 1/10). A tap picks a box.
  * With `shown` set it displays that fraction and takes no input (the right answer, revealed).
  */
 export default function FractionInput({ onAnswer, shown }: { onAnswer(fraction: Fraction): void; shown?: Fraction }) {
@@ -31,9 +32,13 @@ export default function FractionInput({ onAnswer, shown }: { onAnswer(fraction: 
         <div aria-hidden className="h-1.5 w-28 rounded bg-foreground" />
         {box("denominator", "מכנה")}
       </div>
-      <PadKeys locked={locked} canDelete={!!typed[active]} canCheck={!!typed.numerator && !!typed.denominator}
+      <PadKeys locked={locked} canDelete={!!typed[active]} canCheck={!!typed.numerator || !!typed.denominator}
         onDigit={(d) => update((t) => typeDigit(t, d, MAX_DIGITS))} onDelete={() => update((t) => t.slice(0, -1))}
-        onCheck={() => onAnswer({ numerator: Number(typed.numerator), denominator: Number(typed.denominator) })} />
+        onCheck={() => {
+          if (!typed.numerator) setActive("numerator");
+          else if (active === "numerator" && !typed.denominator) setActive("denominator");
+          else onAnswer({ numerator: Number(typed.numerator), denominator: typed.denominator ? Number(typed.denominator) : 1 });
+        }} />
     </div>
   );
 }

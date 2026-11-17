@@ -48,8 +48,15 @@ export default function ExerciseSpeech({ spoken, muted, onToggleMute }: { spoken
   return (
     <div className="flex gap-3">
       <button type="button" aria-label="השמעה חוזרת" onClick={() => speakHebrew(spoken)} className="rounded-full bg-muted px-3 py-1 text-2xl shadow">🔊</button>
-      <button type="button" role="switch" aria-checked={muted} aria-label="השתקת ההקראה" onClick={onToggleMute}
-        className={`rounded-full px-3 py-1 text-2xl shadow ${muted ? "bg-primary" : "bg-muted"}`}>🔇</button>
+      <MuteSwitch muted={muted} onToggle={onToggleMute} />
     </div>
+  );
+}
+
+/** The 🔇 switch of Math's speech (see useMathMute). */
+export function MuteSwitch({ muted, onToggle }: { muted: boolean; onToggle(): void }) {
+  return (
+    <button type="button" role="switch" aria-checked={muted} aria-label="השתקת ההקראה" onClick={onToggle}
+      className={`rounded-full px-3 py-1 text-2xl shadow ${muted ? "bg-primary" : "bg-muted"}`}>🔇</button>
   );
 }
