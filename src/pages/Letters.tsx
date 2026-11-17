@@ -49,7 +49,7 @@ export default function Letters() {
 
   useEffect(() => {
     if (selected) {
-      if (difficulty === "easy" || difficulty === "medium") {
+      if (showWordInModal) {
         speakLetterAndWord(selected.lower, selected.word);
       } else {
         speak(selected.lower);

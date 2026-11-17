@@ -293,12 +293,14 @@ describe("Letters at each Difficulty", () => {
     expect(letterCard("J").textContent!.includes("Juice")).toBe(word);
   });
 
-  it.each([["easy", ["j", "Juice"]], ["hard", ["j", "Juice"]], ["expert", ["j"]]])("at %s, Listen speaks %j", (level, said) => {
+  it.each([["easy", ["j", "Juice"]], ["hard", ["j", "Juice"]], ["expert", ["j"]]])("at %s, opening the card and Listen speak %j", (level, said) => {
     speech = installFakeSpeech();
     // The word follows the letter once it ends, as a real voice would announce.
     speech.speak = (u) => { speech.spoken.push({ text: u.text, lang: u.lang, voice: u.voice }); u.onend?.(new Event("end") as SpeechSynthesisEvent); };
     guestAt(level as string, "/letters");
     afterDelay(1000, () => fireEvent.click(letterCard("J")));
+    // Opening the card says the same as Listen.
+    expect(speech.texts()).toEqual(said);
     speech.spoken = [];
     afterDelay(1000, () => fireEvent.click(screen.getByRole("button", { name: /Listen/ })));
     expect(speech.texts()).toEqual(said);
