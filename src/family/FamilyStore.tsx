@@ -6,6 +6,7 @@ import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWord
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
 import { localDate } from "./dates";
+import { canonicalCode } from "./codes";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
 /** This device's place in a Family: a Guest Device, or a Parent or Play Device with the Family as last synced. */
@@ -377,7 +378,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     joinFamily: async (typedCode) => {
       // Joining again would drop this device's codes; the Play Code may exist nowhere else.
       if (membership) throw new FamilyError("המכשיר הזה כבר במשפחה");
-      const code = typedCode.trim();
+      const code = canonicalCode(typedCode);
       const state = await transport.readFamily(code);
       join({ code, state, playingChildId: defaultPlayingChildId(state), shareCodes: state.role === "parent" ? { parent: code } : {} });
     },

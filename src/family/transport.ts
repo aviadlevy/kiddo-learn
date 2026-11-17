@@ -4,6 +4,7 @@ import type { Child, ChildState, DailyActivity, FamilyState, Game, Grade, Level,
 import { DEFAULT_CHILD_EMOJI } from "../../server/types";
 import { isPlainObject } from "@/lib/isPlainObject";
 import { isDate } from "./dates";
+import { canonicalCode } from "./codes";
 import { GAMES, LEVELS, MIN_ACTIVE_WORDS, isGrade } from "./rules";
 
 export type { Child, ChildState, DailyActivity, FamilyState, Game, Level, LevelTally, MockTestResult, Progress, WordList };
@@ -289,7 +290,9 @@ function parseMembership(v: unknown, deviceDifficulty: string | null): Membershi
   const savedDifficulties = isPlainObject(old.difficulties) ? old.difficulties : isLevel(deviceDifficulty) ? { [ownerId]: deviceDifficulty } : {};
   const difficulties = Object.fromEntries(Object.entries(savedDifficulties).filter((e): e is [string, Level] => isLevel(e[1])));
   const deviceId = typeof m.deviceId === "string" ? m.deviceId : undefined;
-  return { code: m.code, state, playingChildId, shareCodes: m.shareCodes, listPicks, tallies, difficulties, deviceId };
+  // One joined before codes were canonical kept the code as typed, spaces and all.
+  const shareCodes = Object.fromEntries(Object.entries(m.shareCodes).map(([k, c]) => [k, typeof c === "string" ? canonicalCode(c) : c]));
+  return { code: canonicalCode(m.code), state, playingChildId, shareCodes, listPicks, tallies, difficulties, deviceId };
 }
 
 /**

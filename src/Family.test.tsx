@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import App from "./App";
 import { createDeviceTransport } from "./family/transport";
-import { callApi, memoryKV } from "../server/testServer";
+import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { createFamily, openDevice, reopenApp, shownCode } from "./test/familyApp";
 
@@ -63,6 +63,54 @@ describe("Family sync", () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     openDevice(kv, `/join#${childCode}`);
+
+    expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
+  });
+
+  it("a code typed with spaces and capitals is kept and shared in its dashed form", async () => {
+    const kv = memoryKV();
+    const { parentCode } = await createFamily(kv);
+    await joinWithCode(kv, `  ${parentCode.toUpperCase().replace(/-/g, " ")} `);
+
+    expect(await screen.findByText(/מכשיר הורה/)).toBeTruthy();
+    expect(shownCode("Parent Code")).toBe(parentCode);
+  });
+
+  it("a device that kept a typed code from before shows it in its dashed form", async () => {
+    const kv = memoryKV();
+    const { parentCode } = await createFamily(kv);
+    const typed = parentCode.toUpperCase().replace(/-/g, " ");
+    const saved = JSON.parse(localStorage.getItem("family-device")!);
+    localStorage.setItem("family-device", JSON.stringify({ ...saved, code: typed, shareCodes: { parent: typed } }));
+    reopenApp(kv, "/settings");
+
+    expect(shownCode("Parent Code")).toBe(parentCode);
+  });
+
+  it("joins by a link whose code was percent-encoded", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(kv);
+    openDevice(kv, `/join#${encodeURIComponent(` ${childCode.replace(/-/g, " ")} `)}`);
+
+    expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
+  });
+
+  it.each(["/join", "/join#---", "/join#%"])("a Join Link with no code (%s) says so and asks nothing of the server", async (link) => {
+    const kv = memoryKV();
+    const fetchApi = vi.fn(fakeFetch(kv));
+    openDevice(fetchApi, link);
+
+    expect((await screen.findByRole("alert")).textContent).toContain("אין קוד");
+    expect(fetchApi).not.toHaveBeenCalled();
+  });
+
+  it("opening another Join Link on the join page tries the new code", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(kv);
+    openDevice(kv, "/join#aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa");
+    expect((await screen.findByRole("alert")).textContent).toContain("הקוד לא נמצא");
+
+    act(() => { window.location.hash = childCode; });
 
     expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
   });
