@@ -3,29 +3,24 @@ import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import ListPicker from "@/components/ListPicker";
 import CardGrid from "@/components/CardGrid";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 const learningItems = [
   {
     to: "/letters",
-    emoji: "🔤",
-    title: "אותיות ABC",
-    titleEn: "Letters",
+    ...PAGE_TITLES.letters,
     description: "למדו את האותיות באנגלית",
     color: "bg-fun-pink",
   },
   {
     to: "/vocabulary",
-    emoji: "📚",
-    title: "אוצר מילים",
-    titleEn: "Vocabulary",
+    ...PAGE_TITLES.vocabulary,
     description: "למדו מילים חדשות באנגלית",
     color: "bg-fun-blue",
   },
   {
     to: "/reading",
-    emoji: "📖",
-    title: "תרגול קריאה",
-    titleEn: "Reading",
+    ...PAGE_TITLES.reading,
     description: "תרגלו קריאה באנגלית",
     color: "bg-fun-green",
   },
@@ -34,25 +29,19 @@ const learningItems = [
 const gameItems = [
   {
     to: "/memory",
-    emoji: "🧠",
-    title: "משחק זיכרון",
-    titleEn: "Memory Game",
+    ...PAGE_TITLES.memory,
     description: "התאימו מילה באנגלית לתרגום שלה",
     color: "bg-fun-orange",
   },
   {
     to: "/match",
-    emoji: "🔗",
-    title: "משחק התאמה",
-    titleEn: "Match Game",
+    ...PAGE_TITLES.match,
     description: "התאימו מילה באנגלית לתרגום בעברית",
     color: "bg-primary",
   },
   {
     to: "/spelling",
-    emoji: "✏️",
-    title: "משחק איות",
-    titleEn: "Spelling Game",
+    ...PAGE_TITLES.spelling,
     description: "אייתו את המילה לפי התמונה",
     color: "bg-fun-blue",
   },
@@ -60,9 +49,7 @@ const gameItems = [
 
 const mockTestItem = {
   to: "/mock-test",
-  emoji: "📝",
-  title: "מבחן תרגול",
-  titleEn: "Mock Test",
+  ...PAGE_TITLES.mockTest,
   description: "כל המילים של הרשימה, בלי עזרה",
   color: "bg-fun-pink",
 };

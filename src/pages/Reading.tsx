@@ -7,6 +7,8 @@ import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { shuffleArray } from "@/lib/shuffle";
 import { useFamily } from "@/family/FamilyStore";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 // Distractors come only from the sentence's own authored options, so none of them fits it.
 function getOptions(sentence: typeof readingSentences[0], count: number): string[] {
@@ -122,9 +124,7 @@ export default function Reading() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
-        📖 Reading Practice
-      </h1>
+      <PageTitle {...PAGE_TITLES.reading} />
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         {isExpert ? "הקלידו את המילה הנכונה להשלמת המשפט" : "בחרו את המילה הנכונה להשלמת המשפט"}
       </p>

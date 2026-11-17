@@ -8,6 +8,8 @@ import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();
@@ -71,7 +73,7 @@ function SpellingBoard() {
   if (filteredWords.length < 1) {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">✏️ Spelling</h1>
+        <PageTitle {...PAGE_TITLES.spelling} className="mb-4" />
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
           צריך לפחות מילה אחת פעילה כדי לשחק. הפעילו מילים בהגדרות.
         </p>
@@ -83,9 +85,7 @@ function SpellingBoard() {
 
   return (
     <div className="container mx-auto px-4 pb-4 pt-2 sm:py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground compact:text-3xl">
-        ✏️ Spelling Game
-      </h1>
+      <PageTitle {...PAGE_TITLES.spelling} />
       <p className="mb-1 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
         אייתו את המילה לפי התמונה
       </p>

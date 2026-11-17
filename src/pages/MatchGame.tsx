@@ -10,6 +10,8 @@ import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 const MIN_WORDS = 2;
 
@@ -119,7 +121,7 @@ function MatchBoard() {
   if (filteredWords.length < MIN_WORDS) {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">🔗 Match Game</h1>
+        <PageTitle {...PAGE_TITLES.match} className="mb-4" />
         {/* In Tricky Practice the toggle stays here, so the Child can go back to the whole list. */}
         {trickyPractice && <ActiveListBanner />}
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
@@ -133,9 +135,7 @@ function MatchBoard() {
 
   return (
     <div className="container mx-auto px-4 pb-4 pt-2 sm:py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground compact:text-3xl">
-        🔗 Match Game
-      </h1>
+      <PageTitle {...PAGE_TITLES.match} />
       <p className="mb-1 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
         התאימו את המילה באנגלית לתרגום בעברית
       </p>
@@ -218,7 +218,7 @@ function MatchBoard() {
       <div className="mx-auto max-w-2xl grid grid-cols-2 gap-6">
         {/* English column */}
         <div role="group" aria-label="English" className="space-y-3">
-          <h3 className="text-center font-display text-lg font-bold text-primary">English</h3>
+          <h3 className="text-center font-display text-lg font-bold text-primary">אנגלית</h3>
           {round.words.map((word) => {
             const isMatched = matched.has(word.english);
             const isSelected = selectedEnglish === word.english;

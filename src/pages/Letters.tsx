@@ -8,6 +8,8 @@ import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { shuffleArray } from "@/lib/shuffle";
 import { useFamily } from "@/family/FamilyStore";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 const funColors = [
   "bg-fun-pink", "bg-fun-blue", "bg-fun-orange", "bg-fun-green",
@@ -100,9 +102,7 @@ export default function Letters() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
-        🔤 ABC Letters
-      </h1>
+      <PageTitle {...PAGE_TITLES.letters} />
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         לחצו על אות כדי לשמוע ולראות אותה!
       </p>

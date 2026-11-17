@@ -11,6 +11,8 @@ import { speak } from "@/lib/speech";
 import FamilySection from "@/components/FamilySection";
 import ChildrenSection from "@/components/ChildrenSection";
 import WordListsSection from "@/components/WordListsSection";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 /** A 44px icon button, big enough for a finger. */
 const ICON_BUTTON = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5";
@@ -247,9 +249,7 @@ export default function Settings() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
-        ⚙️ Settings
-      </h1>
+      <PageTitle {...PAGE_TITLES.settings} />
       <p className="mb-6 text-center font-body text-lg text-muted-foreground" dir="rtl">
         {readOnly ? "המילים שההורים הכינו" : "הוסיפו מילים חדשות ותקנו מילים קיימות"}
       </p>

@@ -5,6 +5,8 @@ import { useDifficulty } from "@/context/DifficultyContext";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 /** One pass over every Word in the Active List, shuffled and with no help, ending in a score. */
 export default function MockTest() {
@@ -15,7 +17,7 @@ export default function MockTest() {
   if (!activeList) {
     return (
       <div className="container mx-auto px-4 py-8 text-center" dir="rtl">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">📝 Mock Test</h1>
+        <PageTitle {...PAGE_TITLES.mockTest} className="mb-4" />
         <p className="font-body text-lg text-muted-foreground">מבחן תרגול זמין כשההורים בוחרים רשימת מילים.</p>
       </div>
     );
@@ -47,7 +49,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">📝 Mock Test</h1>
+      <PageTitle {...PAGE_TITLES.mockTest} />
       {/* The Mock Test checks the whole list, so it doesn't offer Tricky Practice. */}
       <ActiveListBanner offerTrickyPractice={false} />
 

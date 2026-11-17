@@ -8,6 +8,8 @@ import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 interface MemoryCard {
   id: string;
@@ -109,7 +111,7 @@ function MemoryBoard() {
   if (words.length < 2) {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">🧠 Memory Game</h1>
+        <PageTitle {...PAGE_TITLES.memory} className="mb-4" />
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
           צריך לפחות 2 מילים פעילות כדי לשחק. הפעילו מילים בהגדרות.
         </p>
@@ -124,9 +126,7 @@ function MemoryBoard() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
-        🧠 Memory Game
-      </h1>
+      <PageTitle {...PAGE_TITLES.memory} />
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         מצאו זוגות – מילה באנגלית והתרגום שלה
       </p>

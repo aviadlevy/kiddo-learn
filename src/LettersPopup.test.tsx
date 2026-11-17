@@ -44,7 +44,7 @@ describe("The Letters pop-up is a dialog", () => {
     act(() => window.history.back());
     await waitFor(() => expect(popup()).toBeNull());
     expect(window.location.pathname).toBe("/letters");
-    expect(screen.getByRole("heading", { name: /ABC Letters/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /אותיות ABC/ })).toBeTruthy();
     expect(document.activeElement).toBe(tile("C"));
   });
 
