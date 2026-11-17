@@ -51,6 +51,52 @@ describe("Parent manages Children", () => {
     expect(children.map((c) => c.child.nickname)).toEqual(["Noa"]);
   });
 
+  it("adding a Child says a Grade is needed until one is picked", async () => {
+    await createFamily(memoryKV());
+    fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
+    const form = within(childrenSection()).getByRole("form", { name: "New Child" });
+    fillChild(form, "Tom", "🦊");
+    expect(within(form).getByText("בחרו כיתה כדי להוסיף")).toBeTruthy();
+    expect(within(form).getByRole<HTMLButtonElement>("button", { name: "הוספה" }).disabled).toBe(true);
+    fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
+    expect(within(form).queryByText("בחרו כיתה כדי להוסיף")).toBeNull();
+    expect(within(form).getByRole<HTMLButtonElement>("button", { name: "הוספה" }).disabled).toBe(false);
+  });
+
+  it("refuses a Child with another Child's nickname and emoji, so the two can be told apart", async () => {
+    await createFamily(memoryKV());
+    await addChild("Tom", "🦊");
+    fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
+    const form = within(childrenSection()).getByRole("form", { name: "New Child" });
+    fillChild(form, " tom ", "🦊");
+    fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
+    expect(within(form).getByRole("alert").textContent).toContain("כבר יש ילד/ה עם הכינוי והאימוג'י האלה");
+    expect(within(form).getByRole<HTMLButtonElement>("button", { name: "הוספה" }).disabled).toBe(true);
+    // Another emoji tells them apart.
+    fillChild(form, "Tom", "🐼");
+    expect(within(form).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "הוספה" }));
+    await waitFor(() => expect(within(childrenSection()).getAllByRole("group", { name: "Tom" })).toHaveLength(2));
+  });
+
+  it("changing a Child another Parent Device removed says so and drops them from this device", async () => {
+    const kv = memoryKV();
+    const { parentCode } = await createFamily(kv);
+    await addChild("Tom", "🦊");
+    const api = callApi(kv);
+    const { children } = (await (await api("GET", "/api/family", { code: parentCode })).json()) as { children: { child: { id: string; nickname: string } }[] };
+    const tom = children.find((c) => c.child.nickname === "Tom")!.child.id;
+    expect((await api("DELETE", `/api/family/children/${tom}`, { code: parentCode })).status).toBe(200);
+
+    fireEvent.click(within(childRow("Tom")).getByRole("button", { name: "עריכה" }));
+    const form = within(childrenSection()).getByRole("form", { name: "Tom" });
+    fillChild(form, "Tommy", "🐯");
+    fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
+    expect((await within(childrenSection()).findByRole("alert")).textContent).toBe("לא נמצא, אולי זה נמחק בינתיים");
+    await waitFor(() => expect(within(childrenSection()).queryByRole("form", { name: "Tom" })).toBeNull());
+    expect(within(childrenSection()).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Noa"]);
+  });
+
   it("the last Child can't be removed", async () => {
     await createFamily(memoryKV());
     expect(within(childRow("Noa")).queryByRole("button", { name: "הסרה" })).toBeNull();

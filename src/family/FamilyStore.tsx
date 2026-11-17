@@ -162,6 +162,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const sentDuringRead = useRef<ProgressWrite[]>([]);
   const readsUnderWay = useRef(0);
   const lastTallySent = useRef(-Infinity);
+  /** Reads the Family again now, e.g. after a write found its item already deleted on another device. */
+  const refreshFamily = useRef<() => void>(() => {});
   const tallyTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(tallyTimer.current), []);
   /**
@@ -235,6 +237,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
       });
     };
     refresh();
+    refreshFamily.current = refresh;
     // Going to the background sends the tally held back, so the Parent needn't wait for the Child's next session.
     const onVisible = () => (document.visibilityState === "visible" ? refresh() : void sendQueuedProgress(true));
     document.addEventListener("visibilitychange", onVisible);
@@ -341,6 +344,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
       state = await send(membership.code);
     } catch (e) {
       if (leaveIfRemoved(e, membership.code)) return;
+      // Another device deleted what this one changed: drop it here too, then say so.
+      if (e instanceof FamilyError && e.status === 404) refreshFamily.current();
       throw e;
     }
     const current = transport.loadMembership();

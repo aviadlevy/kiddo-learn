@@ -49,6 +49,25 @@ function constantTimeEqual(a: string, b: string) {
   return diff === 0;
 }
 
+/** The tail of each Family's queue of index writes in this process. */
+const indexWrites = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `write` once the Family's earlier index writes in this process are done, so two read-modify-writes of the
+ * list index or the Family record (its Children and codes) can't interleave and drop an entry.
+ * shortcut: one process only (the whole self-host, one Cloudflare isolate); two isolates writing in the same instant can still drop one update. Move the indexes to a Durable Object if that ever bites.
+ */
+function oneIndexWriteAtATime<T>(familyId: string, write: () => Promise<T>): Promise<T> {
+  const run = (indexWrites.get(familyId) ?? Promise.resolve()).then(write);
+  const done = run.catch(() => undefined);
+  indexWrites.set(familyId, done);
+  void done.then(() => { if (indexWrites.get(familyId) === done) indexWrites.delete(familyId); });
+  return run;
+}
+
+/** The Family record as it is now: inside an index write, fresher than the one read to authenticate. */
+const currentFamily = async (env: Env, caller: Caller): Promise<Caller> => ({ ...caller, family: (await readFamilyRecord(env.FAMILY_KV, caller.family.id)) ?? caller.family });
+
 const tooFewForActive = () => new HttpError(409, `The Active List needs at least ${MIN_ACTIVE_WORDS} Words`);
 
 interface Caller {
@@ -177,17 +196,21 @@ export async function resetCodes(request: Request, env: Env) {
   const { id } = caller.family;
   const parentSecret = randomString(SECRET_LENGTH);
   const childSecret = randomString(SECRET_LENGTH);
-  const family: FamilyRecord = {
-    ...caller.family,
-    parentCodeHash: await hashCode(id + parentSecret),
-    childCodeHash: await hashCode(id + childSecret),
-    codeVersion: caller.family.codeVersion + 1,
-  };
-  await writeFamilyRecord(env.FAMILY_KV, family);
-  return json(200, {
-    parentCode: formatCode(id, parentSecret),
-    childCode: formatCode(id, childSecret),
-    family: await familyState({ ...caller, family }),
+  // In the queue with the Children's writes, so neither writes back the other's stale copy of the Family record.
+  return oneIndexWriteAtATime(id, async () => {
+    const current = await currentFamily(env, caller);
+    const family: FamilyRecord = {
+      ...current.family,
+      parentCodeHash: await hashCode(id + parentSecret),
+      childCodeHash: await hashCode(id + childSecret),
+      codeVersion: current.family.codeVersion + 1,
+    };
+    await writeFamilyRecord(env.FAMILY_KV, family);
+    return json(200, {
+      parentCode: formatCode(id, parentSecret),
+      childCode: formatCode(id, childSecret),
+      family: await familyState({ ...current, family }),
+    });
   });
 }
 
@@ -201,12 +224,14 @@ export async function addChild(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const body = await readBody(request);
   const child: Child = { id: randomString(FAMILY_ID_LENGTH), ...readChildFields(body), activeListId: null, listLocked: false };
-  requireRoom(caller.family.childIds.length, MAX_CHILDREN, "Children");
-  await caller.repo.writeChild(child);
-  // shortcut: like the list index, two Parents adding or removing Children in the same instant can drop one update.
-  const family = { ...caller.family, childIds: [...caller.family.childIds, child.id] };
-  await writeFamilyRecord(env.FAMILY_KV, family);
-  return json(201, await familyState({ ...caller, family }));
+  return oneIndexWriteAtATime(caller.family.id, async () => {
+    const current = await currentFamily(env, caller);
+    requireRoom(current.family.childIds.length, MAX_CHILDREN, "Children");
+    await caller.repo.writeChild(child);
+    const family = { ...current.family, childIds: [...current.family.childIds, child.id] };
+    await writeFamilyRecord(env.FAMILY_KV, family);
+    return json(201, await familyState({ ...current, family }));
+  });
 }
 
 /** PUT /api/family/children/:id {nickname, emoji, grade?}: Parent Code only. Renames the Child and sets their emoji and Grade. */
@@ -220,13 +245,16 @@ export async function updateChild(request: Request, env: Env, childId: unknown) 
 /** DELETE /api/family/children/:id: Parent Code only. Deletes the Child with their progress, Mock Test history and Daily Activity; the last Child stays (409). */
 export async function removeChild(request: Request, env: Env, childId: unknown) {
   const caller = await authenticateParent(request, env);
-  const { id } = await childOf(caller, childId);
-  if (caller.family.childIds.length === 1) throw new HttpError(409, "A Family needs at least one Child");
-  // Leave the Family first, so a failure part way leaves unreachable data rather than a Child missing half their record.
-  const family = { ...caller.family, childIds: caller.family.childIds.filter((c) => c !== id) };
-  await writeFamilyRecord(env.FAMILY_KV, family);
-  await caller.repo.deleteChild(id, await caller.repo.readListIndex());
-  return json(200, await familyState({ ...caller, family }));
+  return oneIndexWriteAtATime(caller.family.id, async () => {
+    const current = await currentFamily(env, caller);
+    const { id } = await childOf(current, childId);
+    if (current.family.childIds.length === 1) throw new HttpError(409, "A Family needs at least one Child");
+    // Leave the Family first, so a failure part way leaves unreachable data rather than a Child missing half their record.
+    const family = { ...current.family, childIds: current.family.childIds.filter((c) => c !== id) };
+    await writeFamilyRecord(env.FAMILY_KV, family);
+    await current.repo.deleteChild(id, await current.repo.readListIndex());
+    return json(200, await familyState({ ...current, family }));
+  });
 }
 
 /** POST /api/family/lists {name, testDate, words}: Parent Code only → 201 {list, family}. */
@@ -234,11 +262,12 @@ export async function createWordList(request: Request, env: Env) {
   const caller = await authenticateParent(request, env);
   const { repo } = caller;
   const list: WordList = { id: randomString(FAMILY_ID_LENGTH), ...readWordListBody(await readBody(request)), updatedAt: new Date().toISOString() };
-  const index = await repo.readListIndex();
-  requireRoom(index.length, MAX_LISTS, "Word Lists");
-  await repo.writeList(list);
-  // shortcut: two Parents creating or deleting lists in the same instant can drop one index update; move the index to a Durable Object if that ever bites.
-  await repo.writeListIndex([...index, list.id]);
+  await oneIndexWriteAtATime(caller.family.id, async () => {
+    const index = await repo.readListIndex();
+    requireRoom(index.length, MAX_LISTS, "Word Lists");
+    await repo.writeList(list);
+    await repo.writeListIndex([...index, list.id]);
+  });
   return json(201, { list, family: await familyState(caller) });
 }
 
@@ -258,7 +287,7 @@ export async function deleteWordList(request: Request, env: Env, rawId: unknown)
   const caller = await authenticateParent(request, env);
   const { repo } = caller;
   const { id } = await readListOf(caller, rawId);
-  await repo.writeListIndex((await repo.readListIndex()).filter((l) => l !== id));
+  await oneIndexWriteAtATime(caller.family.id, async () => repo.writeListIndex((await repo.readListIndex()).filter((l) => l !== id)));
   await repo.deleteList(id);
   for (const child of await readChildren(caller)) {
     if (child.activeListId === id) await repo.writeChild({ ...child, activeListId: null });
@@ -304,7 +333,7 @@ export async function writeWordBank(request: Request, env: Env) {
   // The client keeps an edit only for a built-in Word, and an added Word only when no built-in Word goes by its English.
   if (word && kind === "edits" && !BUILT_IN_KEYS.has(key)) throw new HttpError(400, "only a built-in Word can be edited");
   if (word && kind === "added" && BUILT_IN_KEYS.has(key) && !(await renamedAway(repo, index, key))) throw new HttpError(409, "a built-in Word already has this English");
-  // shortcut: like the list index, two Parents adding Words in the same instant can drop one index update.
+  // shortcut: two Parents adding Words in the same instant can drop one index update; move this into oneIndexWriteAtATime too if that bites.
   if (word) {
     if (!index.includes(id)) requireRoom(index.length, MAX_WORD_BANK_ENTRIES, "Word Bank entries");
     await repo.writeWord(id, word);

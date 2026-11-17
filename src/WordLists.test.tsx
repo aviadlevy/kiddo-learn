@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
-import { memoryKV } from "../server/testServer";
+import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { activeListName, createFamily, createList, joinedDevice as childDevice, listRow, listsSection, lockActiveList, makeActive, openDevice, pickList, reopenApp } from "./test/familyApp";
 import { readPhotos } from "./lib/ocr";
@@ -365,6 +365,35 @@ describe("Word Lists", () => {
     const final = await within(listsSection()).findByRole("group", { name: "Final" });
     expect(within(final).getByText("3 מילים")).toBeTruthy();
     expect(within(listsSection()).queryByRole("group", { name: "Draft" })).toBeNull();
+  });
+
+  it("refuses a second list with the same name, whatever its case and spaces", async () => {
+    await parentDevice(memoryKV());
+    await createList("Test 5", ["Dog", "Cat"]);
+    fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
+    fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: " test 5 " } });
+    fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: "Sun" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sun" }));
+    expect(screen.getByRole("alert").textContent).toBe("כבר יש רשימה בשם הזה. בחרו שם אחר.");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "שמירת הרשימה" }).disabled).toBe(true);
+  });
+
+  it("saving a list another Parent Device deleted says so and drops it from this device", async () => {
+    const kv = memoryKV();
+    const { parentCode } = await createFamily(kv);
+    await createList("Old", ["Dog", "Cat"]);
+    const api = callApi(kv);
+    const { lists } = (await (await api("GET", "/api/family", { code: parentCode })).json()) as { lists: { id: string }[] };
+    expect((await api("DELETE", `/api/family/lists/${lists[0].id}`, { code: parentCode })).status).toBe(200);
+
+    fireEvent.click(within(listRow("Old")).getByRole("button", { name: "עריכה" }));
+    fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Newer" } });
+    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("לא נמצא, אולי זה נמחק בינתיים");
+    const activeListOptions = () => [...screen.getAllByRole("combobox", { name: "רשימה פעילה" })[0].querySelectorAll("option")].map((o) => o.textContent);
+    await waitFor(() => expect(activeListOptions()).not.toContain("Old"));
+    fireEvent.click(screen.getByRole("button", { name: "ביטול" }));
+    expect(within(listsSection()).queryByRole("group", { name: "Old" })).toBeNull();
   });
 
   it("deleting the Active List returns the Family to All Words", async () => {

@@ -304,6 +304,35 @@ describe("Several Children", () => {
   });
 });
 
+describe("Concurrent Parent writes", () => {
+  it("every one of several Word Lists and Children created at once persists", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    const post = (path: "/api/family/lists" | "/api/family/children", body: object) => api("POST", path, { code: parentCode, body: JSON.stringify(body) });
+    const responses = await Promise.all([
+      ...[1, 2, 3, 4, 5].map((n) => post("/api/family/lists", { name: `List ${n}`, testDate: null, words: ["cat"] })),
+      ...[1, 2, 3, 4].map((n) => post("/api/family/children", { nickname: `Kid ${n}`, emoji: "🦊" })),
+    ]);
+    expect(responses.map((r) => r.status)).toEqual([201, 201, 201, 201, 201, 201, 201, 201, 201]);
+    const family = await readFamily(api, parentCode);
+    expect((family.lists as { name: string }[]).map((l) => l.name).sort()).toEqual(["List 1", "List 2", "List 3", "List 4", "List 5"]);
+    expect(family.children.map((c) => c.child.nickname).sort()).toEqual(["Kid 1", "Kid 2", "Kid 3", "Kid 4", "Noa"]);
+  });
+
+  it("a Child added while the codes are reset keeps both: the new Child, and only the new codes working", async () => {
+    const api = callApi(memoryKV());
+    const { parentCode } = await createFamily(api);
+    const [added, reset] = await Promise.all([
+      api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊" }) }),
+      api("POST", "/api/family/codes", { code: parentCode }),
+    ]);
+    expect([added.status, reset.status]).toEqual([201, 200]);
+    const codes = (await reset.json()) as { parentCode: string };
+    expect((await api("GET", "/api/family", { code: parentCode })).status).toBe(401);
+    expect((await readFamily(api, codes.parentCode)).children.map((c) => c.child.nickname)).toEqual(["Noa", "Tom"]);
+  });
+});
+
 describe("Family sync API", () => {
   it("creates a Family that either code can read", async () => {
     const api = callApi(memoryKV());
