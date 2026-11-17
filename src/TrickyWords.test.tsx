@@ -125,7 +125,7 @@ describe("Mistakes and Tricky Words", () => {
     fireEvent.click(trickyButton()!);
 
     expect(screen.getByText(/צריך לפחות 2 מילים מאתגרות/)).toBeTruthy();
-    expect(screen.queryByText(/הפעילו מילים בהגדרות/)).toBeNull();
+    expect(screen.queryByText(/בחרו קטגוריה אחרת/)).toBeNull();
     fireEvent.click(trickyButton()!);
     expect(trickyButton()?.getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByRole("button", { name: "Dog" })).toBeTruthy();

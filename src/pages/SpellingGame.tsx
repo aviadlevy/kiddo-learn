@@ -75,7 +75,7 @@ function SpellingBoard() {
       <div className="container mx-auto px-4 py-8 text-center">
         <PageTitle {...PAGE_TITLES.spelling} className="mb-4" />
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
-          צריך לפחות מילה אחת פעילה כדי לשחק. הפעילו מילים בהגדרות.
+          צריך לפחות מילה אחת כדי לשחק. בחרו קטגוריה אחרת, או הוסיפו מילים לרשימה הפעילה ב״רשימות מילים״ שבהגדרות.
         </p>
       </div>
     );
