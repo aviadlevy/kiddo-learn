@@ -561,6 +561,7 @@ describe("Word Bank API", () => {
     ["an English mixing in an emoji", "added", "dog🐶", { ...rocket, english: "Dog🐶" }],
     ["an English with digits", "added", "r2d2", { ...rocket, english: "R2D2" }],
     ["an English with punctuation", "added", "rocket!", { ...rocket, english: "Rocket!" }],
+    ["an English with two spaces between words", "added", "space  ship", { ...rocket, english: "Space  ship" }],
     ["a built-in Word edited to a non-English name", "edits", "dog", { ...rocket, english: "כלב" }],
     ["an edit to a key that isn't a built-in Word", "edits", "notaword", { ...rocket, english: "Notaword" }],
   ])("rejects a Word with %s", async (_, kind, key, word) => {
@@ -585,6 +586,10 @@ describe("Word Bank API", () => {
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toBe("a built-in Word already has this English");
     expect(await read()).toEqual({ added: {}, edits: {} });
+
+    // An edit that keeps the built-in Word's English still holds it.
+    await api("PUT", "/api/family/words", { code: parentCode, body: write("edits", "dog", { ...dog, hebrew: "כלב" }) });
+    expect((await api("PUT", "/api/family/words", { code: parentCode, body: write("added", "dog", dog) })).status).toBe(409);
 
     const puppy = { english: "Puppy", hebrew: "כלב", emoji: "🐶", category: "Animals" };
     await api("PUT", "/api/family/words", { code: parentCode, body: write("edits", "dog", puppy) });

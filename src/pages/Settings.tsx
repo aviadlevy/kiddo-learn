@@ -2,7 +2,8 @@ import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
 import { wordKey } from "@/family/wordBank";
-import { ENGLISH_ONLY, isEnglishWord } from "@/family/rules";
+import { isEnglishWord } from "@/family/rules";
+import { ENGLISH_ONLY } from "@/lib/reviewRows";
 import { familyErrorOf } from "@/family/transport";
 import { VocabWord, getCategoryLabel } from "@/data/learningData";
 import { Plus, Trash2, Check, X, Pencil, Volume2, ChevronDown } from "lucide-react";
@@ -351,7 +352,7 @@ export default function Settings() {
                         <div className="flex gap-2">
                           <button
                             onClick={() => saveEdit(word)}
-                            disabled={notEnglish(editEnglish)}
+                            disabled={!editEnglish.trim() || notEnglish(editEnglish) || !editHebrew.trim()}
                             className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50"
                           >
                             <Check className="h-3 w-3" /> שמירה

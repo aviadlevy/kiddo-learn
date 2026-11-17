@@ -4,7 +4,7 @@ import App from "./App";
 import { VocabWord, getCategoryLabel, vocabularyWords } from "./data/learningData";
 import type { FamilyTransport } from "./family/transport";
 import type { WordBankDelta } from "./family/wordBank";
-import { ENGLISH_ONLY } from "./family/rules";
+import { ENGLISH_ONLY } from "./lib/reviewRows";
 
 // jsdom has no scrollIntoView; Settings calls it on a timer that can outlive a test.
 Element.prototype.scrollIntoView = () => {};
