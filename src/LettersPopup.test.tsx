@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { memoryKV } from "../server/testServer";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import App from "@/App";
+import { createDeviceTransport } from "@/family/transport";
+import { fakeFetch, memoryKV } from "../server/testServer";
 import { openDevice, reopenApp } from "./test/familyApp";
 
 const tile = (upper: string) => screen.getByRole("button", { name: new RegExp(`^${upper}`) });
@@ -32,7 +34,7 @@ describe("The Letters pop-up is a dialog", () => {
     expect(document.activeElement).toBe(tile("B"));
   });
 
-  it("browser Back closes it and stays on Letters, after Next and Previous too", async () => {
+  it("browser Back closes it and stays on Letters, after Next and Previous too, focusing the letter last shown", async () => {
     openDevice(memoryKV(), "/letters");
     openLetter("B");
     fireEvent.click(screen.getByRole("button", { name: "הבא ▶" }));
@@ -43,7 +45,7 @@ describe("The Letters pop-up is a dialog", () => {
     await waitFor(() => expect(popup()).toBeNull());
     expect(window.location.pathname).toBe("/letters");
     expect(screen.getByRole("heading", { name: /ABC Letters/ })).toBeTruthy();
-    expect(document.activeElement).toBe(tile("B"));
+    expect(document.activeElement).toBe(tile("C"));
   });
 
   it("closing with ✕ leaves no extra Back step: Back then leaves Letters", async () => {
@@ -58,7 +60,23 @@ describe("The Letters pop-up is a dialog", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/"));
   });
 
-  it("Tab wraps inside the pop-up", () => {
+  it("reloaded while open, it shows the same letter, and ✕ still takes one Back step off Letters", async () => {
+    const kv = memoryKV();
+    openDevice(kv, "/");
+    reopenApp(kv, "/letters");
+    openLetter("D");
+    // A reload: the page mounts again over the same history entry.
+    cleanup();
+    render(<App transport={createDeviceTransport(fakeFetch(kv))} activityEveryMs={0} />);
+    expect(screen.getByRole("dialog", { name: "האות D" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "✕ סגירה" }));
+    await waitFor(() => expect(popup()).toBeNull());
+    expect(document.activeElement).toBe(tile("D"));
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.pathname).toBe("/"));
+  });
+
+  it("Tab wraps inside the pop-up, and brings back focus it lost to the page", () => {
     openDevice(memoryKV(), "/letters");
     const dialog = openLetter("A");
     // On A, Previous is disabled, so the last button wraps to Listen.
@@ -68,5 +86,9 @@ describe("The Letters pop-up is a dialog", () => {
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "השמעה 🔊" }));
     fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(next);
+    // As when ◀ on A turns disabled under focus: focus falls to the page.
+    next.blur();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "השמעה 🔊" }));
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { letters } from "@/data/learningData";
@@ -17,35 +17,29 @@ const funColors = [
 export default function Letters() {
   const { difficulty } = useDifficulty();
   const { recordRound } = useFamily();
-  const location = useLocation();
-  const navigate = useNavigate();
-  // The open letter lives in its own history entry, so browser Back closes the pop-up and stays on Letters.
-  const selectedIdx: number | null = (location.state as { letter?: number } | null)?.letter ?? null;
-  const pushedEntry = useRef(false);
-  const show = (i: number) => {
-    if (selectedIdx === null) pushedEntry.current = true;
-    navigate(location.pathname, { replace: selectedIdx !== null, state: { letter: i } });
-  };
-  // An entry opened before a reload isn't ours to pop: Back from it would leave Letters.
-  const close = () => {
-    if (pushedEntry.current) navigate(-1);
-    else navigate(location.pathname, { replace: true, state: null });
-    pushedEntry.current = false;
-  };
-
   // Expert: shuffle letters
   const displayLetters = useMemo(
     () => (difficulty === "expert" ? shuffleArray(letters) : letters),
     [difficulty]
   );
 
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The open letter lives in its own history entry, so browser Back closes the pop-up and stays on Letters.
+  // It keeps the letter, not its place: expert reshuffles the letters whenever the page is reloaded.
+  const openLetter = (location.state as { letter?: unknown } | null)?.letter;
+  const found = displayLetters.findIndex((l) => l.upper === openLetter);
+  const selectedIdx = found === -1 ? null : found;
+  const show = (i: number) =>
+    navigate(location.pathname, { replace: selectedIdx !== null, state: { letter: displayLetters[i].upper } });
+  // An open letter's entry is only ever pushed on top of plain Letters (even when restored by a reload), so closing pops back to it.
+  const close = () => navigate(-1);
+
   const selected = selectedIdx !== null ? displayLetters[selectedIdx] : null;
 
   // A letter counts as one round per visit, so tapping it again doesn't swamp Daily Activity.
   const opened = useRef(new Set<string>());
-  const tile = useRef<HTMLElement | null>(null);
-  const open = (i: number, button: HTMLElement) => {
-    if (selectedIdx === null) tile.current = button;
+  const open = (i: number) => {
     show(i);
     const { upper } = displayLetters[i];
     if (opened.current.has(upper)) return;
@@ -74,29 +68,35 @@ export default function Letters() {
     }
   }, [selectedIdx]);
 
-  // Like a dialog: Escape closes it, and focus goes back to the tile that opened it.
+  // Like a modal dialog: Escape closes it, Tab can't reach the page behind it (even after a disabled ◀/▶ dropped focus),
+  // and on close focus goes back to the tile of the letter last shown.
+  const tiles = useRef<(HTMLElement | null)[]>([]);
+  const dialog = useRef<HTMLDivElement>(null);
+  const lastShown = useRef<number | null>(null);
+  useEffect(() => {
+    if (selectedIdx !== null) lastShown.current = selectedIdx;
+  }, [selectedIdx]);
   const isOpen = selectedIdx !== null;
   useEffect(() => {
     if (!isOpen) {
-      tile.current?.focus();
-      tile.current = null;
+      if (lastShown.current !== null) tiles.current[lastShown.current]?.focus();
+      lastShown.current = null;
       return;
     }
-    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && close();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close();
+      if (e.key !== "Tab" || !dialog.current) return;
+      const buttons = dialog.current.querySelectorAll<HTMLElement>("button:not(:disabled)");
+      const [first, last] = [buttons[0], buttons[buttons.length - 1]];
+      const inside = dialog.current.contains(document.activeElement);
+      if (!inside || document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [isOpen]);
-
-  /** Keeps Tab inside the pop-up, wrapping from its last button to its first and back. */
-  const trapTab = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== "Tab") return;
-    const buttons = e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled)");
-    const [first, last] = [buttons[0], buttons[buttons.length - 1]];
-    if (document.activeElement === (e.shiftKey ? first : last)) {
-      e.preventDefault();
-      (e.shiftKey ? last : first).focus();
-    }
-  };
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -115,7 +115,8 @@ export default function Letters() {
             key={`${letter.upper}-${i}`}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
-            onClick={(e) => open(i, e.currentTarget)}
+            ref={(el: HTMLButtonElement | null) => { tiles.current[i] = el; }}
+            onClick={() => open(i)}
             className={`flex aspect-square flex-col items-center justify-center rounded-xl ${
               funColors[i % funColors.length]
             } font-display text-3xl font-bold text-card shadow-md transition-shadow hover:shadow-lg sm:text-4xl`}
@@ -150,7 +151,7 @@ export default function Letters() {
               aria-label={`האות ${selected.upper}`}
               className="m-auto flex w-full max-w-sm flex-col items-center gap-6 rounded-3xl bg-card p-6 shadow-2xl sm:p-10 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-4"
               onClick={(e) => e.stopPropagation()}
-              onKeyDown={trapTab}
+              ref={dialog}
             >
               <div className="flex items-center gap-4">
                 <span className="font-display text-8xl font-bold text-primary [@media(max-height:480px)]:text-6xl">
