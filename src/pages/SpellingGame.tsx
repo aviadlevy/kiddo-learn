@@ -86,7 +86,7 @@ function SpellingBoard() {
   return (
     <div className="container mx-auto px-4 pb-4 pt-2 sm:py-8">
       <PageTitle {...PAGE_TITLES.spelling} />
-      <p className="mb-1 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
+      <p className="mb-1 text-center font-body text-lg text-muted-foreground compact:text-base sm:mb-4" dir="rtl">
         אייתו את המילה לפי התמונה
       </p>
 
