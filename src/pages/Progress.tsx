@@ -190,7 +190,7 @@ export default function Progress() {
           {childStates.map(({ child }) => (
             <button key={child.id} type="button" role="radio" aria-checked={child.id === shown.child.id}
               onClick={() => setChosenId(child.id)}
-              className={`rounded-full px-4 py-2 font-display font-bold ${child.id === shown.child.id ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-sm hover:bg-muted"}`}>
+              className={`min-h-11 rounded-full px-4 py-2 font-display font-bold ${child.id === shown.child.id ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-sm hover:bg-muted"}`}>
               {`${child.emoji} ${child.nickname}`}
             </button>
           ))}
