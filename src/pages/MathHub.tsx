@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import GradePicker, { gradeLabel } from "@/components/GradePicker";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
 import { useMathGrade } from "@/math/useMathGrade";
+import { useMathPageToContinue } from "@/math/backToMathHub";
 import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
 import CardGrid from "@/components/CardGrid";
 
@@ -13,6 +15,8 @@ export default function MathHub() {
   const { playingChild } = useFamily();
   const { grade, setGrade } = useMathGrade();
   const [error, setError] = useState<string | null>(null);
+  const next = useMathPageToContinue();
+  const navigate = useNavigate();
   // A Playing Child's Grade is set here only while missing, then in Settings; a device's own can always change here.
   const showPicker = setGrade !== null && (!playingChild || grade === null);
   const topics = grade === null ? [] : topicsForGrade(grade);
@@ -26,7 +30,15 @@ export default function MathHub() {
       {showPicker && (
         <>
           {grade === null && <p className="font-body text-xl text-muted-foreground">באיזו כיתה?</p>}
-          <GradePicker value={grade} onChange={async (g) => setError(await familyErrorOf(() => setGrade(g)))} />
+          <GradePicker
+            value={grade}
+            onChange={async (picked) => {
+              const failed = await familyErrorOf(() => setGrade(picked));
+              setError(failed);
+              // That page sends the device back here if the picked Grade doesn't play it.
+              if (!failed && next) navigate(next, { replace: true });
+            }}
+          />
         </>
       )}
       {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}

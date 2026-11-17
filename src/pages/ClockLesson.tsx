@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import ClockFace from "@/math/ClockFace";
 import { formatTime, sayTime, type Time } from "@/math/clock";
 import { speakHebrew } from "@/lib/speech";
 import { CLOCK_LESSON_ID, hasClockLesson } from "@/math/catalogue";
 import { useMathGrade } from "@/math/useMathGrade";
+import { BackToMathHub } from "@/math/backToMathHub";
 import { useFamily } from "@/family/FamilyStore";
 
 /** The Clock Lesson at /math/clock: the Child moves the hands and sees and hears the time. No right or wrong answers. Back to the hub when the playing Grade has none. */
 export default function ClockLesson() {
   const { grade } = useMathGrade();
-  if (grade === null || !hasClockLesson(grade)) return <Navigate to="/math" replace />;
+  if (grade === null || !hasClockLesson(grade)) return <BackToMathHub grade={grade} />;
   return <Lesson />;
 }
 
