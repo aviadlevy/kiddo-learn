@@ -59,7 +59,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
 
   // A band over the nav bar, fading out, so a right answer is seen without slowing the round, blocking taps or covering the next answer.
   const flash = flashing && (
-    <div key={rightAnswers} role="status" aria-label="Right answer" onAnimationEnd={() => setFlashing(false)}
+    <div key={rightAnswers} role="status" aria-label="תשובה נכונה" onAnimationEnd={() => setFlashing(false)}
       className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex items-center justify-center gap-3 bg-card py-2 shadow-md animate-cheer motion-reduce:animate-cheer-fade">
       <span className="text-4xl">✅</span>
       <span className="font-display text-4xl font-bold text-success">{PRAISE}!</span>
@@ -93,13 +93,13 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
         <div className="flex w-full flex-col items-center gap-3 short:flex-1">
           <div className="flex flex-wrap items-baseline justify-center gap-x-3">
             <h1 className="font-display text-2xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
-            <p role="status" aria-label="Exercise number" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
+            <p role="status" aria-label="מספר תרגיל" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
           </div>
           {exercise.prompt && <p className="font-display text-2xl font-bold text-foreground">{exercise.prompt}</p>}
           {exercise.clock !== undefined && <ClockFace time={exercise.clock} className={ROUND_CLOCK} />}
           <ExerciseDisplay exercise={exercise} />
           <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
-          {retrying && <p role="status" aria-label="Wrong answer" className="font-display text-2xl font-bold text-destructive">❌ נסו שוב</p>}
+          {retrying && <p role="status" aria-label="תשובה שגויה" className="font-display text-2xl font-bold text-destructive">❌ נסו שוב</p>}
           {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
         </div>
         <div className="flex w-full flex-col items-center gap-3 short:flex-1">
@@ -123,7 +123,7 @@ const starsFor = (right: number) => (right >= 9 ? 3 : right >= 6 ? 2 : 1);
 function Summary({ topic, right, onAgain }: { topic: Topic; right: number; onAgain(): void }) {
   return (
     <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-12 text-center">
-      <div role="status" aria-label="Round summary" className="flex flex-col items-center gap-2">
+      <div role="status" aria-label="סיכום סיבוב" className="flex flex-col items-center gap-2">
         <p className="text-7xl">{"⭐".repeat(starsFor(right))}</p>
         <p className="font-display text-3xl font-bold text-foreground"><span dir="ltr">{right} / {ROUND_LENGTH}</span> נכון בפעם הראשונה</p>
       </div>

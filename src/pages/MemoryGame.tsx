@@ -196,7 +196,7 @@ function MemoryBoard() {
       </AnimatePresence>
 
       {/* Card grid */}
-      <div role="group" aria-label="Cards" className={`mx-auto max-w-2xl grid ${gridCols} gap-3`}>
+      <div role="group" aria-label="קלפים" className={`mx-auto max-w-2xl grid ${gridCols} gap-3`}>
         {cards.map((card) => {
           const isFlipped = flipped.includes(card.id) || matched.has(card.id);
           const isMatched = matched.has(card.id);

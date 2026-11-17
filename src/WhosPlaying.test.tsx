@@ -48,9 +48,9 @@ async function setActiveList(kv: KV, parentCode: string, childId: string, listId
   expect(res.ok).toBe(true);
 }
 
-const activeListBanner = () => screen.getByRole("status", { name: "Active List" }).textContent;
-const pickedList = () => within(screen.getByRole("group", { name: "Pick a list" })).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
-const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים קשות/ });
+const activeListBanner = () => screen.getByRole("status", { name: "רשימה פעילה" }).textContent;
+const pickedList = () => within(screen.getByRole("group", { name: "בחירת רשימה" })).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
+const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים לחזרה/ });
 
 /** In Match, pairs an English Word with a wrong Hebrew one. */
 async function wrongPair(english: string, hebrew: string) {
@@ -102,18 +102,18 @@ describe("Who's playing", () => {
 
     await joinAs(kv, childCode, "Noa", "/english");
     expect(activeListBanner()).toContain("Animals");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים קשות (1)");
+    expect(trickyButton()?.textContent).toBe("🔁 מילים לחזרה (1)");
 
     await switchTo("Tom");
     expect(activeListBanner()).toContain("Sky");
     expect(trickyButton()).toBeNull();
     // Tom picks his own list on this device.
-    fireEvent.click(within(screen.getByRole("group", { name: "Pick a list" })).getByRole("button", { name: "Animals" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "בחירת רשימה" })).getByRole("button", { name: "Animals" }));
     expect(pickedList()).toBe("Animals");
 
     await switchTo("Noa");
     expect(pickedList()).toBe("Animals");
-    fireEvent.click(within(screen.getByRole("group", { name: "Pick a list" })).getByRole("button", { name: "Sky" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "בחירת רשימה" })).getByRole("button", { name: "Sky" }));
     await switchTo("Tom");
     expect(pickedList()).toBe("Animals");
     reopenApp(kv, "/english");
@@ -148,7 +148,7 @@ describe("Who's playing", () => {
     const server = fakeFetch(kv);
     const flaky: typeof fetch = (input, init) => (online ? server(input, init) : Promise.reject(new TypeError("Failed to fetch")));
     reopenApp(flaky, "/match");
-    await screen.findByRole("status", { name: "Offline" });
+    await screen.findByRole("status", { name: "אין חיבור" });
     await wrongPair("Dog", "חתול");
     await switchTo("Tom");
     await wrongPair("Cat", "שמש");

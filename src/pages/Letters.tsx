@@ -176,6 +176,7 @@ export default function Letters() {
                 השמעה 🔊
               </button>
 
+              {/* Left to right like the alphabet: ◀ goes back towards A, ▶ on towards Z. */}
               <div className="flex gap-2">
                 <button
                   onClick={() => show(Math.max(0, (selectedIdx ?? 0) - 1))}

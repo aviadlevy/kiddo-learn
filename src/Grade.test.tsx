@@ -4,10 +4,10 @@ import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { childRow, createFamily, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
 
-const childrenSection = () => screen.getByRole("region", { name: "Children" });
+const childrenSection = () => screen.getByRole("region", { name: "ילדים" });
 const gradePicker = (scope: HTMLElement = document.body) => within(scope).getByRole("radiogroup", { name: "כיתה" });
 const pickGrade = (scope: HTMLElement, letter: string) => fireEvent.click(within(gradePicker(scope)).getByRole("radio", { name: letter }));
-const shownGrade = () => screen.findByRole("status", { name: "Grade" });
+const shownGrade = () => screen.findByRole("status", { name: "כיתה" });
 
 type Read = { children: { child: { id: string; nickname: string; grade?: number } }[] };
 const readChildren = async (kv: KV, code: string) => ((await (await callApi(kv)("GET", "/api/family", { code })).json()) as Read).children.map((c) => c.child);
@@ -25,14 +25,14 @@ describe("Grade in Settings", () => {
   it("creating a Family needs the first Child's Grade, and saves it", async () => {
     const kv = memoryKV();
     openDevice(kv);
-    const form = screen.getByRole("form", { name: "Create a Family" });
+    const form = screen.getByRole("form", { name: "יצירת משפחה" });
     fireEvent.change(within(form).getByLabelText("כינוי הילד/ה"), { target: { value: "Noa" } });
     const create = within(form).getByRole<HTMLButtonElement>("button", { name: "צרו משפחה" });
     expect(create.disabled).toBe(true);
     pickGrade(form, "ב׳");
     fireEvent.click(create);
-    expect((await within(await screen.findByRole("region", { name: "Children" })).findByRole("group", { name: "Noa" })).textContent).toContain("כיתה ב׳");
-    const parentCode = within(screen.getByRole("figure", { name: "Parent Code" })).getByText(/^[0-9a-z]{4}-/).textContent!;
+    expect((await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" })).textContent).toContain("כיתה ב׳");
+    const parentCode = within(screen.getByRole("figure", { name: "קוד הורה" })).getByText(/^[0-9a-z]{4}-/).textContent!;
     expect(await readChildren(kv, parentCode)).toMatchObject([{ nickname: "Noa", grade: 2 }]);
   });
 
@@ -41,7 +41,7 @@ describe("Grade in Settings", () => {
     const { childCode } = await createFamily(kv);
 
     fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
-    const form = within(childrenSection()).getByRole("form", { name: "New Child" });
+    const form = within(childrenSection()).getByRole("form", { name: "ילד/ה חדש/ה" });
     fireEvent.change(within(form).getByLabelText(/^כינוי/), { target: { value: "Tom" } });
     expect(within(form).getByRole<HTMLButtonElement>("button", { name: "הוספה" }).disabled).toBe(true);
     pickGrade(form, "א׳");
@@ -85,7 +85,7 @@ describe("The Math hub's Grade", () => {
     fireEvent.click(screen.getByRole("button", { name: /^משחק\/ת עכשיו/ }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Noa/ }));
 
-    pickGrade(await screen.findByRole("region", { name: "Math" }), "ב׳");
+    pickGrade(await screen.findByRole("region", { name: "חשבון" }), "ב׳");
     expect((await shownGrade()).textContent).toBe("כיתה ב׳");
     expect(screen.queryByText("בקשו מהורה לבחור כיתה")).toBeNull();
     expect(await readChildren(kv, parentCode)).toMatchObject([{ nickname: "Noa", grade: 2 }]);
@@ -94,7 +94,7 @@ describe("The Math hub's Grade", () => {
   it("a Guest Device picks a Grade on the hub, and the device remembers it", async () => {
     const kv = memoryKV();
     openDevice(kv, "/math");
-    pickGrade(screen.getByRole("region", { name: "Math" }), "ו׳");
+    pickGrade(screen.getByRole("region", { name: "חשבון" }), "ו׳");
     expect((await shownGrade()).textContent).toBe("כיתה ו׳");
 
     reopenApp(kv, "/math");
@@ -104,17 +104,17 @@ describe("The Math hub's Grade", () => {
 
   it.each([
     { link: "/math/add-subtract-10", letter: "א׳", page: "חיבור וחיסור עד 10" },
-    { link: "/math/clock", letter: "ב׳", page: "Clock Lesson" },
+    { link: "/math/clock", letter: "ב׳", page: "שיעור השעון" },
   ])("a link to $link on a device with no Grade continues there once $letter is picked", async ({ link, letter, page }) => {
     openDevice(memoryKV(), link);
-    pickGrade(screen.getByRole("region", { name: "Math" }), letter);
+    pickGrade(screen.getByRole("region", { name: "חשבון" }), letter);
     await screen.findByRole("region", { name: page });
     expect(window.location.pathname).toBe(link);
   });
 
   it("a Topic link on a device with no Grade stays on the hub when the picked Grade doesn't play it", async () => {
     openDevice(memoryKV(), "/math/add-subtract-10");
-    pickGrade(screen.getByRole("region", { name: "Math" }), "ד׳");
+    pickGrade(screen.getByRole("region", { name: "חשבון" }), "ד׳");
     expect((await shownGrade()).textContent).toBe("כיתה ד׳");
     expect(window.location.pathname).toBe("/math");
   });
@@ -123,7 +123,7 @@ describe("The Math hub's Grade", () => {
     openDevice(memoryKV(), "/math");
     const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
     try {
-      pickGrade(screen.getByRole("region", { name: "Math" }), "ד׳");
+      pickGrade(screen.getByRole("region", { name: "חשבון" }), "ד׳");
       expect((await shownGrade()).textContent).toBe("כיתה ד׳");
     } finally {
       setItem.mockRestore();
@@ -134,7 +134,7 @@ describe("The Math hub's Grade", () => {
     const kv = memoryKV();
     const { parentCode } = await createFamily(kv);
     reopenApp(kv, "/math");
-    pickGrade(screen.getByRole("region", { name: "Math" }), "ג׳");
+    pickGrade(screen.getByRole("region", { name: "חשבון" }), "ג׳");
     expect((await shownGrade()).textContent).toBe("כיתה ג׳");
 
     reopenApp(kv, "/math");

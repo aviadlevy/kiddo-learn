@@ -72,8 +72,8 @@ async function childAt(level: string, route: string, server: KV | typeof fetch =
   reopenApp(server, route);
 }
 
-const keyboard = () => screen.queryByRole("textbox", { name: "Type the word" });
-const tiles = () => screen.queryByRole("group", { name: "Letters" });
+const keyboard = () => screen.queryByRole("textbox", { name: "הקלידו את המילה" });
+const tiles = () => screen.queryByRole("group", { name: "אותיות" });
 const type = (text: string) => fireEvent.change(keyboard()!, { target: { value: text } });
 
 describe("Spelling at Expert", () => {
@@ -90,11 +90,11 @@ describe("Spelling at Expert", () => {
     const word = screen.queryByText("כלב") ? "DOG" : "CAT";
     for (const text of ["Q", "QZ", "", word.slice(0, 1), word.slice(0, 1) + "X", word.slice(0, 1)]) type(text);
     type(word.toLowerCase());
-    expect(within(screen.getByRole("group", { name: "Answer" })).getAllByRole("button").map((b) => b.textContent).join("")).toBe(word);
+    expect(within(screen.getByRole("group", { name: "תשובה" })).getAllByRole("button").map((b) => b.textContent).join("")).toBe(word);
     expect(progressWrites).toMatchObject([{ word: word.toLowerCase(), correctStreak: 0 }]);
 
     // Tricky Practice asks for the same Word again.
-    fireEvent.click(screen.getByRole("button", { name: /^🔁 מילים קשות/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^🔁 מילים לחזרה/ }));
     type(word);
     expect(screen.getByText("מצוין!")).toBeTruthy();
     await waitFor(() => expect(progressWrites).toContainEqual(expect.objectContaining({ word: word.toLowerCase(), correctStreak: 1 })));
@@ -136,7 +136,7 @@ describe("Spelling at Expert", () => {
   });
 });
 
-const cards = () => within(screen.getByRole("group", { name: "Cards" })).getAllByRole("button");
+const cards = () => within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button");
 const faceDown = (c: HTMLElement) => c.textContent === "❓";
 const pickers = () => screen.getAllByRole("button", { name: /זוגות$/ }).map((b) => b.textContent);
 const lettersOf = (text: string) => text.replace(/[^A-Za-z ]/g, "").trim();
@@ -191,7 +191,7 @@ describe("Memory pairs English Words with their Hebrew", () => {
     turn(0, pairOf0);
     expect(faceDown(cards()[0]) || faceDown(cards()[pairOf0])).toBe(false);
     expect(progressWrites).toEqual([]);
-    expect(screen.queryByRole("button", { name: /^🔁 מילים קשות/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^🔁 מילים לחזרה/ })).toBeNull();
   });
 
   it("restarting while a matched pair is being checked starts a clean game that ends only when every pair is matched", async () => {

@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 const categoryOf = (english: string) => vocabularyWords.find((w) => w.english === english)!.category;
 const hebrewOf = (english: string) => vocabularyWords.find((w) => w.english === english)!.hebrew;
 /** The English Words the round shows. */
-const englishButtons = () => within(screen.getByRole("group", { name: "English" })).getAllByRole("button");
+const englishButtons = () => within(screen.getByRole("group", { name: "אנגלית" })).getAllByRole("button");
 const englishShown = () => englishButtons().map((b) => b.textContent!);
 function pickCategory(category: string) {
   if (!screen.queryByRole("button", { name: getCategoryLabel(category) })) fireEvent.click(screen.getByRole("button", { name: "קטגוריה" }));

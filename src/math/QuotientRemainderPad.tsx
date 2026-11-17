@@ -19,7 +19,7 @@ export default function QuotientRemainderPad({ onAnswer, shown }: { onAnswer(pai
   const edit = (change: (t: string) => string) => setTyped((all) => ({ ...all, [active]: change(all[active]) }));
 
   return (
-    <div role="group" aria-label="Quotient and remainder" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
+    <div role="group" aria-label="מנה ושארית" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
       <div dir="rtl" className="grid grid-cols-2 gap-2">
         {BOXES.map(([box, label]) => (
           <div key={box} className="flex flex-col gap-1">

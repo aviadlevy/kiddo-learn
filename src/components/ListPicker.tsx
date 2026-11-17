@@ -8,7 +8,7 @@ export default function ListPicker() {
   if (!canPickList || lists.length === 0) return null;
 
   return (
-    <div role="group" aria-label="Pick a list" className="mx-auto mb-4 flex max-w-md flex-wrap justify-center gap-2">
+    <div role="group" aria-label="בחירת רשימה" className="mx-auto mb-4 flex max-w-md flex-wrap justify-center gap-2">
       {[{ id: null, name: "🌍 כל המילים" }, ...lists].map(({ id, name }) => {
         const picked = (activeList?.id ?? null) === id;
         return (

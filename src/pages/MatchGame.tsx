@@ -217,7 +217,7 @@ function MatchBoard() {
       {/* Game board */}
       <div className="mx-auto max-w-2xl grid grid-cols-2 gap-6">
         {/* English column */}
-        <div role="group" aria-label="English" className="space-y-3">
+        <div role="group" aria-label="אנגלית" className="space-y-3">
           <h3 className="text-center font-display text-lg font-bold text-primary">אנגלית</h3>
           {round.words.map((word) => {
             const isMatched = matched.has(word.english);

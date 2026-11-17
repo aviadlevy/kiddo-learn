@@ -10,9 +10,8 @@ const word = (english: string) => vocabularyWords.find((w) => w.english === engl
 describe("Corrected built-in Words", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
 
-  it("Cap is a cap, Eraser and Table have no wrong emoji, and clothes are in Clothes", () => {
+  it("Cap is a cap, and clothes are in Clothes", () => {
     expect(word("Cap").hebrew).toBe("כובע מצחייה");
-    expect([word("Eraser").emoji, word("Table").emoji]).toEqual(["", ""]);
     expect(["Shoe", "Hat", "Shirt", "Dress"].map((e) => word(e).category)).toEqual(["Clothes", "Clothes", "Clothes", "Clothes"]);
   });
 
@@ -25,8 +24,8 @@ describe("Corrected built-in Words", () => {
     for (const english of ["cap", "shoe"]) await transport.saveProgress(childCode, childId, english, 0);
 
     await joinedDevice(kv, childCode, "/match");
-    const tricky = await screen.findByRole("button", { name: /^🔁 מילים קשות/ });
-    expect(tricky.textContent).toBe("🔁 מילים קשות (2)");
+    const tricky = await screen.findByRole("button", { name: /^🔁 מילים לחזרה/ });
+    expect(tricky.textContent).toBe("🔁 מילים לחזרה (2)");
     fireEvent.click(tricky);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Dog" })).toBeNull());
     expect(screen.getByRole("button", { name: "Cap" })).toBeTruthy();

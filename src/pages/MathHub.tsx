@@ -22,10 +22,10 @@ export default function MathHub() {
   const topics = grade === null ? [] : topicsForGrade(grade);
 
   return (
-    <section aria-label="Math" className="container mx-auto flex flex-col items-center gap-4 px-4 py-12 text-center" dir="rtl">
+    <section aria-label="חשבון" className="container mx-auto flex flex-col items-center gap-4 px-4 py-12 text-center" dir="rtl">
       <div className="text-7xl">🔢</div>
       <h1 className="font-display text-5xl font-bold text-foreground">חשבון</h1>
-      {grade !== null && <p role="status" aria-label="Grade" className="font-display text-2xl font-bold text-primary">{gradeLabel(grade)}</p>}
+      {grade !== null && <p role="status" aria-label="כיתה" className="font-display text-2xl font-bold text-primary">{gradeLabel(grade)}</p>}
       {grade === null && !setGrade && <p className="font-body text-xl text-muted-foreground">בקשו מהורה לבחור כיתה</p>}
       {showPicker && (
         <>

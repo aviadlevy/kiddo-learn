@@ -12,9 +12,9 @@ const KEY = `rounded-2xl bg-card py-3 font-display text-4xl font-bold text-foreg
 export default function ComparisonButtons({ onAnswer, shown }: { onAnswer(sign: Sign): void; shown?: Sign }) {
   const locked = shown !== undefined;
   return (
-    <div role="group" aria-label="Compare" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
+    <div role="group" aria-label="השוואה" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
       {locked && (
-        <output aria-label="Answer" className="rounded-2xl border-4 border-primary bg-card py-1 text-center font-display text-4xl font-bold text-foreground">
+        <output aria-label="תשובה" className="rounded-2xl border-4 border-primary bg-card py-1 text-center font-display text-4xl font-bold text-foreground">
           {shown}
         </output>
       )}

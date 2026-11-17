@@ -142,12 +142,12 @@ export default function Settings() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block font-body text-sm font-semibold text-muted-foreground">
-            English Word
+            מילה באנגלית
           </label>
           <input
             value={newEnglish}
             onChange={(e) => setNewEnglish(e.target.value)}
-            placeholder="e.g. Flower"
+            placeholder="למשל: Flower"
             className="w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring"
           />
           {notEnglish(newEnglish) && <p className="mt-1 font-body text-sm font-bold text-destructive" dir="rtl">{ENGLISH_ONLY}</p>}
@@ -323,7 +323,7 @@ export default function Settings() {
                           <input
                             value={editEmoji}
                             onChange={(e) => setEditEmoji(e.target.value)}
-                            aria-label="Emoji"
+                            aria-label="אימוג׳י"
                             className="min-h-11 w-20 rounded-lg border border-input bg-background px-2 py-1 text-center text-lg outline-none focus:ring-2 focus:ring-ring"
                           />
                         </div>
@@ -342,7 +342,7 @@ export default function Settings() {
                           value={editEnglish}
                           onChange={(e) => setEditEnglish(e.target.value)}
                           className="min-h-11 rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-                          placeholder="English"
+                          placeholder="באנגלית"
                         />
                         {notEnglish(editEnglish) && <p className="font-body text-sm font-bold text-destructive" dir="rtl">{ENGLISH_ONLY}</p>}
                         <input
@@ -394,7 +394,7 @@ export default function Settings() {
                         onClick={() => startEdit(word)}
                         className={`${ICON_BUTTON} text-muted-foreground transition-colors hover:bg-accent hover:text-foreground`}
                         title="ערוך מילה"
-                        aria-label={`Edit ${word.english}`}
+                        aria-label={`עריכת המילה ${word.english}`}
                       >
                         <Pencil className="h-4 w-4" />
                       </button>}
@@ -402,7 +402,7 @@ export default function Settings() {
                         <button
                           onClick={() => remove(word.english)}
                           title="מחק מילה"
-                          aria-label={`Delete ${word.english}`}
+                          aria-label={`מחיקת המילה ${word.english}`}
                           className={`${ICON_BUTTON} text-destructive transition-colors hover:bg-destructive/10`}
                         >
                           <Trash2 className="h-4 w-4" />

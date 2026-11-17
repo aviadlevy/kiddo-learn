@@ -47,11 +47,11 @@ const STORY = /[א-ת]{2}/;
  */
 export default function ExerciseDisplay({ exercise }: { exercise: Exercise }) {
   if (STORY.test(exercise.show)) {
-    return <p role="math" aria-label="Exercise" dir="rtl" className="font-display text-xl font-bold leading-snug text-foreground sm:text-2xl short:text-xl">{exercise.show}</p>;
+    return <p role="math" aria-label="תרגיל" dir="rtl" className="font-display text-xl font-bold leading-snug text-foreground sm:text-2xl short:text-xl">{exercise.show}</p>;
   }
   const parts = exercise.show.split(/(\d+\/\d+)/);
   return (
-    <div role="math" aria-label="Exercise" dir="ltr" className="flex w-full flex-col items-center gap-2 font-display text-6xl font-bold text-foreground [container-type:inline-size]">
+    <div role="math" aria-label="תרגיל" dir="ltr" className="flex w-full flex-col items-center gap-2 font-display text-6xl font-bold text-foreground [container-type:inline-size]">
       {exercise.kind === "fraction" && exercise.shaded && <ShadedShape {...exercise.shaded} />}
       {exercise.show && (
         <p style={{ fontSize: fitFontSize(exercise.show) }} className={exercise.show.length > ONE_LINE ? "text-balance" : "text-nowrap"}>

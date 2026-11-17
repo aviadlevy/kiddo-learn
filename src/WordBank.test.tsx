@@ -50,10 +50,10 @@ const dog = vocabularyWords.find((w) => w.english === "Dog")!;
 const clickAndSettle = (button: HTMLElement) => act(async () => { fireEvent.click(button); });
 
 async function editWord(english: string, changes: { english?: string; hebrew?: string; emoji?: string }) {
-  fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
-  if (changes.english !== undefined) fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: changes.english } });
+  fireEvent.click(screen.getByRole("button", { name: `עריכת המילה ${english}` }));
+  if (changes.english !== undefined) fireEvent.change(screen.getByPlaceholderText("באנגלית"), { target: { value: changes.english } });
   if (changes.hebrew !== undefined) fireEvent.change(screen.getByPlaceholderText("עברית"), { target: { value: changes.hebrew } });
-  if (changes.emoji !== undefined) fireEvent.change(screen.getByLabelText("Emoji"), { target: { value: changes.emoji } });
+  if (changes.emoji !== undefined) fireEvent.change(screen.getByLabelText("אימוג׳י"), { target: { value: changes.emoji } });
   await clickAndSettle(screen.getByRole("button", { name: /שמירה/ }));
 }
 
@@ -75,7 +75,7 @@ describe("Word Games play All Words", () => {
   it("Vocabulary shows the Hebrew as the Clue for a Word with no emoji", () => {
     renderApp("/vocabulary", memoryTransport({ added: [{ ...rocket, emoji: "" }], edits: {} }).transport);
     const card = screen.getByText("Rocket").closest("button")!;
-    expect(within(card).getByRole("img", { name: "Clue" }).textContent).toBe("חללית");
+    expect(within(card).getByRole("img", { name: "רמז" }).textContent).toBe("חללית");
   });
 
   it("plays every Word at expert Difficulty", () => {
@@ -96,15 +96,15 @@ describe("Spelling a Parent-added Word", () => {
     // Restart picks from the chosen category; the category button alone still deals from the previous one.
     await act(() => new Promise((r) => setTimeout(r, 0)));
     fireEvent.click(screen.getByRole("button", { name: /התחל מחדש/ }));
-    await waitFor(() => expect(screen.getByRole("img", { name: "Clue" }).textContent).toBe(word.emoji || word.hebrew));
+    await waitFor(() => expect(screen.getByRole("img", { name: "רמז" }).textContent).toBe(word.emoji || word.hebrew));
   }
 
-  const letterTiles = () => within(screen.getByRole("group", { name: "Letters" })).getAllByRole("button");
+  const letterTiles = () => within(screen.getByRole("group", { name: "אותיות" })).getAllByRole("button");
 
   it("shows a phrase's space as a fixed gap, and only letters are placed", async () => {
     await spell({ english: "pencil case", hebrew: "קלמר", emoji: "✏️", category: "Custom" });
     expect(letterTiles()).toHaveLength(10);
-    expect(within(screen.getByRole("group", { name: "Answer" })).getAllByRole("button")).toHaveLength(10);
+    expect(within(screen.getByRole("group", { name: "תשובה" })).getAllByRole("button")).toHaveLength(10);
 
     for (const letter of "PENCILCASE") {
       fireEvent.click(letterTiles().find((b) => b.textContent === letter && !(b as HTMLButtonElement).disabled)!);
@@ -125,7 +125,7 @@ describe("Word Bank editing in Settings", () => {
     const server = memoryTransport();
     renderApp("/settings", server.transport);
     fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
-    fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "Rocket" } });
+    fireEvent.change(screen.getByPlaceholderText("למשל: Flower"), { target: { value: "Rocket" } });
     fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "חללית" } });
     await clickAndSettle(screen.getByRole("button", { name: /הוסף$/ }));
 
@@ -138,7 +138,7 @@ describe("Word Bank editing in Settings", () => {
     expect(screen.queryByText("Select All")).toBeNull();
     expect(screen.queryByText("Clear All")).toBeNull();
     expect(within(row("Dog")).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.title))
-      .toEqual(["השמע מילה", "Edit Dog"]);
+      .toEqual(["השמע מילה", "עריכת המילה Dog"]);
   });
 
   it("edits the Hebrew and emoji of a built-in Word", async () => {
@@ -163,7 +163,7 @@ describe("Word Bank editing in Settings", () => {
     expect(hasRow("Puppy")).toBe(false);
     expect(within(row("Doggy")).getByText(dog.hebrew)).toBeTruthy();
     // Still built-in: no delete option.
-    expect(within(row("Doggy")).queryByRole("button", { name: "Delete Doggy" })).toBeNull();
+    expect(within(row("Doggy")).queryByRole("button", { name: "מחיקת המילה Doggy" })).toBeNull();
     expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
   });
 
@@ -186,7 +186,7 @@ describe("Word Bank editing in Settings", () => {
 
     expect(hasRow("Dog")).toBe(false);
     expect(within(row("rocket")).getByText(dog.hebrew)).toBeTruthy();
-    expect(within(row("rocket")).queryByRole("button", { name: "Delete rocket" })).toBeNull();
+    expect(within(row("rocket")).queryByRole("button", { name: "מחיקת המילה rocket" })).toBeNull();
     expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
   });
 
@@ -204,13 +204,13 @@ describe("Word Bank editing in Settings", () => {
     const server = memoryTransport();
     renderApp("/settings", server.transport);
     fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
-    fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "כלב" } });
+    fireEvent.change(screen.getByPlaceholderText("למשל: Flower"), { target: { value: "כלב" } });
     fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "כלב" } });
     expect(screen.getByText(ENGLISH_ONLY)).toBeTruthy();
     expect((screen.getByRole("button", { name: /הוסף$/ }) as HTMLButtonElement).disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: `Edit ${dog.english}` }));
-    fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: "🐶" } });
+    fireEvent.click(screen.getByRole("button", { name: `עריכת המילה ${dog.english}` }));
+    fireEvent.change(screen.getByPlaceholderText("באנגלית"), { target: { value: "🐶" } });
     expect(screen.getAllByText(ENGLISH_ONLY)).toHaveLength(2);
     expect((screen.getByRole("button", { name: /שמירה/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(server.saved()).toEqual({ added: [], edits: {} });
@@ -220,7 +220,7 @@ describe("Word Bank editing in Settings", () => {
     const server = memoryTransport();
     renderApp("/settings", server.transport);
     fireEvent.click(screen.getByText("הוסיפו מילה חדשה"));
-    fireEvent.change(screen.getByPlaceholderText("e.g. Flower"), { target: { value: "dog" } });
+    fireEvent.change(screen.getByPlaceholderText("למשל: Flower"), { target: { value: "dog" } });
     fireEvent.change(screen.getByPlaceholderText("לדוגמה: פרח"), { target: { value: "כלבלב" } });
     await clickAndSettle(screen.getByRole("button", { name: /הוסף$/ }));
 
@@ -240,7 +240,7 @@ describe("Word Bank editing in Settings", () => {
   it("deletes a Parent-added Word", async () => {
     const server = memoryTransport({ added: [rocket], edits: {} });
     renderApp("/settings", server.transport);
-    await clickAndSettle(screen.getByRole("button", { name: "Delete Rocket" }));
+    await clickAndSettle(screen.getByRole("button", { name: "מחיקת המילה Rocket" }));
 
     expect(screen.queryByText("Rocket")).toBeNull();
     expect(server.saved().added).toEqual([]);
@@ -248,7 +248,7 @@ describe("Word Bank editing in Settings", () => {
 
   it("offers no delete option for a built-in Word", () => {
     renderApp("/settings", memoryTransport().transport);
-    expect(screen.queryByRole("button", { name: "Delete Dog" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "מחיקת המילה Dog" })).toBeNull();
   });
 });
 

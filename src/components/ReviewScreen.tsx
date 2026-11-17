@@ -32,7 +32,7 @@ function Row({ row, onChange }: { row: ShownRow; onChange(changes: RowChanges): 
       {open && (
         <div className="grid grid-cols-[1fr_1fr_5rem] gap-2">
           <input value={row.english} onChange={(e) => onChange({ english: e.target.value, open: true })} aria-label={`אנגלית ל-${label}`}
-            placeholder="English (חובה)" maxLength={60} dir="ltr" className={fieldClass} />
+            placeholder="באנגלית (חובה)" maxLength={60} dir="ltr" className={fieldClass} />
           <input value={row.hebrew} onChange={(e) => onChange({ hebrew: e.target.value, open: true })} aria-label={`עברית ל-${label}`}
             placeholder="עברית (חובה)" maxLength={60} dir="rtl" className={fieldClass} />
           <input value={row.emoji} onChange={(e) => onChange({ emoji: e.target.value, open: true })} aria-label={`אימוג׳י ל-${label}`}

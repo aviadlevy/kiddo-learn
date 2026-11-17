@@ -42,7 +42,7 @@ const OfflineNotice = () => {
   const { family, offline } = useFamily();
   if (family.role !== "child" || !offline) return null;
   return (
-    <p role="status" aria-label="Offline" dir="rtl" className="mx-auto mt-2 max-w-2xl rounded-xl bg-muted px-3 py-1 text-center text-sm text-muted-foreground">
+    <p role="status" aria-label="אין חיבור" dir="rtl" className="mx-auto mt-2 max-w-2xl rounded-xl bg-muted px-3 py-1 text-center text-sm text-muted-foreground">
       📴 אין אינטרנט כרגע. ממשיכים לשחק, וההתקדמות תישלח כשהחיבור יחזור.
     </p>
   );

@@ -203,7 +203,7 @@ export default function WordListsSection() {
   };
 
   return (
-    <section aria-label="Word Lists" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
+    <section aria-label="רשימות מילים" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
       <h2 className="mb-3 font-display text-xl font-bold text-foreground">📝 רשימות מילים</h2>
 
       {family.role === "guest" && <p className="text-muted-foreground">צרו משפחה או הצטרפו עם קוד כדי להכין רשימות מילים למבחן.</p>}

@@ -186,7 +186,7 @@ export default function NavBar() {
         <button
           className="rounded-lg p-2.5 text-foreground transition-colors hover:bg-muted sm:hidden"
           onClick={() => setMobileOpen((v) => !v)}
-          aria-label="Toggle menu"
+          aria-label="תפריט"
           aria-expanded={mobileOpen}
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}

@@ -169,7 +169,7 @@ export default function Reading() {
               /* Expert: type the answer */
               <div className="flex flex-col items-center gap-3">
                 <input
-                  aria-label="Type the missing word"
+                  aria-label="הקלידו את המילה החסרה"
                   autoCapitalize="off"
                   autoComplete="off"
                   autoCorrect="off"
@@ -179,7 +179,7 @@ export default function Reading() {
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleTypedSubmit()}
-                  placeholder="Type the missing word..."
+                  placeholder="הקלידו את המילה החסרה"
                   disabled={!!selected}
                   className="w-full rounded-xl border-2 border-input bg-background px-4 py-3 text-center font-display text-xl font-bold text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-ring disabled:opacity-60"
                   autoFocus

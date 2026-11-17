@@ -54,7 +54,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
       <ActiveListBanner offerTrickyPractice={false} />
 
       {finished ? (
-        <div role="status" aria-label="Mock Test Result" className="mx-auto max-w-sm rounded-2xl bg-card p-6 text-center shadow-lg" dir="rtl">
+        <div role="status" aria-label="תוצאת מבחן תרגול" className="mx-auto max-w-sm rounded-2xl bg-card p-6 text-center shadow-lg" dir="rtl">
           <p className="font-display text-xl font-bold text-foreground">הציון שלך</p>
           <p className="my-2 font-display text-5xl font-bold text-primary" dir="ltr">{`${words.length - wrong.length}/${words.length}`}</p>
           {wrong.length > 0 ? (

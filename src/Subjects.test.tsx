@@ -28,7 +28,7 @@ describe("Subjects", () => {
     expect(subjectCard(/English/)).toBeTruthy();
     expect(subjectCard(/Math/)).toBeTruthy();
     // The picker has no English activities of its own.
-    expect(screen.queryByRole("status", { name: "Active List" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "רשימה פעילה" })).toBeNull();
 
     fireEvent.click(await screen.findByRole("button", { name: "לא את/ה?" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Tom/ }));
@@ -83,7 +83,7 @@ describe("Subjects", () => {
     expect(dropdown("📘 למידה")).toEqual(expect.arrayContaining([expect.stringContaining("השעון")]));
 
     pickGrade("ד׳");
-    expect(await screen.findByRole("status", { name: "Grade" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "כיתה" })).toBeTruthy();
     expect(navLinks()).toEqual(expect.arrayContaining([expect.stringContaining("חילוק עם שארית")]));
     expect(navLinks()).not.toEqual(expect.arrayContaining([expect.stringContaining("חיבור וחיסור עד 10")]));
     expect(navButtons()).not.toContain("📘 למידה");

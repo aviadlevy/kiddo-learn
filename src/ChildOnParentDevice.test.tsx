@@ -28,7 +28,7 @@ async function playAs(nickname: string) {
   fireEvent.click(within(picker()).getByRole("button", { name: new RegExp(nickname) }));
   await waitFor(() => expect(playingButton().textContent).toContain(nickname));
   // Games deal from the Active List, which the device knows only once a read has come back.
-  await waitFor(() => expect(screen.getByRole("status", { name: "Active List" }).textContent).toContain("Animals"));
+  await waitFor(() => expect(screen.getByRole("status", { name: "רשימה פעילה" }).textContent).toContain("Animals"));
 }
 
 /** In Match, pairs an English Word with a wrong Hebrew one. */
@@ -174,11 +174,11 @@ describe("A Child plays on a Parent Device", () => {
     await callApi(kv)("POST", "/api/family/lists", { code: parentCode, body: JSON.stringify({ name: "Space", testDate: null, words: ["sun", "moon"] }) });
     reopenApp(kv, "/english");
     expect(await screen.findByText("Kiddo Learn!")).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "בחירת רשימה" })).toBeNull();
 
     await playAs("Noa");
     await pickList("Space");
-    await waitFor(() => expect(screen.getByRole("status", { name: "Active List" }).textContent).toBe("📝 מתרגלים: Space (2 מילים)"));
+    await waitFor(() => expect(screen.getByRole("status", { name: "רשימה פעילה" }).textContent).toBe("📝 מתרגלים: Space (2 מילים)"));
     reopenApp(kv, "/vocabulary");
     expect(screen.getByText("Sun")).toBeTruthy();
     expect(screen.queryByText("Dog")).toBeNull();
@@ -199,13 +199,13 @@ describe("A Child plays on a Parent Device", () => {
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
     expect(within(asked).getAllByRole("button").map((b) => b.textContent)).toEqual(["🧒 Noa", expect.stringContaining("הורה")]);
     expect(parentChoice().getAttribute("aria-pressed")).toBe("false");
-    expect(screen.queryByRole("region", { name: "Children" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "ילדים" })).toBeNull();
 
     fireEvent.click(parentChoice());
     expect(screen.getByRole("dialog", { name: "מי משחק/ת?" })).toBeTruthy();
     afterDelay(2000, () => fireEvent.pointerDown(parentChoice()));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("region", { name: "Children" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "ילדים" })).toBeTruthy();
   });
 
   it("while a Child plays, Settings can't edit Word Lists or Children", async () => {
@@ -215,9 +215,9 @@ describe("A Child plays on a Parent Device", () => {
     await playAs("Noa");
     reopenApp(kv, "/settings");
     expect(await screen.findByText(/המכשיר של Noa/)).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Word Lists" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Children" })).toBeNull();
-    expect(screen.queryByRole("figure", { name: "Parent Code" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "רשימות מילים" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "ילדים" })).toBeNull();
+    expect(screen.queryByRole("figure", { name: "קוד הורה" })).toBeNull();
     expect(screen.queryByRole("button", { name: "צאו מהמשפחה" })).toBeNull();
     expect(screen.queryByRole("link", { name: /התקדמות/ })).toBeNull();
   });

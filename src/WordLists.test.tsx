@@ -26,13 +26,13 @@ async function typeList(name: string, words: string[], hebrew: Record<string, st
 
 /** Renames a Word in the Settings Word Bank editor. */
 async function editBankWord(english: string, newEnglish: string) {
-  fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
-  fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: newEnglish } });
+  fireEvent.click(screen.getByRole("button", { name: `עריכת המילה ${english}` }));
+  fireEvent.change(screen.getByPlaceholderText("באנגלית"), { target: { value: newEnglish } });
   fireEvent.click(screen.getByRole("button", { name: /שמירה/ }));
-  await waitFor(() => expect(screen.queryByPlaceholderText("English")).toBeNull());
+  await waitFor(() => expect(screen.queryByPlaceholderText("באנגלית")).toBeNull());
 }
 
-const banner = () => screen.queryByRole("status", { name: "Active List" })?.textContent ?? null;
+const banner = () => screen.queryByRole("status", { name: "רשימה פעילה" })?.textContent ?? null;
 
 describe("Word Lists", () => {
   afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
@@ -110,7 +110,7 @@ describe("Word Lists", () => {
     await makeActive("Test Nov 5");
 
     await childDevice(kv, childCode, "/english");
-    expect(await screen.findByText("📝 מתרגלים: Test Nov 5 (3 מילים)")).toBeTruthy();
+    await waitFor(() => expect(banner()).toBe("📝 מתרגלים: Test Nov 5 (3 מילים)"));
 
     reopenApp(kv, "/vocabulary");
     expect(banner()).toBe("📝 מתרגלים: Test Nov 5 (3 מילים)");
@@ -191,7 +191,7 @@ describe("Word Lists", () => {
     await createList("Tuesday", ["Rocket", "Sun"]);
     await createList("Wednesday", ["Moon", "Sun"]);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+    fireEvent.click(screen.getByRole("button", { name: "מחיקת המילה Rocket" }));
 
     expect(confirm).toHaveBeenCalledOnce();
     expect(confirm.mock.calls[0][0]).toContain('"Monday", "Tuesday"');
@@ -275,7 +275,7 @@ describe("Word Lists", () => {
     await typeList("Monday", ["Rocket", "Dog"], { Rocket: "חללית" });
     await makeActive("Monday");
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+    fireEvent.click(screen.getByRole("button", { name: "מחיקת המילה Rocket" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("לפחות 2");
     expect(screen.getByRole("group", { name: "Rocket" })).toBeTruthy();
@@ -287,7 +287,7 @@ describe("Word Lists", () => {
     await parentDevice(kv);
     await typeList("Monday", ["Rocket", "Dog"], { Rocket: "חללית" });
     vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Rocket" }));
+    fireEvent.click(screen.getByRole("button", { name: "מחיקת המילה Rocket" }));
     expect(screen.getByRole("group", { name: "Rocket" })).toBeTruthy();
     expect(within(listRow("Monday")).getByText("2 מילים")).toBeTruthy();
   });
@@ -310,7 +310,7 @@ describe("Word Lists", () => {
     await makeActive("Test");
 
     await childDevice(kv, childCode, "/english");
-    const picker = await screen.findByRole("group", { name: "Pick a list" });
+    const picker = await screen.findByRole("group", { name: "בחירת רשימה" });
     // A list too small to play isn't offered.
     expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["🌍 כל המילים", "Test", "Space"]);
     expect(within(picker).getByRole("button", { name: "Test" }).getAttribute("aria-pressed")).toBe("true");
@@ -336,8 +336,8 @@ describe("Word Lists", () => {
     await lockActiveList();
 
     await childDevice(kv, childCode, "/english");
-    expect(await screen.findByText("📝 מתרגלים: Test (2 מילים) 🔒")).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
+    await waitFor(() => expect(banner()).toBe("📝 מתרגלים: Test (2 מילים) 🔒"));
+    expect(screen.queryByRole("group", { name: "בחירת רשימה" })).toBeNull();
   });
 
   it("a locked All Words still tells the Child what they're playing", async () => {
@@ -347,8 +347,8 @@ describe("Word Lists", () => {
     await lockActiveList();
 
     await childDevice(kv, childCode, "/english");
-    expect(await screen.findByText(/^📝 מתרגלים: כל המילים \(\d+ מילים\) 🔒$/)).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Pick a list" })).toBeNull();
+    await waitFor(() => expect(banner()).toMatch(/^📝 מתרגלים: כל המילים \(\d+ מילים\) 🔒$/));
+    expect(screen.queryByRole("group", { name: "בחירת רשימה" })).toBeNull();
   });
 
   it("edits a list: rename and change its Words", async () => {
@@ -415,7 +415,7 @@ describe("Word Lists", () => {
     const kv = memoryKV();
     const childCode = await parentDevice(kv);
     await childDevice(kv, childCode, "/settings");
-    expect(screen.queryByRole("region", { name: "Word Lists" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "רשימות מילים" })).toBeNull();
 
     openDevice(kv);
     expect(within(listsSection()).getByText(/צרו משפחה או הצטרפו/)).toBeTruthy();

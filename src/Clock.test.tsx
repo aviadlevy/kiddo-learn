@@ -38,7 +38,7 @@ function guestMathHub(letter: string) {
 const LESSON = /^[^א-ת]*השעון/;
 const hourHand = () => screen.getByRole("slider", { name: "מחוג השעות" });
 const minuteHand = () => screen.getByRole("slider", { name: "מחוג הדקות" });
-const shownTime = () => screen.getByRole("status", { name: "Time" }).textContent;
+const shownTime = () => screen.getByRole("status", { name: "שעה" }).textContent;
 const lastSpoken = () => { rest(); return speech.texts().slice(-1)[0]; };
 const press = (hand: HTMLElement, key: string, times = 1) => { for (let i = 0; i < times; i++) fireEvent.keyDown(hand, { key }); };
 
@@ -49,7 +49,7 @@ describe("The Clock Lesson", () => {
     expect(screen.getByRole("link", { name: LESSON })).toBeTruthy();
     const pick = async (letter: string) => {
       fireEvent.click(within(screen.getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
-      expect((await screen.findByRole("status", { name: "Grade" })).textContent).toBe(`כיתה ${letter}`);
+      expect((await screen.findByRole("status", { name: "כיתה" })).textContent).toBe(`כיתה ${letter}`);
     };
     for (const letter of ["ב׳", "ג׳"]) {
       await pick(letter);
@@ -186,11 +186,11 @@ describe("The Clock Lesson", () => {
   });
 });
 
-const exerciseNumber = () => screen.getByRole("status", { name: "Exercise number" }).textContent;
-const choices = () => within(screen.getByRole("group", { name: "Choices" })).getAllByRole("button");
-const summary = () => screen.getByRole("status", { name: "Round summary" }).textContent;
+const exerciseNumber = () => screen.getByRole("status", { name: "מספר תרגיל" }).textContent;
+const choices = () => within(screen.getByRole("group", { name: "אפשרויות" })).getAllByRole("button");
+const summary = () => screen.getByRole("status", { name: "סיכום סיבוב" }).textContent;
 /** The time shown in digits, e.g. "3:05". */
-const shownDigits = () => screen.getByRole("math", { name: "Exercise" }).textContent!;
+const shownDigits = () => screen.getByRole("math", { name: "תרגיל" }).textContent!;
 
 describe("What time is it?", () => {
   /** The time the shown clock shows, e.g. "3:05". */

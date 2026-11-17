@@ -27,7 +27,7 @@ describe("every page renders", () => {
   it("the menu button and a collapsed section tell screen readers whether they are open", () => {
     window.history.pushState({}, "", "/letters");
     const { getByRole } = render(<App />);
-    const menu = getByRole("button", { name: "Toggle menu" });
+    const menu = getByRole("button", { name: "תפריט" });
     expect(menu.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(menu);
     expect(menu.getAttribute("aria-expanded")).toBe("true");

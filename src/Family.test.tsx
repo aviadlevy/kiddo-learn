@@ -28,8 +28,8 @@ describe("Family sync", () => {
 
     expect(parentCode).toMatch(/^[0-9a-z]{4}(-[0-9a-z]{4}){6}$/);
     expect(childCode).not.toBe(parentCode);
-    expect(within(screen.getByRole("figure", { name: "Parent Code" })).getByRole("img")).toBeTruthy();
-    expect(within(screen.getByRole("figure", { name: "Play Code" })).getByRole("img")).toBeTruthy();
+    expect(within(screen.getByRole("figure", { name: "קוד הורה" })).getByRole("img")).toBeTruthy();
+    expect(within(screen.getByRole("figure", { name: "קוד משחק" })).getByRole("img")).toBeTruthy();
     expect(screen.getByText(/קוד משחק/)).toBeTruthy();
     expect(screen.getByText(/מכשיר הורה/)).toBeTruthy();
   });
@@ -40,8 +40,8 @@ describe("Family sync", () => {
     await joinWithCode(kv, parentCode);
 
     expect(await screen.findByText(/מכשיר הורה/)).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Children" })).getByRole("group", { name: "Noa" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Edit Dog" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "ילדים" })).getByRole("group", { name: "Noa" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "עריכת המילה Dog" })).toBeTruthy();
   });
 
   it("a device joins as a Play Device with the Play Code, and Settings becomes read-only", async () => {
@@ -50,9 +50,9 @@ describe("Family sync", () => {
     await joinWithCode(kv, childCode);
 
     expect(await screen.findByText(/המכשיר של Noa/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Edit Dog" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "עריכת המילה Dog" })).toBeNull();
     expect(screen.queryByText("הוסיפו מילה חדשה")).toBeNull();
-    expect(screen.queryByRole("figure", { name: "Play Code" })).toBeNull();
+    expect(screen.queryByRole("figure", { name: "קוד משחק" })).toBeNull();
     expect(screen.queryByRole("button", { name: "צרו משפחה" })).toBeNull();
     // Difficulty stays the Child's own choice.
     reopenApp(kv, "/vocabulary");
@@ -73,7 +73,7 @@ describe("Family sync", () => {
     await joinWithCode(kv, `  ${parentCode.toUpperCase().replace(/-/g, " ")} `);
 
     expect(await screen.findByText(/מכשיר הורה/)).toBeTruthy();
-    expect(shownCode("Parent Code")).toBe(parentCode);
+    expect(shownCode("קוד הורה")).toBe(parentCode);
   });
 
   it("a device that kept a typed code from before shows it in its dashed form", async () => {
@@ -84,7 +84,7 @@ describe("Family sync", () => {
     localStorage.setItem("family-device", JSON.stringify({ ...saved, code: typed, shareCodes: { parent: typed } }));
     reopenApp(kv, "/settings");
 
-    expect(shownCode("Parent Code")).toBe(parentCode);
+    expect(shownCode("קוד הורה")).toBe(parentCode);
   });
 
   it("joins by a link whose code was percent-encoded", async () => {
@@ -122,7 +122,7 @@ describe("Family sync", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("כבר במשפחה");
     reopenApp(kv, "/settings");
-    expect(shownCode("Play Code")).toBe(childCode);
+    expect(shownCode("קוד משחק")).toBe(childCode);
     expect(screen.getByText(/מכשיר הורה/)).toBeTruthy();
   });
 
@@ -161,13 +161,13 @@ describe("Family sync", () => {
     const old = await createFamily(kv);
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
-    expect(shownCode("Play Code")).toBe(old.childCode);
+    expect(shownCode("קוד משחק")).toBe(old.childCode);
 
     confirm.mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
-    await waitFor(() => expect(shownCode("Play Code")).not.toBe(old.childCode));
-    expect(shownCode("Parent Code")).not.toBe(old.parentCode);
-    expect((await callApi(kv)("GET", "/api/family", { code: shownCode("Play Code") })).status).toBe(200);
+    await waitFor(() => expect(shownCode("קוד משחק")).not.toBe(old.childCode));
+    expect(shownCode("קוד הורה")).not.toBe(old.parentCode);
+    expect((await callApi(kv)("GET", "/api/family", { code: shownCode("קוד משחק") })).status).toBe(200);
   });
 
   it("a Play Device can't reset the codes", async () => {
@@ -235,7 +235,7 @@ describe("Family sync", () => {
 
   describe("Join Link", () => {
     const joinLinkOf = (code: string) => `${window.location.origin}/join#${code}`;
-    const shareButton = (name: "Parent Code" | "Play Code") =>
+    const shareButton = (name: "קוד הורה" | "קוד משחק") =>
       within(screen.getByRole("figure", { name })).getByRole("button", { name: "שתפו קישור" });
 
 
@@ -265,7 +265,7 @@ describe("Family sync", () => {
       vi.stubGlobal("navigator", { ...navigator, share });
       const confirm = vi.spyOn(window, "confirm");
 
-      fireEvent.click(shareButton("Play Code"));
+      fireEvent.click(shareButton("קוד משחק"));
 
       await waitFor(() => expect(share).toHaveBeenCalledWith({ url: joinLinkOf(childCode) }));
       expect(confirm).not.toHaveBeenCalled();
@@ -276,9 +276,9 @@ describe("Family sync", () => {
       const { childCode } = await createFamily(kv);
       const copied = overHttp(true);
 
-      fireEvent.click(shareButton("Play Code"));
+      fireEvent.click(shareButton("קוד משחק"));
 
-      expect(await within(screen.getByRole("figure", { name: "Play Code" })).findByText("הקישור הועתק")).toBeTruthy();
+      expect(await within(screen.getByRole("figure", { name: "קוד משחק" })).findByText("הקישור הועתק")).toBeTruthy();
       expect(copied).toEqual([joinLinkOf(childCode)]);
     });
 
@@ -288,9 +288,9 @@ describe("Family sync", () => {
       const copied = overHttp(true);
       vi.stubGlobal("navigator", { ...navigator, share: vi.fn().mockRejectedValue(new DOMException("no activation", "NotAllowedError")) });
 
-      fireEvent.click(shareButton("Play Code"));
+      fireEvent.click(shareButton("קוד משחק"));
 
-      expect(await within(screen.getByRole("figure", { name: "Play Code" })).findByText("הקישור הועתק")).toBeTruthy();
+      expect(await within(screen.getByRole("figure", { name: "קוד משחק" })).findByText("הקישור הועתק")).toBeTruthy();
       expect(copied).toEqual([joinLinkOf(childCode)]);
     });
 
@@ -298,12 +298,12 @@ describe("Family sync", () => {
       const kv = memoryKV();
       const { childCode } = await createFamily(kv);
       overHttp(true);
-      fireEvent.click(shareButton("Play Code"));
+      fireEvent.click(shareButton("קוד משחק"));
       await screen.findByText("הקישור הועתק");
 
       vi.spyOn(window, "confirm").mockReturnValue(true);
       fireEvent.click(screen.getByRole("button", { name: "אפסו את הקודים" }));
-      await waitFor(() => expect(shownCode("Play Code")).not.toBe(childCode));
+      await waitFor(() => expect(shownCode("קוד משחק")).not.toBe(childCode));
 
       expect(screen.queryByText("הקישור הועתק")).toBeNull();
       expect(screen.queryByText(joinLinkOf(childCode))).toBeNull();
@@ -314,9 +314,9 @@ describe("Family sync", () => {
       const { childCode } = await createFamily(kv);
       overHttp(false);
 
-      fireEvent.click(shareButton("Play Code"));
+      fireEvent.click(shareButton("קוד משחק"));
 
-      expect(await within(screen.getByRole("figure", { name: "Play Code" })).findByText(joinLinkOf(childCode))).toBeTruthy();
+      expect(await within(screen.getByRole("figure", { name: "קוד משחק" })).findByText(joinLinkOf(childCode))).toBeTruthy();
       expect(screen.queryByText("הקישור הועתק")).toBeNull();
     });
 
@@ -327,12 +327,12 @@ describe("Family sync", () => {
       vi.stubGlobal("navigator", { ...navigator, share });
       const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
 
-      fireEvent.click(shareButton("Parent Code"));
+      fireEvent.click(shareButton("קוד הורה"));
       expect(confirm.mock.calls[0][0]).toContain("רשימות המילים");
       expect(share).not.toHaveBeenCalled();
 
       confirm.mockReturnValueOnce(true);
-      fireEvent.click(shareButton("Parent Code"));
+      fireEvent.click(shareButton("קוד הורה"));
       await waitFor(() => expect(share).toHaveBeenCalledWith({ url: joinLinkOf(parentCode) }));
     });
 
@@ -342,10 +342,10 @@ describe("Family sync", () => {
       const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
       vi.stubGlobal("navigator", { ...navigator, share });
 
-      fireEvent.click(shareButton("Play Code"));
+      fireEvent.click(shareButton("קוד משחק"));
 
       await waitFor(() => expect(share).toHaveBeenCalled());
-      const card = within(screen.getByRole("figure", { name: "Play Code" }));
+      const card = within(screen.getByRole("figure", { name: "קוד משחק" }));
       expect(card.queryByText("הקישור הועתק")).toBeNull();
       expect(card.queryByText(/\/join#/)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
@@ -387,9 +387,9 @@ describe("Family sync", () => {
     const offline: typeof fetch = () => Promise.reject(new TypeError("offline"));
     render(<App transport={createDeviceTransport(offline)} />);
 
-    expect(screen.getByRole("button", { name: "Edit Dog" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "עריכת המילה Dog" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: "Noa" } });
-    fireEvent.click(within(screen.getByRole("form", { name: "Create a Family" })).getByRole("radio", { name: "א׳" }));
+    fireEvent.click(within(screen.getByRole("form", { name: "יצירת משפחה" })).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
     expect((await screen.findByRole("alert")).textContent).toContain("אין חיבור");
   });
