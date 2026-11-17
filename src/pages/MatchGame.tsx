@@ -11,6 +11,8 @@ import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import { shuffleArray } from "@/lib/shuffle";
 
+const MIN_WORDS = 2;
+
 export default function MatchGame() {
   const { trickyPractice } = useFamily();
   const { difficulty } = useDifficulty();
@@ -23,26 +25,31 @@ function MatchBoard() {
   const { difficulty } = useDifficulty();
   const levelWords = useLevelWords();
   const words = trickyPractice ? trickyWords : levelWords;
-  const categories = ["All", ...new Set(words.map((w) => w.category))];
-  const [category, setCategory] = useState("All");
-
-  const filteredWords = useMemo(
-    () => category === "All" ? words : words.filter((w) => w.category === category),
-    [category, words]
+  const wordsIn = useCallback(
+    (cat: string) => cat === "All" ? words : words.filter((w) => w.category === cat),
+    [words]
   );
+  // Only categories with enough Words to play are offered.
+  const categories = ["All", ...new Set(words.map((w) => w.category))].filter((cat) => cat === "All" || wordsIn(cat).length >= MIN_WORDS);
+  const [picked, setCategory] = useState("All");
+  // A picked category can drop below MIN_WORDS while playing (a Word stops being Tricky, the list changes): play All then.
+  const category = categories.includes(picked) ? picked : "All";
+  const filteredWords = useMemo(() => wordsIn(category), [wordsIn, category]);
+  const [hint, setHint] = useState(false);
 
   const ROUND_SIZE = 5;
 
-  const buildRound = useCallback(() => {
-    const pool = shuffleArray(filteredWords);
+  // Takes the category, so picking one deals from it right away instead of from the one before.
+  const buildRound = useCallback((cat: string) => {
+    const pool = shuffleArray(wordsIn(cat));
     const selected = pool.slice(0, Math.min(ROUND_SIZE, pool.length));
     return {
       words: selected,
       shuffledHebrew: shuffleArray(selected.map((w) => ({ english: w.english, hebrew: w.hebrew }))),
     };
-  }, [filteredWords]);
+  }, [wordsIn]);
 
-  const [round, setRound] = useState(() => buildRound());
+  const [round, setRound] = useState(() => buildRound(category));
   const [selectedEnglish, setSelectedEnglish] = useState<string | null>(null);
   const [matched, setMatched] = useState<Set<string>>(new Set());
   const [wrongPair, setWrongPair] = useState<{ english: string; hebrew: string } | null>(null);
@@ -52,34 +59,39 @@ function MatchBoard() {
 
   const isRoundComplete = matched.size === round.words.length;
 
-  const startNewRound = useCallback(() => {
-    const newRound = buildRound();
-    setRound(newRound);
+  const startNewRound = (cat: string) => {
+    setRound(buildRound(cat));
     setSelectedEnglish(null);
     setMatched(new Set());
     setWrongPair(null);
-  }, [buildRound]);
+    setHint(false);
+  };
 
-  const handleRestart = () => {
+  const handleRestart = (cat = category) => {
     setScore(0);
     setTotalRounds(0);
     setMoves(0);
-    startNewRound();
+    startNewRound(cat);
   };
 
   const handleNextRound = () => {
     setTotalRounds((t) => t + 1);
-    startNewRound();
+    startNewRound(category);
   };
 
   const handleEnglishClick = (english: string) => {
     if (matched.has(english) || wrongPair) return;
+    setHint(false);
     setSelectedEnglish(english === selectedEnglish ? null : english);
     speak(english);
   };
 
   const handleHebrewClick = (hebrew: string, correctEnglish: string) => {
-    if (!selectedEnglish || wrongPair) return;
+    if (wrongPair) return;
+    if (!selectedEnglish) {
+      if (!matched.has(correctEnglish)) setHint(true);
+      return;
+    }
     if (matched.has(correctEnglish)) return;
 
     setMoves((m) => m + 1);
@@ -101,12 +113,16 @@ function MatchBoard() {
     }
   };
 
-  if (filteredWords.length < 2) {
+  if (filteredWords.length < MIN_WORDS) {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
         <h1 className="mb-4 font-display text-4xl font-bold text-foreground">🔗 Match Game</h1>
+        {/* In Tricky Practice the toggle stays here, so the Child can go back to the whole list. */}
+        {trickyPractice && <ActiveListBanner />}
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
-          צריך לפחות 2 מילים פעילות כדי לשחק. הפעילו מילים בהגדרות.
+          {trickyPractice
+            ? `במשחק ההתאמה צריך לפחות ${MIN_WORDS} מילים מאתגרות. לחצו על 🔁 כדי לשחק בכל המילים.`
+            : `צריך לפחות ${MIN_WORDS} מילים פעילות כדי לשחק. הפעילו מילים בהגדרות.`}
         </p>
       </div>
     );
@@ -132,9 +148,7 @@ function MatchBoard() {
               key={cat}
               onClick={() => {
                 setCategory(cat);
-                setTimeout(() => {
-                  handleRestart();
-                }, 0);
+                handleRestart(cat);
               }}
               className={`rounded-full px-4 py-2 font-body text-sm font-semibold transition-colors ${
                 category === cat
@@ -157,13 +171,19 @@ function MatchBoard() {
           מהלכים: <span className="font-bold text-primary">{moves}</span>
         </p>
         <button
-          onClick={handleRestart}
+          onClick={() => handleRestart()}
           className="flex items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 font-body text-sm font-bold text-muted-foreground transition-transform hover:scale-105"
         >
           <RotateCcw className="h-4 w-4" />
           <span dir="rtl">התחל מחדש</span>
         </button>
       </div>
+
+      {hint && (
+        <p role="status" aria-label="קודם באנגלית" className="mx-auto mb-4 max-w-xl rounded-2xl bg-accent/15 px-4 py-3 text-center font-body font-bold text-foreground" dir="rtl">
+          קודם בוחרים מילה באנגלית, ואז את התרגום שלה בעברית
+        </p>
+      )}
 
       {/* Round complete */}
       <AnimatePresence>
@@ -194,7 +214,7 @@ function MatchBoard() {
       {/* Game board */}
       <div className="mx-auto max-w-2xl grid grid-cols-2 gap-6">
         {/* English column */}
-        <div className="space-y-3">
+        <div role="group" aria-label="English" className="space-y-3">
           <h3 className="text-center font-display text-lg font-bold text-primary">English</h3>
           {round.words.map((word) => {
             const isMatched = matched.has(word.english);
@@ -224,7 +244,7 @@ function MatchBoard() {
         </div>
 
         {/* Hebrew column */}
-        <div className="space-y-3">
+        <div role="group" aria-label="עברית" className="space-y-3">
           <h3 className="text-center font-display text-lg font-bold text-accent" dir="rtl">עברית</h3>
           {round.shuffledHebrew.map((item) => {
             const isMatched = matched.has(item.english);
