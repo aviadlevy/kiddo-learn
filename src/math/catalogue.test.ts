@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { allTopics, topicById, topicsForGrade } from "./catalogue";
-import { isCorrect, type NumberExercise } from "./exercise";
-import { draw } from "@/test/seededRandom";
+import { drawRound, isCorrect, type NumberExercise, type Topic } from "./exercise";
+import { draw, seededRandom } from "@/test/seededRandom";
 import { TOPIC_IDS } from "./topicIds";
 
 const HEBREW = /[֐-׿]/;
@@ -32,6 +32,23 @@ describe("The Topic catalogue", () => {
         expect(exercise.kind).toBe(topic.kind);
       }
     }
+  });
+});
+
+describe("A round", () => {
+  it.each(allTopics.map((t) => [t.id, t] as const))("of %s has no repeated Exercise", (_, topic) => {
+    const random = seededRandom(3);
+    for (let r = 0; r < 50; r++) {
+      const shown = drawRound(topic, random, 10).map((e) => JSON.stringify([e.show, e.clock, e.answer]));
+      expect(new Set(shown).size).toBe(10);
+    }
+  });
+
+  it("still fills up when the Topic has fewer distinct Exercises than the round", () => {
+    const tiny: Topic = { ...topicById("add-subtract-10")!, generate: (random) => ({ kind: "number", show: "", spoken: "", answer: Math.floor(random() * 3) }) };
+    const round = drawRound(tiny, seededRandom(1), 10);
+    expect(round).toHaveLength(10);
+    expect(new Set(round.map((e) => e.answer))).toEqual(new Set([0, 1, 2]));
   });
 });
 

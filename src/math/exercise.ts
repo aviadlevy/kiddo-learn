@@ -101,6 +101,25 @@ export function isCorrect(exercise: Exercise, given: Given): boolean {
   }
 }
 
+/** What tells two Exercises apart: every field but the order of the choices. */
+const exerciseKey = (e: Exercise) => JSON.stringify(e, (field, value) => (field === "choices" ? undefined : value));
+/** Draws per round slot before a Topic with too few distinct Exercises may repeat one. */
+const TRIES_PER_EXERCISE = 20;
+
+/** `length` Exercises of `topic` with no repeats, unless the Topic has too few distinct ones to fill the round. */
+export function drawRound(topic: Topic, random: Random, length: number): Exercise[] {
+  const round: Exercise[] = [];
+  const seen = new Set<string>();
+  for (let tries = 0; round.length < length; tries++) {
+    const exercise = topic.generate(random);
+    const key = exerciseKey(exercise);
+    if (seen.has(key) && tries < length * TRIES_PER_EXERCISE) continue;
+    seen.add(key);
+    round.push(exercise);
+  }
+  return round;
+}
+
 /** One kind of Math practice of a Grade; its id is stable once shipped, since Daily Activity keys on it. */
 export interface Topic {
   id: string;

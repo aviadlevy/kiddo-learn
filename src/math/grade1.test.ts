@@ -28,7 +28,15 @@ describe("Counting to 20", () => {
     for (const e of drawOf("counting-20")) {
       expect(e.kind).toBe("number");
       expect(inRange(e.answer as number, 1, 20)).toBe(true);
-      expect(Array.from(e.show.replace(/\s/g, "")).length).toBe(e.answer);
+      expect(Array.from(e.show.replace(/[\s\u2060]/g, "")).length).toBe(e.answer);
+    }
+  });
+
+  it("joins each group of up to five so it can't break across lines, breaking only between groups", () => {
+    for (const e of drawOf("counting-20")) {
+      const groups = e.show.split(" ");
+      for (const group of groups) expect(group).toMatch(/^(\p{Extended_Pictographic})(\u2060\1){0,4}$/u);
+      expect(groups.length).toBe(Math.ceil((e.answer as number) / 5));
     }
   });
 });
@@ -150,6 +158,12 @@ describe("Whole tens within 100", () => {
         expect(inRange(n, 0, 100)).toBe(true);
       }
     }
+  });
+});
+
+describe.each(["add-subtract-10", "whole-tens"])("Subtraction in %s", (id) => {
+  it("never takes a number from itself, so no answer is 0", () => {
+    for (const e of drawOf(id)) expect(e.answer).not.toBe(0);
   });
 });
 
