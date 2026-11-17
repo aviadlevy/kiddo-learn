@@ -102,6 +102,23 @@ describe("The Math hub's Grade", () => {
     expect(within(gradePicker()).getByRole("radio", { name: "ו׳" }).getAttribute("aria-checked")).toBe("true");
   });
 
+  it.each([
+    { link: "/math/add-subtract-10", letter: "א׳", page: "חיבור וחיסור עד 10" },
+    { link: "/math/clock", letter: "ב׳", page: "Clock Lesson" },
+  ])("a link to $link on a device with no Grade continues there once $letter is picked", async ({ link, letter, page }) => {
+    openDevice(memoryKV(), link);
+    pickGrade(screen.getByRole("region", { name: "Math" }), letter);
+    await screen.findByRole("region", { name: page });
+    expect(window.location.pathname).toBe(link);
+  });
+
+  it("a Topic link on a device with no Grade stays on the hub when the picked Grade doesn't play it", async () => {
+    openDevice(memoryKV(), "/math/add-subtract-10");
+    pickGrade(screen.getByRole("region", { name: "Math" }), "ד׳");
+    expect((await shownGrade()).textContent).toBe("כיתה ד׳");
+    expect(window.location.pathname).toBe("/math");
+  });
+
   it("a Guest Device whose storage refuses writes still plays the Grade it picked", async () => {
     openDevice(memoryKV(), "/math");
     const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });

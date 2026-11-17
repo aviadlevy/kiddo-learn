@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { topicsForGrade } from "@/math/catalogue";
 import { isCorrect, type Exercise, type Given, type Random, type Topic } from "@/math/exercise";
 import { useMathGrade } from "@/math/useMathGrade";
+import { BackToMathHub } from "@/math/backToMathHub";
 import { useFamily } from "@/family/FamilyStore";
 import AnswerInput from "@/math/AnswerInput";
 import ExerciseDisplay from "@/math/ExerciseDisplay";
@@ -23,7 +24,7 @@ export default function MathRound() {
   const { topicId } = useParams();
   const { grade } = useMathGrade();
   const topic = grade === null ? undefined : topicsForGrade(grade).find((t) => t.id === topicId);
-  if (!topic) return <Navigate to="/math" replace />;
+  if (!topic) return <BackToMathHub grade={grade} />;
   return <Round key={topic.id} topic={topic} random={Math.random} />;
 }
 
