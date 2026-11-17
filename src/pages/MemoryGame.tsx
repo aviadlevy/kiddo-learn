@@ -8,6 +8,8 @@ import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 interface MemoryCard {
   id: string;
@@ -109,9 +111,9 @@ function MemoryBoard() {
   if (words.length < 2) {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">🧠 Memory Game</h1>
+        <PageTitle {...PAGE_TITLES.memory} className="mb-4" />
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
-          צריך לפחות 2 מילים פעילות כדי לשחק. הפעילו מילים בהגדרות.
+          צריך לפחות 2 מילים כדי לשחק. הוסיפו מילים לרשימה הפעילה ב״רשימות מילים״ שבהגדרות.
         </p>
       </div>
     );
@@ -124,9 +126,7 @@ function MemoryBoard() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
-        🧠 Memory Game
-      </h1>
+      <PageTitle {...PAGE_TITLES.memory} />
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         מצאו זוגות – מילה באנגלית והתרגום שלה
       </p>
@@ -153,7 +153,7 @@ function MemoryBoard() {
       </div>
 
       {/* Stats bar */}
-      <div className="mx-auto mb-6 flex max-w-xl items-center justify-between rounded-2xl bg-card p-4 shadow-md">
+      <div className="mx-auto mb-6 flex max-w-xl items-center justify-between rounded-2xl bg-card p-4 shadow-md" dir="rtl">
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
           מהלכים: <span className="font-bold text-primary">{moves}</span>
         </p>
@@ -196,7 +196,7 @@ function MemoryBoard() {
       </AnimatePresence>
 
       {/* Card grid */}
-      <div role="group" aria-label="Cards" className={`mx-auto max-w-2xl grid ${gridCols} gap-3`}>
+      <div role="group" aria-label="קלפים" className={`mx-auto max-w-2xl grid ${gridCols} gap-3`}>
         {cards.map((card) => {
           const isFlipped = flipped.includes(card.id) || matched.has(card.id);
           const isMatched = matched.has(card.id);

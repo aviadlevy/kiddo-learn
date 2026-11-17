@@ -7,8 +7,8 @@ const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
 
 const BLUE = { english: "Blue", hebrew: "כחול", emoji: "🔵", category: "Colors" };
 
-const slots = () => within(screen.getByRole("group", { name: "Answer" })).getAllByRole("button");
-const tile = (letter: string) => within(screen.getByRole("group", { name: "Letters" })).getByRole("button", { name: letter });
+const slots = () => within(screen.getByRole("group", { name: "תשובה" })).getAllByRole("button");
+const tile = (letter: string) => within(screen.getByRole("group", { name: "אותיות" })).getByRole("button", { name: letter });
 
 describe("A Spelling round with help (Easy)", () => {
   afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -37,16 +37,16 @@ describe("A Spelling round with help (Easy)", () => {
 
   it("names each empty slot by its place, for screen readers", () => {
     render(<SpellingRound word={BLUE} help onComplete={() => {}} nextLabel="next" onNext={() => {}} />);
-    expect(slots().map((s) => s.getAttribute("aria-label"))).toEqual([1, 2, 3, 4].map((n) => `Letter ${n} of 4, empty`));
+    expect(slots().map((s) => s.getAttribute("aria-label"))).toEqual([1, 2, 3, 4].map((n) => `אות ${n} מתוך 4, ריקה`));
     fireEvent.click(tile("B"));
-    const answer = within(screen.getByRole("group", { name: "Answer" }));
+    const answer = within(screen.getByRole("group", { name: "תשובה" }));
     expect(answer.getByRole("button", { name: "B" })).toBe(slots()[0]);
-    expect(answer.getByRole("button", { name: "Letter 2 of 4, empty" })).toBe(slots()[1]);
+    expect(answer.getByRole("button", { name: "אות 2 מתוך 4, ריקה" })).toBe(slots()[1]);
   });
 
   it("counts a phrase's slots over its letters only", () => {
     render(<SpellingRound word={{ english: "Ice cream", hebrew: "גלידה", emoji: "🍦", category: "Food" }} help onComplete={() => {}} nextLabel="next" onNext={() => {}} />);
-    expect(slots()[3].getAttribute("aria-label")).toBe("Letter 4 of 8, empty");
+    expect(slots()[3].getAttribute("aria-label")).toBe("אות 4 מתוך 8, ריקה");
   });
 
   it("brings the result and its next button into view when the Word is done", () => {

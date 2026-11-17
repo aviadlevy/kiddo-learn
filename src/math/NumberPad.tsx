@@ -58,8 +58,8 @@ export default function NumberPad({ onAnswer, shown }: { onAnswer(n: number): vo
   const locked = shown !== undefined;
 
   return (
-    <div role="group" aria-label="Number pad" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
-      <output aria-label="Answer" className="min-h-14 rounded-2xl border-4 border-primary bg-card py-1 text-center font-display text-4xl low:min-h-12 low:text-3xl font-bold text-foreground">
+    <div role="group" aria-label="לוח מספרים" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
+      <output aria-label="תשובה" className="min-h-14 rounded-2xl border-4 border-primary bg-card py-1 text-center font-display text-4xl low:min-h-12 low:text-3xl font-bold text-foreground">
         {locked ? formatNumber(shown) : typed && formatNumber(Number(typed))}
       </output>
       <PadKeys locked={locked} canDelete={!!typed} canCheck={!!typed}

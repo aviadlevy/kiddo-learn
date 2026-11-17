@@ -26,7 +26,7 @@ export default function FractionInput({ onAnswer, shown }: { onAnswer(fraction: 
   );
 
   return (
-    <div role="group" aria-label="Fraction" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
+    <div role="group" aria-label="שבר" dir="ltr" className="mx-auto flex w-full max-w-xs flex-col gap-3">
       <div className="flex flex-col items-center gap-1">
         {box("numerator", "מונה")}
         <div aria-hidden className="h-1.5 w-28 rounded bg-foreground" />

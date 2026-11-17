@@ -18,7 +18,7 @@ export default function SubjectPicker() {
         <motion.div className="mb-4 inline-block text-7xl" animate={{ scale: [1, 1.1, 1] }} transition={{ repeat: Infinity, duration: 2 }}>
           🌟
         </motion.div>
-        <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl">!Kiddo Learn</h1>
+        <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl" dir="ltr">Kiddo Learn!</h1>
         <p className="mt-4 font-body text-xl text-muted-foreground" dir="rtl">
           {playingChild && <>👋 שלום {playingChild.nickname} {playingChild.emoji}! </>}מה לומדים היום?
         </p>

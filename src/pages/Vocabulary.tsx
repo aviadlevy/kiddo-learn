@@ -10,6 +10,8 @@ import { Volume2 } from "lucide-react";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import Clue from "@/components/Clue";
 import DifficultySelector from "@/components/DifficultySelector";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 export default function Vocabulary() {
   const activeWords = useLevelWords();
@@ -47,9 +49,7 @@ export default function Vocabulary() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
-        📚 Vocabulary
-      </h1>
+      <PageTitle {...PAGE_TITLES.vocabulary} />
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         לחצו על כרטיסייה כדי לשמוע ולראות את התרגום!
       </p>
@@ -125,7 +125,7 @@ export default function Vocabulary() {
                           }}
                           className="mt-1 flex min-h-11 items-center gap-1 rounded-full bg-fun-blue px-4 py-1 text-sm font-bold text-card shadow transition-transform hover:scale-110"
                         >
-                          <Volume2 className="h-3.5 w-3.5" /> Listen
+                          <Volume2 className="h-3.5 w-3.5" /> השמעה
                         </button>
                       </motion.div>
                     )}

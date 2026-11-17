@@ -123,7 +123,7 @@ A wrong answer about one specific Word: a wrong pairing in Match, or the first w
 _Avoid_: error, miss, wrong answer
 
 **Tricky Word**:
-A Word with a Mistake that has not since been answered correctly twice in a row.
+A Word with a Mistake that has not since been answered correctly twice in a row. Shown as "מאתגרת" ("מילים מאתגרות" on the Tricky Practice button), never "קשה", which is a Difficulty level.
 _Avoid_: weak word, hard word, mistake word
 
 **Tricky Practice**:

@@ -7,6 +7,8 @@ import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { shuffleArray } from "@/lib/shuffle";
 import { useFamily } from "@/family/FamilyStore";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 // Distractors come only from the sentence's own authored options, so none of them fits it.
 function getOptions(sentence: typeof readingSentences[0], count: number): string[] {
@@ -93,8 +95,8 @@ export default function Reading() {
           <h2 className="font-display text-4xl font-bold text-foreground">
             !כל הכבוד
           </h2>
-          <p className="font-body text-2xl text-muted-foreground">
-            Score: {score} / {shuffledSentences.length} ⭐
+          <p className="font-body text-2xl text-muted-foreground" dir="rtl">
+            ניקוד: <span dir="ltr">{score} / {shuffledSentences.length}</span> ⭐
           </p>
           <div className="flex gap-2">
             {Array.from({ length: score }).map((_, i) => (
@@ -113,7 +115,7 @@ export default function Reading() {
             onClick={handleRestart}
             className="rounded-xl bg-primary px-8 py-3 font-display text-xl font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
           >
-            🔄 Try Again
+            🔄 נסו שוב
           </button>
         </motion.div>
       </div>
@@ -122,9 +124,7 @@ export default function Reading() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">
-        📖 Reading Practice
-      </h1>
+      <PageTitle {...PAGE_TITLES.reading} />
       <p className="mb-4 text-center font-body text-lg text-muted-foreground" dir="rtl">
         {isExpert ? "הקלידו את המילה הנכונה להשלמת המשפט" : "בחרו את המילה הנכונה להשלמת המשפט"}
       </p>
@@ -169,7 +169,7 @@ export default function Reading() {
               /* Expert: type the answer */
               <div className="flex flex-col items-center gap-3">
                 <input
-                  aria-label="Type the missing word"
+                  aria-label="הקלידו את המילה החסרה"
                   autoCapitalize="off"
                   autoComplete="off"
                   autoCorrect="off"
@@ -179,7 +179,7 @@ export default function Reading() {
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleTypedSubmit()}
-                  placeholder="Type the missing word..."
+                  placeholder="הקלידו את המילה החסרה"
                   disabled={!!selected}
                   className="w-full rounded-xl border-2 border-input bg-background px-4 py-3 text-center font-display text-xl font-bold text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-ring disabled:opacity-60"
                   autoFocus
@@ -190,7 +190,7 @@ export default function Reading() {
                     disabled={!typed.trim()}
                     className="rounded-xl bg-primary px-6 py-2.5 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105 disabled:opacity-50"
                   >
-                    Check ✓
+                    בדיקה ✓
                   </button>
                 )}
               </div>
@@ -234,7 +234,7 @@ export default function Reading() {
                   onClick={handleNext}
                   className="min-h-11 rounded-xl bg-primary px-6 py-2 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
                 >
-                  Next ▶
+                  הבא ◀
                 </button>
               </motion.div>
             )}

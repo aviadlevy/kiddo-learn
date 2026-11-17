@@ -8,6 +8,8 @@ import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();
@@ -71,9 +73,9 @@ function SpellingBoard() {
   if (filteredWords.length < 1) {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">✏️ Spelling</h1>
+        <PageTitle {...PAGE_TITLES.spelling} className="mb-4" />
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
-          צריך לפחות מילה אחת פעילה כדי לשחק. הפעילו מילים בהגדרות.
+          צריך לפחות מילה אחת כדי לשחק. בחרו קטגוריה אחרת, או הוסיפו מילים לרשימה הפעילה ב״רשימות מילים״ שבהגדרות.
         </p>
       </div>
     );
@@ -83,10 +85,8 @@ function SpellingBoard() {
 
   return (
     <div className="container mx-auto px-4 pb-4 pt-2 sm:py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground compact:text-3xl">
-        ✏️ Spelling Game
-      </h1>
-      <p className="mb-1 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
+      <PageTitle {...PAGE_TITLES.spelling} />
+      <p className="mb-1 text-center font-body text-lg text-muted-foreground compact:text-base sm:mb-4" dir="rtl">
         אייתו את המילה לפי התמונה
       </p>
 
@@ -113,7 +113,7 @@ function SpellingBoard() {
       </CollapsibleSection>
 
       {/* Stats bar */}
-      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4">
+      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4" dir="rtl">
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
           ניקוד: <span className="font-bold text-primary">{score}/{total}</span>
         </p>
@@ -136,7 +136,7 @@ function SpellingBoard() {
         keyboard={difficulty === "expert"}
         onWrongLetter={() => recordAnswer(current.english, false, difficulty)}
         onComplete={handleComplete}
-        nextLabel="▶ מילה הבאה"
+        nextLabel="מילה הבאה ◀"
         onNext={() => nextWord()}
       />
     </div>

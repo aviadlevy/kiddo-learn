@@ -6,13 +6,13 @@ import { fakeFetch } from "../../server/testServer";
 import type { KV } from "../../server/family";
 
 /** The shown Math Exercise. */
-export const mathExercise = () => screen.getByRole("math", { name: "Exercise" });
+export const mathExercise = () => screen.getByRole("math", { name: "תרגיל" });
 /** The right answer to the shown add-and-subtract Exercise, worked out from what it shows. */
 export function rightMathAnswer() {
   const [, a, op, b] = mathExercise().textContent!.match(/^(\d+) ([+−]) (\d+) = \?$/)!;
   return op === "+" ? Number(a) + Number(b) : Number(a) - Number(b);
 }
-export const numberPad = () => screen.getByRole("group", { name: "Number pad" });
+export const numberPad = () => screen.getByRole("group", { name: "לוח מספרים" });
 /** Types `n` on the number pad and checks it. */
 export function mathAnswer(n: number) {
   for (const digit of String(n)) fireEvent.click(within(numberPad()).getByRole("button", { name: digit }));
@@ -24,7 +24,7 @@ export function playMathRound(missFirst = 0) {
     if (i < missFirst) mathAnswer(rightMathAnswer() + 1);
     mathAnswer(rightMathAnswer());
   }
-  expect(screen.getByRole("status", { name: "Round summary" })).toBeTruthy();
+  expect(screen.getByRole("status", { name: "סיכום סיבוב" })).toBeTruthy();
 }
 
 /** The fake server a phone talks to: its KV, or a `fetch` wrapped around it to watch the requests. */
@@ -52,25 +52,25 @@ export function openDevice(server: Server, route = "/settings") {
 const CODE = /^[0-9a-z]{4}(-[0-9a-z]{4}){6}$/;
 
 /** The code a Parent Device shows as text under its QR. */
-export const shownCode = (name: "Parent Code" | "Play Code") =>
+export const shownCode = (name: "קוד הורה" | "קוד משחק") =>
   within(screen.getByRole("figure", { name })).getByText(CODE).textContent!;
 
-export const listsSection = () => screen.getByRole("region", { name: "Word Lists" });
+export const listsSection = () => screen.getByRole("region", { name: "רשימות מילים" });
 export const listRow = (name: string) => within(listsSection()).getByRole("group", { name });
 /** A Child's row under Children on a Parent Device's Settings. */
-export const childRow = (nickname: string) => within(screen.getByRole("region", { name: "Children" })).getByRole("group", { name: nickname });
+export const childRow = (nickname: string) => within(screen.getByRole("region", { name: "ילדים" })).getByRole("group", { name: nickname });
 /** A Word List's row on the Progress page, for the Child it shows. */
-export const progressListRow = (name: string) => within(screen.getByRole("region", { name: "Every Word List" })).getByRole("group", { name });
+export const progressListRow = (name: string) => within(screen.getByRole("region", { name: "כל רשימות המילים" })).getByRole("group", { name });
 
 /** A Parent Device that created a Family for "Noa" in Grade `grade` (its letter), left on Settings; returns both codes. */
 export async function createFamily(server: Server, nickname = "Noa", grade = "א׳") {
   openDevice(server);
-  const form = screen.getByRole("form", { name: "Create a Family" });
+  const form = screen.getByRole("form", { name: "יצירת משפחה" });
   fireEvent.change(within(form).getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
   fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: grade }));
   fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-  await screen.findByRole("figure", { name: "Play Code" });
-  return { parentCode: shownCode("Parent Code"), childCode: shownCode("Play Code") };
+  await screen.findByRole("figure", { name: "קוד משחק" });
+  return { parentCode: shownCode("קוד הורה"), childCode: shownCode("קוד משחק") };
 }
 
 /** A Family whose Active List is "Test" with `words`, ticked from the Word Bank; returns its codes. */
@@ -94,7 +94,7 @@ export async function createList(name: string, words: string[], testDate?: strin
 }
 
 /** The first Child's row in a Parent Device's Settings, where their Active List and lock are set. */
-const firstChildRow = () => within(screen.getByRole("region", { name: "Children" })).getAllByRole("group")[0];
+const firstChildRow = () => within(screen.getByRole("region", { name: "ילדים" })).getAllByRole("group")[0];
 const activeListSelect = () => within(firstChildRow()).getByRole<HTMLSelectElement>("combobox", { name: "רשימה פעילה" });
 /** The first Child's Active List as their row shows it: a list's name, or "🌍 כל המילים". */
 export const activeListName = () => activeListSelect().selectedOptions[0].textContent;
@@ -114,7 +114,7 @@ export async function createActiveList(words: string[], testDate?: string) {
 
 /** On a Play Device's Home, picks the Active List by its button's name. */
 export async function pickList(name: string) {
-  fireEvent.click(within(await screen.findByRole("group", { name: "Pick a list" })).getByRole("button", { name }));
+  fireEvent.click(within(await screen.findByRole("group", { name: "בחירת רשימה" })).getByRole("button", { name }));
 }
 
 /** On a Parent Device's Settings, locks the first Child's Active List. */
@@ -192,7 +192,7 @@ export async function takeMockTest(kv: KV, misspell: string[] = [], { online = t
   fireEvent.click(mockTestTile()!);
   const saved = savedMockTestCount(kv);
   const asked: string[] = [];
-  while (!screen.queryByRole("status", { name: "Mock Test Result" })) {
+  while (!screen.queryByRole("status", { name: "תוצאת מבחן תרגול" })) {
     const english = askedWord();
     asked.push(english);
     const letters = english.toUpperCase().split("");

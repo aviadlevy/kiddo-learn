@@ -3,29 +3,24 @@ import { useFamily } from "@/family/FamilyStore";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import ListPicker from "@/components/ListPicker";
 import CardGrid from "@/components/CardGrid";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 const learningItems = [
   {
     to: "/letters",
-    emoji: "🔤",
-    title: "אותיות ABC",
-    titleEn: "Letters",
-    description: "לימדו את האותיות באנגלית",
+    ...PAGE_TITLES.letters,
+    description: "למדו את האותיות באנגלית",
     color: "bg-fun-pink",
   },
   {
     to: "/vocabulary",
-    emoji: "📚",
-    title: "אוצר מילים",
-    titleEn: "Vocabulary",
+    ...PAGE_TITLES.vocabulary,
     description: "למדו מילים חדשות באנגלית",
     color: "bg-fun-blue",
   },
   {
     to: "/reading",
-    emoji: "📖",
-    title: "תרגול קריאה",
-    titleEn: "Reading",
+    ...PAGE_TITLES.reading,
     description: "תרגלו קריאה באנגלית",
     color: "bg-fun-green",
   },
@@ -34,25 +29,19 @@ const learningItems = [
 const gameItems = [
   {
     to: "/memory",
-    emoji: "🧠",
-    title: "משחק זיכרון",
-    titleEn: "Memory Game",
+    ...PAGE_TITLES.memory,
     description: "התאימו מילה באנגלית לתרגום שלה",
     color: "bg-fun-orange",
   },
   {
     to: "/match",
-    emoji: "🔗",
-    title: "משחק התאמה",
-    titleEn: "Match Game",
+    ...PAGE_TITLES.match,
     description: "התאימו מילה באנגלית לתרגום בעברית",
     color: "bg-primary",
   },
   {
     to: "/spelling",
-    emoji: "✏️",
-    title: "משחק איות",
-    titleEn: "Spelling Game",
+    ...PAGE_TITLES.spelling,
     description: "אייתו את המילה לפי התמונה",
     color: "bg-fun-blue",
   },
@@ -60,9 +49,7 @@ const gameItems = [
 
 const mockTestItem = {
   to: "/mock-test",
-  emoji: "📝",
-  title: "מבחן תרגול",
-  titleEn: "Mock Test",
+  ...PAGE_TITLES.mockTest,
   description: "כל המילים של הרשימה, בלי עזרה",
   color: "bg-fun-pink",
 };
@@ -84,8 +71,8 @@ export default function Home() {
         >
           🌟
         </motion.div>
-        <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl">
-          !Kiddo Learn
+        <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl" dir="ltr">
+          Kiddo Learn!
         </h1>
         <p className="mt-2 font-display text-2xl text-primary" dir="rtl">לומדים בכיף</p>
         <p className="mt-4 font-body text-xl text-muted-foreground" dir="rtl">

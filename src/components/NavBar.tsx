@@ -186,7 +186,7 @@ export default function NavBar() {
         <button
           className="rounded-lg p-2.5 text-foreground transition-colors hover:bg-muted sm:hidden"
           onClick={() => setMobileOpen((v) => !v)}
-          aria-label="Toggle menu"
+          aria-label="תפריט"
           aria-expanded={mobileOpen}
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -202,6 +202,7 @@ export default function NavBar() {
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="overflow-hidden border-t border-border bg-card sm:hidden"
+            dir="rtl"
           >
             <div className="flex flex-col gap-1 px-4 py-3">
               {/* The current Subject's hub */}

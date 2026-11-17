@@ -5,6 +5,8 @@ import { useDifficulty } from "@/context/DifficultyContext";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 /** One pass over every Word in the Active List, shuffled and with no help, ending in a score. */
 export default function MockTest() {
@@ -15,7 +17,7 @@ export default function MockTest() {
   if (!activeList) {
     return (
       <div className="container mx-auto px-4 py-8 text-center" dir="rtl">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">📝 Mock Test</h1>
+        <PageTitle {...PAGE_TITLES.mockTest} className="mb-4" />
         <p className="font-body text-lg text-muted-foreground">מבחן תרגול זמין כשההורים בוחרים רשימת מילים.</p>
       </div>
     );
@@ -47,12 +49,12 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground">📝 Mock Test</h1>
+      <PageTitle {...PAGE_TITLES.mockTest} />
       {/* The Mock Test checks the whole list, so it doesn't offer Tricky Practice. */}
       <ActiveListBanner offerTrickyPractice={false} />
 
       {finished ? (
-        <div role="status" aria-label="Mock Test Result" className="mx-auto max-w-sm rounded-2xl bg-card p-6 text-center shadow-lg" dir="rtl">
+        <div role="status" aria-label="תוצאת מבחן תרגול" className="mx-auto max-w-sm rounded-2xl bg-card p-6 text-center shadow-lg" dir="rtl">
           <p className="font-display text-xl font-bold text-foreground">הציון שלך</p>
           <p className="my-2 font-display text-5xl font-bold text-primary" dir="ltr">{`${words.length - wrong.length}/${words.length}`}</p>
           {wrong.length > 0 ? (
@@ -79,7 +81,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
           </p>
           {/* No help, whatever the Difficulty: the score should be honest. */}
           <SpellingRound key={index} word={word} help={false} canHear={false} onComplete={handleComplete}
-            nextLabel={isLast ? "🏁 סיום" : "▶ מילה הבאה"} onNext={handleNext} />
+            nextLabel={isLast ? "🏁 סיום" : "מילה הבאה ◀"} onNext={handleNext} />
         </>
       )}
     </div>

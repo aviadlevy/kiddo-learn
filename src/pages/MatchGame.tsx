@@ -10,6 +10,8 @@ import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
 import { shuffleArray } from "@/lib/shuffle";
+import PageTitle from "@/components/PageTitle";
+import { PAGE_TITLES } from "@/data/pageTitles";
 
 const MIN_WORDS = 2;
 
@@ -119,13 +121,13 @@ function MatchBoard() {
   if (filteredWords.length < MIN_WORDS) {
     return (
       <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="mb-4 font-display text-4xl font-bold text-foreground">🔗 Match Game</h1>
+        <PageTitle {...PAGE_TITLES.match} className="mb-4" />
         {/* In Tricky Practice the toggle stays here, so the Child can go back to the whole list. */}
         {trickyPractice && <ActiveListBanner />}
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
           {trickyPractice
             ? `במשחק ההתאמה צריך לפחות ${MIN_WORDS} מילים מאתגרות. לחצו על 🔁 כדי לשחק בכל המילים.`
-            : `צריך לפחות ${MIN_WORDS} מילים פעילות כדי לשחק. הפעילו מילים בהגדרות.`}
+            : `צריך לפחות ${MIN_WORDS} מילים כדי לשחק. בחרו קטגוריה אחרת, או הוסיפו מילים לרשימה הפעילה ב״רשימות מילים״ שבהגדרות.`}
         </p>
       </div>
     );
@@ -133,10 +135,8 @@ function MatchBoard() {
 
   return (
     <div className="container mx-auto px-4 pb-4 pt-2 sm:py-8">
-      <h1 className="mb-2 text-center font-display text-4xl font-bold text-foreground compact:text-3xl">
-        🔗 Match Game
-      </h1>
-      <p className="mb-1 text-center font-body text-lg text-muted-foreground sm:mb-4" dir="rtl">
+      <PageTitle {...PAGE_TITLES.match} />
+      <p className="mb-1 text-center font-body text-lg text-muted-foreground compact:text-base sm:mb-4" dir="rtl">
         התאימו את המילה באנגלית לתרגום בעברית
       </p>
 
@@ -166,7 +166,7 @@ function MatchBoard() {
       </CollapsibleSection>
 
       {/* Stats bar */}
-      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4">
+      <div className="mx-auto mb-3 flex max-w-xl items-center justify-between rounded-2xl bg-card px-4 py-1.5 shadow-md sm:mb-6 sm:py-4" dir="rtl">
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
           ניקוד: <span className="font-bold text-primary">{score}</span>
         </p>
@@ -208,7 +208,7 @@ function MatchBoard() {
               onClick={handleNextRound}
               className="rounded-xl bg-card px-6 py-3 font-body font-bold text-primary shadow-md transition-transform hover:scale-105"
             >
-              <span dir="rtl">▶ סיבוב הבא</span>
+              <span dir="rtl">סיבוב הבא ◀</span>
             </button>
           </motion.div>
         )}
@@ -217,8 +217,8 @@ function MatchBoard() {
       {/* Game board */}
       <div className="mx-auto max-w-2xl grid grid-cols-2 gap-6">
         {/* English column */}
-        <div role="group" aria-label="English" className="space-y-3">
-          <h3 className="text-center font-display text-lg font-bold text-primary">English</h3>
+        <div role="group" aria-label="אנגלית" className="space-y-3">
+          <h3 className="text-center font-display text-lg font-bold text-primary">אנגלית</h3>
           {round.words.map((word) => {
             const isMatched = matched.has(word.english);
             const isSelected = selectedEnglish === word.english;

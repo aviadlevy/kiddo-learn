@@ -41,7 +41,7 @@ function ChildForm({ child, others, busy, onSave, onCancel }: { child?: Child; o
   const twin = others.some((o) => o.emoji === draft.emoji && o.nickname.trim().toLowerCase() === draft.nickname.trim().toLowerCase());
   const needsGrade = !child && !draft.grade;
   return (
-    <form aria-label={child?.nickname ?? "New Child"} className="flex flex-col gap-2 rounded-xl bg-accent/50 p-4"
+    <form aria-label={child?.nickname ?? "ילד/ה חדש/ה"} className="flex flex-col gap-2 rounded-xl bg-accent/50 p-4"
       onSubmit={(e) => { e.preventDefault(); onSave({ ...draft, nickname: draft.nickname.trim() }); }}>
       <ChildFields id={`child-nickname-${child?.id ?? "new"}`} label="כינוי" draft={draft} onChange={setDraft} />
       <GradePicker value={draft.grade} onChange={(grade) => setDraft({ ...draft, grade })} />
@@ -87,7 +87,7 @@ export default function ChildrenSection() {
   };
 
   return (
-    <section aria-label="Children" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
+    <section aria-label="ילדים" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
       <h2 className="mb-3 font-display text-xl font-bold text-foreground">🧒 ילדים</h2>
       {error && <p role="alert" className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
       <div className="flex flex-col gap-2">

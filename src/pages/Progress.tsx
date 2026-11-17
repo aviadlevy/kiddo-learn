@@ -39,7 +39,7 @@ function ActivitySection({ activity, today }: { activity: Record<string, DailyAc
   const days = lastDays(today, 14);
   const week = summaryOf(activity, days.slice(-7));
   return (
-    <section aria-label="Activity" className={card}>
+    <section aria-label="פעילות" className={card}>
       <h2 className="mb-3 font-display text-xl font-bold text-foreground">📅 פעילות</h2>
       {!days.some((d) => playedOn(activity[d])) ? (
         <p className="text-muted-foreground">עוד לא שיחקו ב-14 הימים האחרונים.</p>
@@ -88,7 +88,7 @@ function ProblemWordsSection({ activity, today, byKey, isTricky }: {
 }) {
   const problems = problemWords(activity, lastDays(today, 30));
   return (
-    <section aria-label="Problem Words" className={card}>
+    <section aria-label="מילים בעייתיות" className={card}>
       <h2 className="mb-3 font-display text-xl font-bold text-foreground">⚠️ מילים בעייתיות</h2>
       {problems.length === 0 ? (
         <p className="text-muted-foreground">אין טעויות ב-30 הימים האחרונים 🎉</p>
@@ -115,7 +115,7 @@ function ProblemWordsSection({ activity, today, byKey, isTricky }: {
 function MathSection({ activity, today }: { activity: Record<string, DailyActivity>; today: string }) {
   const topics = topicSummaries(activity, lastDays(today, 30));
   return (
-    <section aria-label="Math" className={card}>
+    <section aria-label="חשבון" className={card}>
       <h2 className="mb-3 font-display text-xl font-bold text-foreground">🔢 חשבון</h2>
       {topics.length === 0 ? (
         <p className="text-muted-foreground">עוד לא תרגלו חשבון ב-30 הימים האחרונים.</p>
@@ -186,7 +186,7 @@ export default function Progress() {
       <h1 className="mb-6 text-center font-display text-4xl font-bold text-foreground">📈 התקדמות</h1>
 
       {childStates.length > 1 && (
-        <div role="radiogroup" aria-label="Child" className="mx-auto mb-6 flex max-w-2xl flex-wrap justify-center gap-2">
+        <div role="radiogroup" aria-label="ילד/ה" className="mx-auto mb-6 flex max-w-2xl flex-wrap justify-center gap-2">
           {childStates.map(({ child }) => (
             <button key={child.id} type="button" role="radio" aria-checked={child.id === shown.child.id}
               onClick={() => setChosenId(child.id)}
@@ -197,7 +197,7 @@ export default function Progress() {
         </div>
       )}
 
-      <section aria-label="English">
+      <section aria-label="אנגלית">
       {empty && (
         <p className={`${card} text-center text-muted-foreground`}>
           עוד אין נתונים. הכינו רשימת מילים בהגדרות, וכאן תופיע ההתקדמות של {shown.child.nickname}. 🌱
@@ -205,7 +205,7 @@ export default function Progress() {
       )}
 
       {next && (
-        <section aria-label="Next test" className={card}>
+        <section aria-label="המבחן הבא" className={card}>
           <h2 className="font-display text-xl font-bold text-foreground">🎯 המבחן הבא: {next.name}</h2>
           <p className="mb-3 font-bold text-primary">{daysLeft(daysUntil(next.testDate!, today))}</p>
           {nextHistory.length > 0 ? <ScoreChart history={nextHistory} /> : <p className="text-muted-foreground">{NO_MOCK_TEST}</p>}
@@ -217,7 +217,7 @@ export default function Progress() {
       )}
 
       {wordLists.length > 0 && (
-        <section aria-label="Every Word List" className={card}>
+        <section aria-label="כל רשימות המילים" className={card}>
           <h2 className="mb-3 font-display text-xl font-bold text-foreground">📝 כל הרשימות</h2>
           <div className="flex flex-col gap-2">
             {wordLists.map((list) => {

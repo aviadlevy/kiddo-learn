@@ -3,7 +3,7 @@ import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/re
 import { callApi, memoryKV } from "../server/testServer";
 import { childRow, createFamily, createList, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
 
-const childrenSection = () => screen.getByRole("region", { name: "Children" });
+const childrenSection = () => screen.getByRole("region", { name: "ילדים" });
 
 /** Fills the nickname and picks the emoji in the Child form inside `scope`. */
 function fillChild(scope: HTMLElement, nickname: string, emoji: string) {
@@ -13,7 +13,7 @@ function fillChild(scope: HTMLElement, nickname: string, emoji: string) {
 
 async function addChild(nickname: string, emoji: string) {
   fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
-  const form = within(childrenSection()).getByRole("form", { name: "New Child" });
+  const form = within(childrenSection()).getByRole("form", { name: "ילד/ה חדש/ה" });
   fillChild(form, nickname, emoji);
   fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
   fireEvent.click(within(form).getByRole("button", { name: "הוספה" }));
@@ -54,7 +54,7 @@ describe("Parent manages Children", () => {
   it("adding a Child says a Grade is needed until one is picked", async () => {
     await createFamily(memoryKV());
     fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
-    const form = within(childrenSection()).getByRole("form", { name: "New Child" });
+    const form = within(childrenSection()).getByRole("form", { name: "ילד/ה חדש/ה" });
     fillChild(form, "Tom", "🦊");
     expect(within(form).getByText("בחרו כיתה כדי להוסיף")).toBeTruthy();
     expect(within(form).getByRole<HTMLButtonElement>("button", { name: "הוספה" }).disabled).toBe(true);
@@ -67,7 +67,7 @@ describe("Parent manages Children", () => {
     await createFamily(memoryKV());
     await addChild("Tom", "🦊");
     fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
-    const form = within(childrenSection()).getByRole("form", { name: "New Child" });
+    const form = within(childrenSection()).getByRole("form", { name: "ילד/ה חדש/ה" });
     fillChild(form, " tom ", "🦊");
     fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
     expect(within(form).getByRole("alert").textContent).toContain("כבר יש ילד/ה עם הכינוי והאימוג'י האלה");
@@ -104,11 +104,11 @@ describe("Parent manages Children", () => {
 
   it("creating a Family names its first Child with the emoji the Parent picked", async () => {
     openDevice(memoryKV());
-    const form = screen.getByRole("form", { name: "Create a Family" });
+    const form = screen.getByRole("form", { name: "יצירת משפחה" });
     fillChild(form, "Noa", "🐼");
     fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-    expect((await within(await screen.findByRole("region", { name: "Children" })).findByRole("group", { name: "Noa" })).textContent).toContain("🐼 Noa");
+    expect((await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" })).textContent).toContain("🐼 Noa");
   });
 
   it("an existing Child saved without an emoji shows the default one", async () => {
@@ -119,7 +119,7 @@ describe("Parent manages Children", () => {
     // As saved before Children had emoji.
     await kv.put(key, JSON.stringify({ id: record.id, nickname: "Noa", activeListId: null, listLocked: false }));
     reopenApp(kv, "/settings");
-    expect((await within(await screen.findByRole("region", { name: "Children" })).findByRole("group", { name: "Noa" })).textContent).toContain("🧒 Noa");
+    expect((await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" })).textContent).toContain("🧒 Noa");
   });
 
   it("a Play Device has no Children section", async () => {
@@ -127,7 +127,7 @@ describe("Parent manages Children", () => {
     const { childCode } = await createFamily(kv);
     await joinedDevice(kv, childCode, "/settings");
     await screen.findByText(/המכשיר של Noa/);
-    expect(screen.queryByRole("region", { name: "Children" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "ילדים" })).toBeNull();
   });
 });
 
@@ -171,7 +171,7 @@ describe("Each Child's Active List", () => {
 
     // Until a Play Device can switch Children, it plays as the first Child.
     await joinedDevice(kv, childCode, "/english");
-    expect((await screen.findByRole("status", { name: "Active List" })).textContent).toBe("📝 Practising: Test (2 words)");
+    expect((await screen.findByRole("status", { name: "רשימה פעילה" })).textContent).toBe("📝 מתרגלים: Test (2 מילים)");
   });
 
   it("refuses a list with too few Words as a Child's Active List, showing why", async () => {

@@ -29,7 +29,7 @@ export default function AnswerInput({ exercise, revealed, onAnswer }: { exercise
 /** Big buttons side by side, one per choice, so clocks can be compared; revealed, the right one is highlighted and none takes a tap. */
 function Choices({ exercise, revealed, onAnswer }: { exercise: ChoiceExercise; revealed: boolean; onAnswer(given: string): void }) {
   return (
-    <div role="group" aria-label="Choices" dir="ltr" className="mx-auto grid w-full max-w-xs grid-cols-3 gap-2">
+    <div role="group" aria-label="אפשרויות" dir="ltr" className="mx-auto grid w-full max-w-xs grid-cols-3 gap-2">
       {exercise.choices.map((choice) => (
         <button key={choice} type="button" disabled={revealed} onClick={() => onAnswer(choice)}
           aria-label={exercise.clockChoices ? choice : undefined}

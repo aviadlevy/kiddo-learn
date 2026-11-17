@@ -209,7 +209,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
       </motion.div>
 
       {/* Answer slots */}
-      <div role="group" aria-label="Answer" className="mb-8 flex justify-center gap-2 flex-wrap">
+      <div role="group" aria-label="תשובה" className="mb-8 flex justify-center gap-2 flex-wrap">
         {placed.map((letter, idx) => {
           if (answer[idx] === GAP) return <span key={idx} aria-hidden className="w-6" />;
           // Counted over letters only: a phrase's space is no slot.
@@ -231,7 +231,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
             <motion.button
               key={idx}
               onClick={() => handlePlacedClick(idx)}
-              aria-label={letter ? undefined : `Letter ${position} of ${scrambled.length}, empty`}
+              aria-label={letter ? undefined : `אות ${position} מתוך ${scrambled.length}, ריקה`}
               whileTap={letter && !help ? { scale: 0.9 } : {}}
               className={`flex h-14 w-12 items-center justify-center rounded-xl border-2 font-display text-2xl font-bold shadow-sm transition-all ${slotClass}`}
             >
@@ -243,7 +243,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
 
       {keyboard ? (
         <input
-          aria-label="Type the word"
+          aria-label="הקלידו את המילה"
           autoFocus
           autoCapitalize="off"
           autoComplete="off"
@@ -257,7 +257,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
           className="mx-auto mb-8 block w-full max-w-xs rounded-xl border-2 border-accent bg-card px-4 py-3 text-center font-display text-2xl font-bold uppercase tracking-widest text-foreground shadow-sm focus:border-primary focus:outline-none"
         />
       ) : (
-      <div role="group" aria-label="Letters" className="mb-8 flex justify-center gap-2 flex-wrap">
+      <div role="group" aria-label="אותיות" className="mb-8 flex justify-center gap-2 flex-wrap">
         {scrambled.map((letter, idx) => {
           const isUsed = usedIndices.has(idx);
           return (

@@ -7,7 +7,7 @@ import { isCorrect, type FractionExercise } from "./exercise";
 
 /** Keys typed on a physical keyboard with nothing focused. */
 const type = (...keys: string[]) => { for (const key of keys) fireEvent.keyDown(document.body, { key }); };
-const answer = () => screen.getByRole("status", { name: "Answer" }).textContent;
+const answer = () => screen.getByRole("status", { name: "תשובה" }).textContent;
 const isActive = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed") === "true";
 
 afterEach(cleanup);

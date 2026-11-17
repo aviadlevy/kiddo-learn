@@ -6,7 +6,7 @@ import { vocabularyWords } from "./data/learningData";
 import { askedWord, childRow, countingFetch, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
-const nextTest = () => screen.queryByRole("region", { name: "Next test" });
+const nextTest = () => screen.queryByRole("region", { name: "המבחן הבא" });
 
 /** Lets a day pass on every device's clock. */
 const nextDay = () => vi.setSystemTime(new Date(Date.now() + 24 * 60 * 60 * 1000));
@@ -53,7 +53,7 @@ describe("Progress page", () => {
     await takeMockTest(kv, ["Sun"]);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    const next = (await screen.findByRole("region", { name: "Next test" }));
+    const next = (await screen.findByRole("region", { name: "המבחן הבא" }));
     expect(within(next).getByRole("heading", { level: 2 }).textContent).toBe("🎯 המבחן הבא: Test");
     // Two days have passed since the 8th: the 12th is 2 days away.
     expect(within(next).getByText("עוד 2 ימים")).toBeTruthy();
@@ -77,7 +77,7 @@ describe("Progress page", () => {
     await takeMockTest(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    await screen.findByRole("region", { name: "Every Word List" });
+    await screen.findByRole("region", { name: "כל רשימות המילים" });
     expect(within(listRow("Test")).getByLabelText("עלייה")).toBeTruthy();
     // No list has a Test Date ahead, so there's no next test.
     expect(nextTest()).toBeNull();
@@ -85,7 +85,7 @@ describe("Progress page", () => {
     await joinedDevice(countingFetch(kv), childCode, "/english");
     await takeMockTest(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    await screen.findByRole("region", { name: "Every Word List" });
+    await screen.findByRole("region", { name: "כל רשימות המילים" });
     expect(within(listRow("Test")).getByLabelText("ללא שינוי")).toBeTruthy();
   });
 });
@@ -96,13 +96,13 @@ function playMatchRound() {
     fireEvent.click(screen.getByRole("button", { name: english }));
     fireEvent.click(screen.getByRole("button", { name: hebrew }));
   }
-  expect(screen.getByText("▶ סיבוב הבא")).toBeTruthy();
+  expect(screen.getByText("סיבוב הבא ◀")).toBeTruthy();
 }
 /** Lets the app's own short delays pass in real time (only Date is faked). */
 const pause = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
 /** Plays a whole Memory game by turning pairs of cards until every card is matched. */
 async function playMemory() {
-  const cards = () => within(screen.getByRole("group", { name: "Cards" })).getAllByRole("button");
+  const cards = () => within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button");
   const hidden = () => cards().filter((c) => c.textContent === "❓");
   for (let tries = 0; hidden().length > 0; tries++) {
     if (tries > 10) throw new Error(cards().map((c) => c.textContent).join("|"));
@@ -122,7 +122,7 @@ function spell(misspell: boolean) {
   for (const letter of misspell ? letters.reverse() : letters) fireEvent.click(tile(letter));
   fireEvent.click(screen.getByRole("button", { name: /מילה הבאה/ }));
 }
-const activity = () => screen.getByRole("region", { name: "Activity" });
+const activity = () => screen.getByRole("region", { name: "פעילות" });
 const strip = () => within(activity()).getByRole("list", { name: "14 הימים האחרונים" });
 const daysPlayed = () => within(strip()).getAllByRole("listitem").filter((d) => d.getAttribute("aria-label")!.endsWith("שיחקו ✅")).map((d) => d.getAttribute("aria-label"));
 /** A fake server the device reaches only while `online.now`, counting the Daily Activity it saves. */
@@ -167,7 +167,7 @@ describe("Daily Activity", () => {
 
     nextDay();
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    await screen.findByRole("region", { name: "Activity" });
+    await screen.findByRole("region", { name: "פעילות" });
     expect(within(strip()).getAllByRole("listitem")).toHaveLength(14);
     expect(daysPlayed()).toEqual(["8/11 שיחקו ✅", "9/11 שיחקו ✅"]);
     // Easy: Match 3 of 3 and the Mock Test 2 of 3; Hard: Spelling 1 of 2.
@@ -191,14 +191,14 @@ describe("Daily Activity", () => {
     await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    expect(within(await screen.findByRole("region", { name: "Activity" })).getByText("משחקים מובילים: 🔤 אותיות ×3")).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "פעילות" })).getByText("משחקים מובילים: 🔤 אותיות ×3")).toBeTruthy();
   });
 
   it("before the Child plays, the Activity section says so", async () => {
     const kv = memoryKV();
     await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
     fireEvent.click(screen.getAllByRole("link", { name: "📈 התקדמות" })[0]);
-    expect(within(await screen.findByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "פעילות" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
   });
 
   it("practice offline reaches the Parent once back online, as one tally for the day that keeps counting", async () => {
@@ -208,11 +208,11 @@ describe("Daily Activity", () => {
     await joinedDevice(server.fetchFn, childCode, "/match");
     server.state.now = false;
     playMatchRound();
-    fireEvent.click(screen.getByText("▶ סיבוב הבא"));
+    fireEvent.click(screen.getByText("סיבוב הבא ◀"));
     playMatchRound();
     // Reopened while still offline: the day's tally stays on the device.
     reopenApp(server.fetchFn, "/match");
-    await screen.findByRole("status", { name: "Offline" });
+    await screen.findByRole("status", { name: "אין חיבור" });
 
     server.state.now = true;
     act(() => { window.dispatchEvent(new Event("online")); });
@@ -224,7 +224,7 @@ describe("Daily Activity", () => {
     await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    await screen.findByRole("region", { name: "Activity" });
+    await screen.findByRole("region", { name: "פעילות" });
     expect(within(activity()).getByText("השבוע: 9 תשובות · 100% נכונות")).toBeTruthy();
     expect(within(activity()).getByText("משחקים מובילים: 🔗 התאמה ×3")).toBeTruthy();
   });
@@ -247,7 +247,7 @@ describe("Daily Activity", () => {
     visibility.mockRestore();
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    await screen.findByRole("region", { name: "Activity" });
+    await screen.findByRole("region", { name: "פעילות" });
     expect(within(activity()).getByText("השבוע: 3 תשובות · 100% נכונות")).toBeTruthy();
     expect(within(activity()).getByText("משחקים מובילים: 🔗 התאמה ×1")).toBeTruthy();
   });
@@ -265,18 +265,18 @@ describe("Daily Activity", () => {
     expect(server.state.activitySaves).toBe(0);
 
     reopenApp(server.fetchFn, "/progress");
-    expect(within(await screen.findByRole("region", { name: "Activity" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "פעילות" })).getByText(/עוד לא שיחקו/)).toBeTruthy();
   });
 });
 
 /** In Settings, renames a Word in the Word Bank editor and waits for the change to settle. */
 async function renameWord(english: string, newEnglish: string) {
-  fireEvent.click(screen.getByRole("button", { name: `Edit ${english}` }));
-  fireEvent.change(screen.getByPlaceholderText("English"), { target: { value: newEnglish } });
+  fireEvent.click(screen.getByRole("button", { name: `עריכת המילה ${english}` }));
+  fireEvent.change(screen.getByPlaceholderText("באנגלית"), { target: { value: newEnglish } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: /שמירה/ })); });
   await screen.findByRole("group", { name: newEnglish });
 }
-const problemWords = () => screen.getByRole("region", { name: "Problem Words" });
+const problemWords = () => screen.getByRole("region", { name: "מילים בעייתיות" });
 const problemRows = () => within(problemWords()).getAllByRole("listitem").map((li) => li.textContent);
 const home = () => fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
 
@@ -306,7 +306,7 @@ describe("Problem Words", () => {
     await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    await screen.findByRole("region", { name: "Problem Words" });
+    await screen.findByRole("region", { name: "מילים בעייתיות" });
     expect(problemRows()).toEqual(["Dog · כלב×2🔁", "Cat · חתול×1"]);
     expect(within(problemWords()).getAllByRole("img", { name: "מאתגרת עכשיו" })).toHaveLength(1);
   });
@@ -333,7 +333,7 @@ describe("Problem Words", () => {
     // The rename moves Dog's progress on the server; read Progress only once it has.
     await settled(kv);
     reopenApp(countingFetch(kv), "/progress");
-    await screen.findByRole("region", { name: "Problem Words" });
+    await screen.findByRole("region", { name: "מילים בעייתיות" });
     // Renamed, Dog's Mistakes moved to Puppy's Tricky status but stay in the day's tally under "dog".
     expect(problemRows().sort()).toEqual(["Cat · חתול×1🔁", "dog×1"].sort());
   });
@@ -347,7 +347,7 @@ describe("Problem Words", () => {
     expect((await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body })).status).toBe(204);
 
     reopenApp(countingFetch(kv), "/progress");
-    await screen.findByRole("region", { name: "Problem Words" });
+    await screen.findByRole("region", { name: "מילים בעייתיות" });
     // The page shows once the device reads the Family, the day included.
     await waitFor(() => expect(problemRows()).toEqual(Array.from({ length: 10 }, (_, i) => `w${12 - i}×${12 - i}`)));
   });
@@ -359,7 +359,7 @@ describe("Problem Words", () => {
     playMatchRound();
     await settled(kv);
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    expect(within(await screen.findByRole("region", { name: "Problem Words" })).getByText(/אין טעויות ב-30 הימים האחרונים/)).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "מילים בעייתיות" })).getByText(/אין טעויות ב-30 הימים האחרונים/)).toBeTruthy();
   });
 });
 
@@ -371,12 +371,12 @@ describe("Math in Daily Activity", () => {
   afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
 
   const TOPIC = "/math/add-subtract-10";
-  const math = () => screen.getByRole("region", { name: "Math" });
+  const math = () => screen.getByRole("region", { name: "חשבון" });
   const topicRows = () => within(math()).queryAllByRole("listitem").map((li) => li.textContent);
   /** On a Parent Device's Settings, sets Noa's Grade. */
   async function setGrade(letter: string) {
     fireEvent.click(within(childRow("Noa")).getByRole("button", { name: "עריכה" }));
-    const form = within(screen.getByRole("region", { name: "Children" })).getByRole("form", { name: "Noa" });
+    const form = within(screen.getByRole("region", { name: "ילדים" })).getByRole("form", { name: "Noa" });
     fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
     fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
     await waitFor(() => expect(childRow("Noa").textContent).toContain(`כיתה ${letter}`));
@@ -402,7 +402,7 @@ describe("Math in Daily Activity", () => {
     await joinedDevice(countingFetch(kv), parentCode, "/settings");
     await setGrade("ד׳");
     reopenApp(countingFetch(kv), "/progress");
-    await screen.findByRole("region", { name: "Math" });
+    await screen.findByRole("region", { name: "חשבון" });
     // First tries only: 20 answers, 3 of them wrong.
     expect(topicRows()).toEqual(["➕ חיבור וחיסור עד 10: 20 תשובות · 85% נכונות · 2 סיבובים"]);
     // Today shows as played (the round 30 days back is outside the 14), but English's week tally doesn't count Math.
@@ -415,7 +415,7 @@ describe("Math in Daily Activity", () => {
     const { childCode } = await createFamily(countingFetch(kv));
     await setGrade("א׳");
     await joinedDevice(countingFetch(kv), childCode, "/math/clock");
-    await screen.findByRole("region", { name: "Clock Lesson" });
+    await screen.findByRole("region", { name: "שיעור השעון" });
     await settled(kv);
     const key = kv.keys().find((k) => k.endsWith(":activity"))!;
     // Kept per day, then per device.
@@ -429,9 +429,9 @@ describe("Math in Daily Activity", () => {
     const { childCode } = await createFamily(countingFetch(kv));
     await setGrade("ד׳");
     await joinedDevice(countingFetch(kv), childCode, "/math/clock");
-    await screen.findByRole("region", { name: "Math" });
+    await screen.findByRole("region", { name: "חשבון" });
     expect(window.location.pathname).toBe("/math");
-    expect(screen.queryByRole("region", { name: "Clock Lesson" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "שיעור השעון" })).toBeNull();
     await settled(kv);
     const key = kv.keys().find((k) => k.endsWith(":activity"));
     expect(key ? await kv.get(key) : "").not.toContain("clock-lesson");
@@ -455,7 +455,7 @@ describe("Math in Daily Activity", () => {
     expect(server.state.activitySaves).toBe(0);
 
     reopenApp(server.fetchFn, "/progress");
-    expect(within(await screen.findByRole("region", { name: "Math" })).getByText(/עוד לא תרגלו/)).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "חשבון" })).getByText(/עוד לא תרגלו/)).toBeTruthy();
     expect(topicRows()).toEqual([]);
   });
 });
@@ -467,11 +467,11 @@ describe("Several Children", () => {
   });
   afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
 
-  const switcher = () => screen.queryByRole("radiogroup", { name: "Child" });
-  const problemRows = () => within(screen.getByRole("region", { name: "Problem Words" })).getAllByRole("listitem").map((li) => li.textContent);
-  const daysPlayed = () => within(screen.getByRole("region", { name: "Activity" })).queryAllByRole("listitem")
+  const switcher = () => screen.queryByRole("radiogroup", { name: "ילד/ה" });
+  const problemRows = () => within(screen.getByRole("region", { name: "מילים בעייתיות" })).getAllByRole("listitem").map((li) => li.textContent);
+  const daysPlayed = () => within(screen.getByRole("region", { name: "פעילות" })).queryAllByRole("listitem")
     .map((d) => d.getAttribute("aria-label")).filter((label) => label?.includes("✅"));
-  const scores = () => within(screen.getByRole("region", { name: "Next test" })).queryByRole("img", { name: /ציוני מבחני תרגול/ })?.getAttribute("aria-label") ?? null;
+  const scores = () => within(screen.getByRole("region", { name: "המבחן הבא" })).queryByRole("img", { name: /ציוני מבחני תרגול/ })?.getAttribute("aria-label") ?? null;
 
   /** Records for `childId` what a Play Device would send: a Mock Test on `listId` with `wrong` missed, and the day's tally. */
   async function played(kv: KV, childCode: string, childId: string, listId: string, date: string, wrong: string[]) {
@@ -514,7 +514,7 @@ describe("Several Children", () => {
     const kv = memoryKV();
     await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
     reopenApp(countingFetch(kv), "/progress");
-    await screen.findByRole("region", { name: "Every Word List" });
+    await screen.findByRole("region", { name: "כל רשימות המילים" });
     expect(switcher()).toBeNull();
   });
 });

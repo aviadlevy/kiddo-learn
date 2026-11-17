@@ -7,7 +7,7 @@ export default function DifficultySelector() {
 
   return (
     <CollapsibleSection storageKey="ui-difficulty-open" label="רמת קושי">
-      <div className="flex gap-2 rounded-2xl bg-card p-2 shadow-md">
+      <div className="flex gap-2 rounded-2xl bg-card p-2 shadow-md" dir="rtl">
         {DIFFICULTIES.map((d) => {
           const isActive = difficulty === d.key;
           return (

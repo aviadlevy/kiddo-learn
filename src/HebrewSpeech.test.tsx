@@ -16,12 +16,12 @@ afterEach(() => {
   removeFakeSpeech();
 });
 
-const exercise = () => screen.getByRole("math", { name: "Exercise" });
+const exercise = () => screen.getByRole("math", { name: "תרגיל" });
 function rightAnswer() {
   const [, a, op, b] = exercise().textContent!.match(/^(\d+) ([+−]) (\d+) = \?$/)!;
   return op === "+" ? Number(a) + Number(b) : Number(a) - Number(b);
 }
-const pad = () => screen.getByRole("group", { name: "Number pad" });
+const pad = () => screen.getByRole("group", { name: "לוח מספרים" });
 function answer(n: number) {
   for (const digit of String(n)) fireEvent.click(within(pad()).getByRole("button", { name: digit }));
   fireEvent.click(within(pad()).getByRole("button", { name: "בדיקה" }));
@@ -101,9 +101,9 @@ describe("Hebrew voice in Math", () => {
     const kv = memoryKV();
     await createFamily(kv, "Noa");
     // Noa and Tom, both in Grade 1, on the Parent Device.
-    const children = () => screen.getByRole("region", { name: "Children" });
+    const children = () => screen.getByRole("region", { name: "ילדים" });
     fireEvent.click(within(children()).getByRole("button", { name: /הוספת ילד\/ה/ }));
-    const form = within(children()).getByRole("form", { name: "New Child" });
+    const form = within(children()).getByRole("form", { name: "ילד/ה חדש/ה" });
     fireEvent.change(within(form).getByLabelText(/^כינוי/), { target: { value: "Tom" } });
     fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: "א׳" }));
     fireEvent.click(within(form).getByRole("button", { name: "הוספה" }));
@@ -113,7 +113,7 @@ describe("Hebrew voice in Math", () => {
       reopenApp(kv, "/math");
       fireEvent.click(screen.getByRole("button", { name: /משחק\/ת עכשיו|לא את/ }));
       fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: new RegExp(nickname) }));
-      const math = await screen.findByRole("region", { name: "Math" });
+      const math = await screen.findByRole("region", { name: "חשבון" });
       const grade = within(math).queryByRole("radiogroup", { name: "כיתה" });
       if (grade) fireEvent.click(within(grade).getByRole("radio", { name: "א׳" }));
       fireEvent.click(await screen.findByRole("link", { name: TOPIC }));
