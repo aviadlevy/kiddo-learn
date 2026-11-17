@@ -89,7 +89,7 @@ describe("Subjects", () => {
     expect(navButtons()).not.toContain("📘 למידה");
   });
 
-  it("Settings and Progress show where they do today", async () => {
+  it("a Parent Device shows Settings and Progress on every Subject; a Play Device shows Settings only", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     for (const route of ["/", "/english", "/math"]) {

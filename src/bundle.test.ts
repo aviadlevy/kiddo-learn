@@ -33,11 +33,9 @@ function staticPackages(entry: string): Set<string> {
 describe("the main bundle", () => {
   const packages = staticPackages("src/main.tsx");
 
-  it("is found by walking the app's imports", () => {
-    expect(packages).toContain("react-dom/client");
-  });
-
   it("loads the OCR engine only on demand, when a Parent uses Photo", () => {
+    // The walk reaches the app's packages, so an empty result below means something.
+    expect(packages).toContain("react-dom/client");
     expect([...packages].filter((p) => p.startsWith("tesseract.js"))).toEqual([]);
   });
 });

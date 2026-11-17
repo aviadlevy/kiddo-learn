@@ -2,8 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { expect, vi } from "vitest";
 import App from "@/App";
 import { createDeviceTransport, type Level } from "@/family/transport";
-import { fakeFetch } from "../../server/testServer";
+import { callApi, fakeFetch } from "../../server/testServer";
 import type { KV } from "../../server/family";
+
+/** The Family as the server returns it to `code`'s read. */
+export const readFamily = async <T,>(kv: KV, code: string) => (await (await callApi(kv)("GET", "/api/family", { code })).json()) as T;
 
 /** The shown Math Exercise. */
 export const mathExercise = () => screen.getByRole("math", { name: "תרגיל" });

@@ -149,7 +149,9 @@ describe("Mistakes and Tricky Words", () => {
 
     expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (2)");
     expect(screen.queryByText(/צריך לפחות 2/)).toBeNull();
-    expect(screen.getByRole("button", { name: /^All/ }).className).toMatch(/bg-primary/);
+    // The next deal plays every Tricky Word again: Sun isn't an Animal.
+    fireEvent.click(screen.getByRole("button", { name: /התחל מחדש/ }));
+    expect(screen.getByRole("button", { name: "Sun" })).toBeTruthy();
   });
 
   it("picking another list ends Tricky Practice", async () => {

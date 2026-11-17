@@ -3,7 +3,7 @@ import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
-import { askedWord, childRow, countingFetch, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
+import { askedWord, childRow, countingFetch, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, readFamily, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "המבחן הבא" });
@@ -371,6 +371,9 @@ describe("Math in Daily Activity", () => {
   afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
 
   const TOPIC = "/math/add-subtract-10";
+  /** The first Child's Daily Activity, as the Parent's read returns it. */
+  const activityOf = async (kv: KV, parentCode: string) =>
+    (await readFamily<{ children: { activity: Record<string, { math?: { rounds: Record<string, number> } }> }[] }>(kv, parentCode)).children[0].activity;
   const math = () => screen.getByRole("region", { name: "חשבון" });
   const topicRows = () => within(math()).queryAllByRole("listitem").map((li) => li.textContent);
   /** On a Parent Device's Settings, sets Noa's Grade. */
@@ -412,29 +415,25 @@ describe("Math in Daily Activity", () => {
 
   it("a visit to the Clock Lesson counts as one round of it in Daily Activity", async () => {
     const kv = memoryKV();
-    const { childCode } = await createFamily(countingFetch(kv));
+    const { parentCode, childCode } = await createFamily(countingFetch(kv));
     await setGrade("א׳");
     await joinedDevice(countingFetch(kv), childCode, "/math/clock");
     await screen.findByRole("region", { name: "שיעור השעון" });
     await settled(kv);
-    const key = kv.keys().find((k) => k.endsWith(":activity"))!;
-    // Kept per day, then per device.
-    const days: Record<string, Record<string, { math?: { rounds: Record<string, number> } }>> = JSON.parse((await kv.get(key))!);
-    const rounds = Object.values(days).flatMap((devices) => Object.values(devices).map((d) => d.math?.rounds));
+    const rounds = Object.values(await activityOf(kv, parentCode)).map((day) => day.math?.rounds);
     expect(rounds).toEqual([{ "clock-lesson": 1 }]);
   });
 
   it("a Grade without the Clock Lesson is sent from it back to the hub, and records no round of it", async () => {
     const kv = memoryKV();
-    const { childCode } = await createFamily(countingFetch(kv));
+    const { parentCode, childCode } = await createFamily(countingFetch(kv));
     await setGrade("ד׳");
     await joinedDevice(countingFetch(kv), childCode, "/math/clock");
     await screen.findByRole("region", { name: "חשבון" });
     expect(window.location.pathname).toBe("/math");
     expect(screen.queryByRole("region", { name: "שיעור השעון" })).toBeNull();
     await settled(kv);
-    const key = kv.keys().find((k) => k.endsWith(":activity"));
-    expect(key ? await kv.get(key) : "").not.toContain("clock-lesson");
+    expect(JSON.stringify(await activityOf(kv, parentCode))).not.toContain("clock-lesson");
   });
 
   it("a Guest Device and a Parent Device with no Playing Child record no Math", async () => {
