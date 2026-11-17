@@ -79,7 +79,7 @@ function DesktopDropdown({ section, currentPath }: { section: NavSection; curren
     <div ref={ref} className="relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1 rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+        className={`flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
           hasActive
             ? "bg-primary text-primary-foreground"
             : "text-foreground hover:bg-muted"
@@ -105,7 +105,7 @@ function DesktopDropdown({ section, currentPath }: { section: NavSection; curren
                   key={item.path}
                   to={item.path}
                   onClick={() => setOpen(false)}
-                  className={`block rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                  className={`flex min-h-11 items-center rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
                     isActive
                       ? "bg-primary text-primary-foreground"
                       : "text-foreground hover:bg-muted"
@@ -154,7 +154,7 @@ export default function NavBar() {
           {subject && (
             <Link
               to={subject.hub.path}
-              className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+              className={`relative flex min-h-11 items-center rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
                 location.pathname === subject.hub.path ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
               }`}
             >
@@ -172,7 +172,7 @@ export default function NavBar() {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`relative rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
+                className={`relative flex min-h-11 items-center rounded-lg px-3 py-2 font-body text-sm font-semibold transition-colors ${
                   isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
                 }`}
               >
@@ -254,7 +254,7 @@ export default function NavBar() {
                                   key={item.path}
                                   to={item.path}
                                   onClick={() => setMobileOpen(false)}
-                                  className={`rounded-xl px-4 py-2.5 font-body text-sm font-semibold transition-colors ${
+                                  className={`flex min-h-11 items-center rounded-xl px-4 py-2.5 font-body text-sm font-semibold transition-colors ${
                                     isActive
                                       ? "bg-primary text-primary-foreground"
                                       : "text-foreground hover:bg-muted"

@@ -15,7 +15,10 @@ function Row({ row, onChange }: { row: ShownRow; onChange(changes: RowChanges): 
   return (
     <li role="group" aria-label={label} className={`flex flex-col gap-2 rounded-xl px-4 py-2 ${row.ticked ? "bg-primary/15 ring-2 ring-primary" : "bg-accent/50"}`}>
       <div className="flex min-h-10 items-center gap-3">
-        <input type="checkbox" checked={row.ticked} onChange={() => onChange({ ticked: !row.ticked })} aria-label={label} className="h-5 w-5 shrink-0 accent-primary" />
+        {/* The label pads the box to a 44px tap target. */}
+        <label className="-m-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center">
+          <input type="checkbox" checked={row.ticked} onChange={() => onChange({ ticked: !row.ticked })} aria-label={label} className="h-6 w-6 accent-primary" />
+        </label>
         {!open && <span className="text-2xl">{row.emoji}</span>}
         <span className="min-w-0 flex-1">
           <span className="block font-display font-bold text-foreground" dir="ltr">{row.english || "?"}</span>
@@ -23,7 +26,7 @@ function Row({ row, onChange }: { row: ShownRow; onChange(changes: RowChanges): 
         </span>
         <span className="text-xs font-bold text-muted-foreground">{row.inBank ? "✓" : "חדשה · לבדוק"}</span>
         {!open && (
-          <button type="button" onClick={() => onChange({ open: true })} aria-label={`עריכת ${label}`} className="rounded-lg px-2 py-1 text-sm">✏️</button>
+          <button type="button" onClick={() => onChange({ open: true })} aria-label={`עריכת ${label}`} className="min-h-11 min-w-11 rounded-lg px-2 py-1 text-sm">✏️</button>
         )}
       </div>
       {open && (

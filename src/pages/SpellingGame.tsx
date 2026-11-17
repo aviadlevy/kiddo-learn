@@ -100,7 +100,7 @@ function SpellingBoard() {
             <button
               key={cat}
               onClick={() => handleCategoryChange(cat)}
-              className={`rounded-full px-4 py-2 font-body text-sm font-semibold transition-colors ${
+              className={`min-h-11 rounded-full px-4 py-2 font-body text-sm font-semibold transition-colors ${
                 category === cat
                   ? "bg-primary text-primary-foreground shadow-md"
                   : "bg-muted text-muted-foreground hover:bg-border"

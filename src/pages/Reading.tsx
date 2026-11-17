@@ -232,7 +232,7 @@ export default function Reading() {
                 </p>
                 <button
                   onClick={handleNext}
-                  className="rounded-xl bg-primary px-6 py-2 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
+                  className="min-h-11 rounded-xl bg-primary px-6 py-2 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
                 >
                   Next ▶
                 </button>

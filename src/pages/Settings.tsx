@@ -297,7 +297,7 @@ export default function Settings() {
                   </h3>
                   {!readOnly && <button
                     onClick={() => openAddForm(cat)}
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20"
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20"
                     title={`הוסף מילה ל-${cat}`}
                   >
                     <Plus className="h-4 w-4" />
@@ -328,7 +328,7 @@ export default function Settings() {
                             <button
                               key={e}
                               onClick={() => setEditEmoji(e)}
-                              className={`rounded p-1 text-lg ${editEmoji === e ? "bg-primary/20 ring-1 ring-primary" : "hover:bg-muted"}`}
+                              className={`min-h-11 min-w-11 rounded p-1 text-lg ${editEmoji === e ? "bg-primary/20 ring-1 ring-primary" : "hover:bg-muted"}`}
                             >
                               {e}
                             </button>
@@ -337,26 +337,26 @@ export default function Settings() {
                         <input
                           value={editEnglish}
                           onChange={(e) => setEditEnglish(e.target.value)}
-                          className="rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                          className="min-h-11 rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                           placeholder="English"
                         />
                         <input
                           value={editHebrew}
                           onChange={(e) => setEditHebrew(e.target.value)}
                           dir="rtl"
-                          className="rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                          className="min-h-11 rounded-lg border border-input bg-background px-3 py-1.5 font-body text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                           placeholder="עברית"
                         />
                         <div className="flex gap-2">
                           <button
                             onClick={() => saveEdit(word)}
-                            className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                            className="flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
                           >
                             <Check className="h-3 w-3" /> שמירה
                           </button>
                           <button
                             onClick={() => setEditingWord(null)}
-                            className="flex items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground"
+                            className="flex min-h-11 items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground"
                           >
                             <X className="h-3 w-3" /> ביטול
                           </button>

@@ -76,7 +76,7 @@ export function PlayingChild() {
   return (
     <>
       <button aria-label={`משחק/ת עכשיו: ${shown.nickname}`} onClick={() => canSwitch && setOpen(true)} disabled={!canSwitch}
-        className="rounded-full bg-muted px-3 py-1.5 font-display text-base font-bold text-foreground enabled:hover:bg-muted/70">
+        className="min-h-11 rounded-full bg-muted px-3 py-1.5 font-display text-base font-bold text-foreground enabled:hover:bg-muted/70">
         {shown.emoji} {shown.nickname}
       </button>
       {open && <WhosPlayingPicker onClose={() => setOpen(false)} />}
@@ -91,7 +91,7 @@ export function NotYou() {
   if (family.role === "guest" || !(family.parentDevice || children.length > 1)) return null;
   return (
     <>
-      <button onClick={() => setOpen(true)} className="font-body text-base text-primary underline">לא את/ה?</button>
+      <button onClick={() => setOpen(true)} className="min-h-11 px-2 font-body text-base text-primary underline">לא את/ה?</button>
       {open && <WhosPlayingPicker onClose={() => setOpen(false)} />}
     </>
   );
