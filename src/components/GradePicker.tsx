@@ -12,7 +12,7 @@ export default function GradePicker({ value, onChange, disabled }: { value: Grad
       {GRADES.map((grade) => (
         <button key={grade} type="button" role="radio" aria-checked={value === grade} aria-label={gradeLetter(grade)} disabled={disabled}
           onClick={() => onChange(grade)}
-          className={`min-w-10 rounded-lg px-2 py-1.5 font-display text-lg font-bold disabled:opacity-50 ${value === grade ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+          className={`min-h-11 min-w-11 rounded-lg px-2 py-1.5 font-display text-lg font-bold disabled:opacity-50 ${value === grade ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
           {gradeLetter(grade)}
         </button>
       ))}

@@ -26,7 +26,7 @@ export function ChildFields({ id, label, draft, onChange }: { id: string; label:
         {CHILD_EMOJI.map((emoji) => (
           <button key={emoji} type="button" role="radio" aria-checked={draft.emoji === emoji} aria-label={emoji}
             onClick={() => onChange({ ...draft, emoji })}
-            className={`shrink-0 rounded-lg p-1.5 text-2xl ${draft.emoji === emoji ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted"}`}>
+            className={`min-h-11 min-w-11 shrink-0 rounded-lg p-1.5 text-2xl ${draft.emoji === emoji ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted"}`}>
             {emoji}
           </button>
         ))}

@@ -77,7 +77,7 @@ export default function Home() {
         className="mb-12 text-center"
       >
         <motion.div
-          className="mb-4 text-7xl"
+          className="mb-4 inline-block text-7xl"
           animate={{ scale: [1, 1.1, 1] }}
           transition={{ repeat: Infinity, duration: 2 }}
         >

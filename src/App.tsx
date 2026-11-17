@@ -22,7 +22,7 @@ import Progress from "./pages/Progress";
 
 const NotFound = () => (
   <div className="p-10 text-center font-display text-2xl">
-    404 · <Link to="/" className="text-primary underline">🏠 בית</Link>
+    404 · <Link to="/" className="inline-flex min-h-11 items-center px-2 text-primary underline">🏠 בית</Link>
   </div>
 );
 

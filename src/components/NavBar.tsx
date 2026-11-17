@@ -136,7 +136,7 @@ export default function NavBar() {
     <nav className="sticky top-0 z-50 border-b border-border bg-card/90 shadow-sm backdrop-blur-md">
       <div className="container mx-auto flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-3">
-        <Link to="/" className="flex items-center gap-2" onClick={() => setMobileOpen(false)}>
+        <Link to="/" className="flex min-h-11 items-center gap-2" onClick={() => setMobileOpen(false)}>
           <motion.span
             className="text-3xl"
             animate={{ rotate: [0, 10, -10, 0] }}
@@ -184,9 +184,10 @@ export default function NavBar() {
 
         {/* Mobile hamburger */}
         <button
-          className="rounded-lg p-2 text-foreground transition-colors hover:bg-muted sm:hidden"
+          className="rounded-lg p-2.5 text-foreground transition-colors hover:bg-muted sm:hidden"
           onClick={() => setMobileOpen((v) => !v)}
           aria-label="Toggle menu"
+          aria-expanded={mobileOpen}
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
