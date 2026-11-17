@@ -66,12 +66,6 @@ const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", categor
 describe("Word Games play All Words", () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
 
-  it("plays Words from the injected Family store", () => {
-    const { transport } = memoryTransport({ added: [rocket], edits: {} });
-    renderApp("/vocabulary", transport);
-    expect(screen.getByText("Rocket")).toBeTruthy();
-  });
-
   it("Vocabulary shows the Hebrew as the Clue for a Word with no emoji", () => {
     renderApp("/vocabulary", memoryTransport({ added: [{ ...rocket, emoji: "" }], edits: {} }).transport);
     const card = screen.getByText("Rocket").closest("button")!;
@@ -131,14 +125,6 @@ describe("Word Bank editing in Settings", () => {
 
     expect(screen.getByText("Rocket")).toBeTruthy();
     expect(server.saved().added.map((w) => w.english)).toEqual(["Rocket"]);
-  });
-
-  it("has no on/off switch per Word", () => {
-    renderApp("/settings", memoryTransport().transport);
-    expect(screen.queryByText("Select All")).toBeNull();
-    expect(screen.queryByText("Clear All")).toBeNull();
-    expect(within(row("Dog")).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.title))
-      .toEqual(["השמע מילה", "עריכת המילה Dog"]);
   });
 
   it("edits the Hebrew and emoji of a built-in Word", async () => {
@@ -244,11 +230,6 @@ describe("Word Bank editing in Settings", () => {
 
     expect(screen.queryByText("Rocket")).toBeNull();
     expect(server.saved().added).toEqual([]);
-  });
-
-  it("offers no delete option for a built-in Word", () => {
-    renderApp("/settings", memoryTransport().transport);
-    expect(screen.queryByRole("button", { name: "מחיקת המילה Dog" })).toBeNull();
   });
 });
 

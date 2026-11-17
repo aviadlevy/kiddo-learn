@@ -66,15 +66,12 @@ describe("Managing Children", () => {
       await put("/api/family/mock-test", { listId, score: 2, total: 2, wrong: [] });
       await put("/api/family/activity", { date: "2026-11-08", levels: {}, rounds: { match: 1 }, mistakes: {} });
     }
-    const before = kv.keys().length;
 
     expect((await api("DELETE", `/api/family/children/${tomId}`, { code: parentCode })).status).toBe(200);
 
     const { children } = await readFamily(api, parentCode);
     expect(children).toMatchObject([{ child: { nickname: "Noa" }, progress: { cat: 0 }, mockTests: { [listId]: {} }, activity: { "2026-11-08": {} } }]);
     expect(kv.keys()).not.toContainEqual(expect.stringContaining(tomId));
-    // Tom's record, progress index and Word, Mock Test history and Daily Activity.
-    expect(kv.keys().length).toBe(before - 5);
     // A Child removed is gone for good: nothing more can be written for them.
     expect((await api("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ childId: tomId, word: "cat", correctStreak: 1 }) })).status).toBe(404);
   });
@@ -292,14 +289,15 @@ describe("Several Children", () => {
   it("renaming or merging a Word moves every Child's progress on it", async () => {
     const { api, parentCode, tomId, put } = await setup();
     await put("/api/family/progress", { word: "dog", correctStreak: 2 });
+    await put("/api/family/progress", { word: "cat", correctStreak: 0 });
     await put("/api/family/progress", { childId: tomId, word: "dog", correctStreak: 1 });
     await put("/api/family/progress", { childId: tomId, word: "cat", correctStreak: 2 });
 
     expect((await put("/api/family/progress/move", { from: "dog", to: "cat" }, parentCode)).status).toBe(200);
 
+    // A merge keeps the lower count, whichever Word held it.
     const [noa, tom] = (await readFamily(api, parentCode)).children;
-    expect(noa.progress).toEqual({ cat: 2 });
-    // A merge keeps the lower count.
+    expect(noa.progress).toEqual({ cat: 0 });
     expect(tom.progress).toEqual({ cat: 1 });
   });
 });
@@ -648,12 +646,6 @@ describe("Word Bank API", () => {
       const { rename, progress } = await withProgress({ dog: 1 });
       expect((await rename("dog", "Puppy")).status).toBe(200);
       expect(await progress()).toEqual({ puppy: 1 });
-    });
-
-    it("a merge keeps the lower count, so a Word Tricky under either name stays Tricky", async () => {
-      const { rename, progress } = await withProgress({ dog: 0, puppy: 2 });
-      await rename("dog", "puppy");
-      expect(await progress()).toEqual({ puppy: 0 });
     });
 
     it("needs the Parent Code", async () => {

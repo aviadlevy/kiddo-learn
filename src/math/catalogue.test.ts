@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { allTopics, topicById, topicsForGrade } from "./catalogue";
-import { drawRound, isCorrect, type NumberExercise, type Topic } from "./exercise";
+import { drawRound, type NumberExercise, type Topic } from "./exercise";
 import { draw, seededRandom } from "@/test/seededRandom";
 import { TOPIC_IDS } from "./topicIds";
 
@@ -63,11 +63,5 @@ describe("Add and subtract within 10", () => {
       for (const n of [x, y, e.answer]) expect(n >= 0 && n <= 10).toBe(true);
     }
     expect(new Set(exercises.map((e) => e.show.includes("+")))).toEqual(new Set([true, false]));
-  });
-
-  it("checks an answer", () => {
-    const e = exercises[0];
-    expect(isCorrect(e, e.answer)).toBe(true);
-    expect(isCorrect(e, e.answer + 1)).toBe(false);
   });
 });

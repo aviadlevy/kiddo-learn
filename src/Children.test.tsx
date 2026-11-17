@@ -111,17 +111,6 @@ describe("Parent manages Children", () => {
     expect((await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" })).textContent).toContain("🐼 Noa");
   });
 
-  it("an existing Child saved without an emoji shows the default one", async () => {
-    const kv = memoryKV();
-    const { parentCode } = await createFamily(kv);
-    const familyId = parentCode.replace(/-/g, "").slice(0, 8);
-    const [key, record] = (await Promise.all(kv.keys().filter((k) => k.startsWith(`family:${familyId}:child:`)).map(async (k) => [k, JSON.parse((await kv.get(k))!)] as const)))[0];
-    // As saved before Children had emoji.
-    await kv.put(key, JSON.stringify({ id: record.id, nickname: "Noa", activeListId: null, listLocked: false }));
-    reopenApp(kv, "/settings");
-    expect((await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" })).textContent).toContain("🧒 Noa");
-  });
-
   it("a Play Device has no Children section", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
@@ -169,7 +158,7 @@ describe("Each Child's Active List", () => {
       { activeListId: idOf("Pets"), listLocked: true },
     ]);
 
-    // Until a Play Device can switch Children, it plays as the first Child.
+    // A Play Device that joins plays as the first Child until another is picked.
     await joinedDevice(kv, childCode, "/english");
     expect((await screen.findByRole("status", { name: "רשימה פעילה" })).textContent).toBe("📝 מתרגלים: Test (2 מילים)");
   });

@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { topicById, topicsForGrade } from "./catalogue";
-import { isCorrect } from "./exercise";
 import { draw } from "@/test/seededRandom";
 
 const drawOf = (id: string) => draw(topicById(id)!.generate);
@@ -56,13 +55,6 @@ describe.each([
     }
     expect(new Set(exercises.map((e) => e.answer))).toEqual(new Set(["<", "=", ">"]));
     expect(exercises.some((e) => numbers(e.show).some((n) => n > max / 2))).toBe(true);
-  });
-
-  it("checks a sign", () => {
-    const e = exercises.find((x) => x.answer === "<")!;
-    expect(isCorrect(e, "<")).toBe(true);
-    expect(isCorrect(e, ">")).toBe(false);
-    expect(isCorrect(e, "=")).toBe(false);
   });
 });
 

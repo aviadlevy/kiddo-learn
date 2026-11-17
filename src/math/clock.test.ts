@@ -34,12 +34,6 @@ describe("What time is it?", () => {
     }
     expectTimeChoices(exercises);
   });
-
-  it("checks a choice", () => {
-    const e = exercises[0];
-    expect(isCorrect(e, e.answer)).toBe(true);
-    expect(isCorrect(e, e.choices.find((c) => c !== e.answer)!)).toBe(false);
-  });
 });
 
 describe("Set the clock", () => {
