@@ -1,5 +1,6 @@
 /** Family sync request handling for the Pages Functions in /functions (ADR 0001): who may call, and what each call does. */
 import { vocabularyWords as builtInWords } from "../src/data/learningData";
+import { canonicalCode, normalizeCode } from "../src/family/codes";
 import { MAX_CHILDREN, MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey } from "../src/family/rules";
 import { FamilyRecord, FamilyRepository, LEGACY_DEVICE, readFamilyRecord, writeFamilyRecord } from "./repository";
 import { DEFAULT_CHILD_EMOJI } from "./types";
@@ -31,12 +32,8 @@ function randomString(length: number) {
   return Array.from(bytes, (b) => ALPHABET[b & 31]).join("");
 }
 
-/** A code as typed: drop spaces and dashes, lowercase, and read the look-alike letters as their digits. */
-const normalizeCode = (code: string) =>
-  code.toLowerCase().replace(/[^0-9a-z]/g, "").replace(/o/g, "0").replace(/[il]/g, "1");
-
-/** Shown as groups of 4, e.g. "ab12-cd34-...". The first group pair is the Family id. */
-const formatCode = (familyId: string, secret: string) => (familyId + secret).match(/.{1,4}/g)!.join("-");
+/** The first group pair of a shown code is the Family id. */
+const formatCode = (familyId: string, secret: string) => canonicalCode(familyId + secret);
 
 // Codes carry 100 random bits, so a fast hash is enough; a slow password hash only matters for guessable secrets.
 async function hashCode(normalized: string) {
