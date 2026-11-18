@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { speak } from "@/lib/speech";
+import { speak, speakHebrew } from "@/lib/speech";
 import { RotateCcw, Trophy } from "lucide-react";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { useLevelWords } from "@/family/levels";
@@ -78,6 +78,7 @@ function MemoryBoard() {
 
     const card = cards.find((c) => c.id === cardId);
     if (card?.type === "english") speak(card.display);
+    else if (card) speakHebrew(card.display);
 
     if (newFlipped.length === 2) {
       setMoves((m) => m + 1);

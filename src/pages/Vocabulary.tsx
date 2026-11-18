@@ -21,10 +21,10 @@ export default function Vocabulary() {
   const [category, setCategory] = useState("All");
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
 
-  const words = useMemo(() => {
-    const filtered = category === "All" ? activeWords : activeWords.filter((w) => w.category === category);
-    return [...filtered].sort(() => Math.random() - 0.5);
-  }, [category, activeWords]);
+  const words = useMemo(
+    () => (category === "All" ? activeWords : activeWords.filter((w) => w.category === category)),
+    [category, activeWords],
+  );
 
   // Difficulty affects card display:
   // easy: emoji visible, hebrew shown on flip
