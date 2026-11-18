@@ -182,3 +182,20 @@ describe("English speech", () => {
     expect(speech.spoken[0]).toEqual({ text: "a", lang: "en-US", voice: ENGLISH });
   });
 });
+
+describe("Memory", () => {
+  it("reads each turned card in its own language: English in English, Hebrew in Hebrew", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // a fixed deal whose first two cards are one English and one Hebrew
+    speech.voices = [ENGLISH, HEBREW];
+    openDevice(memoryKV(), "/memory");
+    const cards = () => within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button");
+    fireEvent.click(cards()[0]);
+    fireEvent.click(cards()[1]);
+    const shown = [cards()[0].textContent!, cards()[1].textContent!];
+    const langOf = (text: string) => (/[א-ת]/.test(text) ? "he-IL" : "en-US");
+    expect(shown.map(langOf).sort()).toEqual(["en-US", "he-IL"]);
+    expect(speech.spoken.map(({ text, lang }) => ({ text, lang }))).toEqual(
+      shown.map((face) => ({ text: face.replace(/\p{Extended_Pictographic}/gu, "").trim(), lang: langOf(face) })),
+    );
+  });
+});
