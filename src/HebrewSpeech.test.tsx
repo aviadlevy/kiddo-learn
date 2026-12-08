@@ -32,7 +32,7 @@ const spokenNow = () => {
   return `כמה זה ${a} ${op === "+" ? "ועוד" : "פחות"} ${b}?`;
 };
 const replay = () => screen.queryByRole("button", { name: "השמעה חוזרת" });
-const mute = () => screen.getByRole("switch", { name: "השתקת ההקראה" });
+const mute = () => screen.getByRole("switch", { name: "השתקה" });
 
 /** A Guest Device in a Grade 1 round. */
 async function guestRound() {
@@ -204,5 +204,42 @@ describe("Memory", () => {
     expect(speech.spoken.map(({ text, lang }) => ({ text, lang }))).toEqual(
       shown.map((face) => ({ text: face.replace(/\p{Extended_Pictographic}/gu, "").trim(), lang: langOf(face) })),
     );
+  });
+});
+
+describe("🔇 in English", () => {
+  it("silences opening a letter, and its 🔊 still speaks", () => {
+    speech.voices = [ENGLISH];
+    openDevice(memoryKV(), "/letters");
+    fireEvent.click(mute());
+    fireEvent.click(screen.getAllByRole("button", { name: /^A/ })[0]);
+    expect(speech.spoken).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /השמעה/ }));
+    expect(speech.texts()[0]).toBe("a");
+  });
+
+  it("silences turning a Memory card", () => {
+    speech.voices = [ENGLISH, HEBREW];
+    openDevice(memoryKV(), "/memory");
+    fireEvent.click(mute());
+    fireEvent.click(within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button")[0]);
+    expect(speech.spoken).toEqual([]);
+  });
+
+  it("silences picking a Word in Match", () => {
+    speech.voices = [ENGLISH];
+    openDevice(memoryKV(), "/match");
+    fireEvent.click(mute());
+    fireEvent.click(within(screen.getByRole("group", { name: "אנגלית" })).getAllByRole("button")[0]);
+    expect(speech.spoken).toEqual([]);
+  });
+
+  it("turning it on stops what is being said", () => {
+    speech.voices = [ENGLISH];
+    openDevice(memoryKV(), "/letters");
+    fireEvent.click(screen.getAllByRole("button", { name: /^A/ })[0]);
+    const before = speech.cancels;
+    fireEvent.click(mute());
+    expect(speech.cancels).toBeGreaterThan(before);
   });
 });

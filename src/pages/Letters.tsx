@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { letters } from "@/data/learningData";
 import { speak, speakLetterAndWord } from "@/lib/speech";
+import { useMute } from "@/context/MuteContext";
 import { Volume2 } from "lucide-react";
 import DifficultySelector from "@/components/DifficultySelector";
 import { useDifficulty } from "@/context/DifficultyContext";
@@ -18,6 +19,7 @@ const funColors = [
 ];
 
 export default function Letters() {
+  const [muted] = useMute();
   const { difficulty } = useDifficulty();
   const { recordRound } = useFamily();
   // Expert: shuffle letters
@@ -62,7 +64,7 @@ export default function Letters() {
   const showEmojiInModal = true;
 
   useEffect(() => {
-    if (selected) {
+    if (selected && !muted) {
       if (showWordInModal) {
         speakLetterAndWord(selected.lower, selected.word);
       } else {

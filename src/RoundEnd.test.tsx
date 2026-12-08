@@ -49,9 +49,9 @@ describe("The end-of-round moment", () => {
     expect(moment()).toBeTruthy();
   });
 
-  it("ends a Math round, silent when Math is muted", async () => {
+  it("ends a Math round, silent while Mute is on", async () => {
     await guestMathRound();
-    fireEvent.click(screen.getByRole("switch", { name: "השתקת ההקראה" }));
+    fireEvent.click(screen.getByRole("switch", { name: "השתקה" }));
     playMathRound();
     expect(moment()).toBeTruthy();
     expect(speech.played).toEqual([]);

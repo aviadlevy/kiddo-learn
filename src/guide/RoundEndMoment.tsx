@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
+import { useMute } from "@/context/MuteContext";
 import { FullScreen, StickerCard, usePreloadNextSticker } from "@/stickers/StickerReveal";
 import { LINES } from "./lines";
 import Pandi from "./Pandi";
@@ -8,13 +9,14 @@ import { sayLine, stopLine } from "./sayLine";
 import { MOTION, SIZE } from "./style";
 
 /**
- * The one full-screen moment where a round ends: Pandi cheers and says his line. The round's unseen Stickers are revealed
+ * The one full-screen moment where a round ends: Pandi cheers and says his line (unless 🔇 is on). The round's unseen Stickers are revealed
  * inside it, Pandi beside each, so a round never ends in two full-screen moments. Mount it where the round ends; it closes itself.
  * With `withoutSticker="cheer"`, a round that earned no Sticker gets only Pandi's silent cheer in place (see reaction.ts).
  * `onClose` runs once the full-screen moment is gone.
  */
-export default function RoundEndMoment({ muted = false, withoutSticker = "moment", onClose }: { muted?: boolean; withoutSticker?: "moment" | "cheer"; onClose?: () => void }) {
+export default function RoundEndMoment({ withoutSticker = "moment", onClose }: { withoutSticker?: "moment" | "cheer"; onClose?: () => void }) {
   const { stickers } = useFamily();
+  const [muted] = useMute();
   const unseen = !!stickers?.unseen.length;
   // Fixed when the moment opens: pasting the last Sticker closes it rather than turning it into the plain moment.
   const [earned] = useState(unseen);

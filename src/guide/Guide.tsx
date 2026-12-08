@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useFamily } from "@/family/FamilyStore";
-import { mathMuted } from "@/math/ExerciseSpeech";
 import { LINES, greetingPrefix, screenLineId, type LineId } from "./lines";
 import Pandi from "./Pandi";
 import { onReaction, type Reaction } from "./reaction";
@@ -45,7 +44,6 @@ export default function Guide({ mode: forced }: { mode?: GuideMode }) {
   const [reaction, setReaction] = useState<(Reaction & { n: number }) | null>(null);
   // The subject picker greets the Playing Child once a session, also when they are picked there after it opened.
   const greets = !!(mode && screen === "subjects" && playingChild);
-  const muted = () => pathname.startsWith("/math") && mathMuted(playingChild?.id);
 
   useEffect(() => {
     // During a round the bubble opens only on a tap, so it never covers the game by itself.
@@ -104,9 +102,7 @@ export default function Guide({ mode: forced }: { mode?: GuideMode }) {
         {bubble && (
           <div role="status" className={`relative mb-2 flex items-center gap-1 rounded-2xl bg-card py-1 ps-3 pe-1 font-bold text-foreground shadow-lg ring-1 ring-border ${SIZE.bubble} ${MOTION.pop} ${mode === "corner" ? "sm:mb-12" : ""}`}>
             <span className="py-2">{text}</span>
-            {!muted() && (
-              <button type="button" aria-label="השמעה" onClick={() => { if (!muted()) sayLine(bubble); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl"><Emoji char="🔊" /></button>
-            )}
+            <button type="button" aria-label="השמעה" onClick={() => sayLine(bubble)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl"><Emoji char="🔊" /></button>
             <button type="button" aria-label="סגירה" onClick={() => setBubble(null)} className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs shadow ring-1 ring-border">✕</button>
           </div>
         )}

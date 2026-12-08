@@ -5,6 +5,7 @@ import { useLevelWords } from "@/family/levels";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { getCategoryLabel } from "@/data/learningData";
 import { speak } from "@/lib/speech";
+import { useMute } from "@/context/MuteContext";
 import { RotateCcw, Volume2, Check, X } from "lucide-react";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
@@ -36,6 +37,7 @@ export default function MatchGame() {
 }
 
 function MatchBoard() {
+  const [muted] = useMute();
   const { trickyWords, trickyPractice, recordAnswer, recordRound } = useFamily();
   const { difficulty } = useDifficulty();
   const levelWords = useLevelWords();
@@ -104,7 +106,7 @@ function MatchBoard() {
 
   const handleEnglishClick = (english: string) => {
     if (matched.has(english) || wrongPair) return;
-    // Tapping the Word whose answer shows says it again; it stays picked.
+    // Tapping the Word whose answer shows says it again, also under Mute (Match's only "say it again"); it stays picked.
     if (english === shownAnswer) {
       speak(english);
       return;
@@ -112,7 +114,7 @@ function MatchBoard() {
     setHint(false);
     setShownAnswer(null);
     setSelectedEnglish(english === selectedEnglish ? null : english);
-    speak(english);
+    if (!muted) speak(english);
   };
 
   const handleHebrewClick = (hebrew: string, correctEnglish: string) => {
@@ -138,7 +140,7 @@ function MatchBoard() {
       tilt();
       clearTimeout(pendingCheck.current); // a wrong pair while an answer shows restarts its time
       const help = WRONG_PAIR_HELP[difficulty];
-      if (help.saysWord) speak(selectedEnglish);
+      if (help.saysWord && !muted) speak(selectedEnglish);
       const english = selectedEnglish;
       setMistakes((prev) => ({ ...prev, [english]: (prev[english] ?? 0) + 1 }));
       const showAnswer = (mistakes[english] ?? 0) + 1 >= help.showAnswerAfter;

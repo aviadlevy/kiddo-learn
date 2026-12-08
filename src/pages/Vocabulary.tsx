@@ -6,6 +6,7 @@ import { useFamily } from "@/family/FamilyStore";
 import { getCategoryLabel } from "@/data/learningData";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { speak } from "@/lib/speech";
+import { useMute } from "@/context/MuteContext";
 import { Volume2 } from "lucide-react";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import Clue from "@/components/Clue";
@@ -14,6 +15,7 @@ import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 
 export default function Vocabulary() {
+  const [muted] = useMute();
   const activeWords = useLevelWords();
   const { difficulty } = useDifficulty();
   const { recordRound } = useFamily();
@@ -44,7 +46,7 @@ export default function Vocabulary() {
       // Clicking a new card closes all others and opens this one
       return new Set([word]);
     });
-    speak(word);
+    if (!muted) speak(word);
   };
 
   return (

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ClockFace from "@/math/ClockFace";
 import { formatTime, sayTime, type Time } from "@/math/clock";
-import { speakHebrew, useHebrewVoice } from "@/lib/speech";
-import { MuteSwitch, useMathMute } from "@/math/ExerciseSpeech";
+import { speakHebrew } from "@/lib/speech";
+import { useMute } from "@/context/MuteContext";
 import { CLOCK_LESSON_ID, hasClockLesson } from "@/math/catalogue";
 import { useMathGrade } from "@/math/useMathGrade";
 import { BackToMathHub } from "@/math/backToMathHub";
@@ -30,22 +30,23 @@ function Lesson() {
     counted.current = true;
     recordMathRound(CLOCK_LESSON_ID);
   }, [recordMathRound]);
-  const [muted, toggleMute] = useMathMute();
-  const hasVoice = useHebrewVoice();
+  const [muted] = useMute();
+  // Read when the time is said, so 🔇 tapped in the nav bar meanwhile still holds.
+  const mutedNow = useRef(muted);
+  mutedNow.current = muted;
   const saying = useRef<number>();
   // Leaving the lesson silences it.
   useEffect(() => () => { window.clearTimeout(saying.current); window.speechSynthesis?.cancel(); }, []);
   const move = (t: Time) => {
     setTime(t);
     window.clearTimeout(saying.current);
-    if (!muted) saying.current = window.setTimeout(() => speakHebrew(`השעה ${sayTime(t)}`), SETTLE_MS);
+    saying.current = window.setTimeout(() => { if (!mutedNow.current) speakHebrew(`השעה ${sayTime(t)}`); }, SETTLE_MS);
   };
 
   return (
     <section aria-label="שיעור השעון" dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
       <h1 className="font-display text-3xl font-bold text-foreground"><Emoji char="🕰️" /> השעון</h1>
       <p className="font-body text-lg text-muted-foreground">הזיזו את המחוגים</p>
-      {hasVoice && <MuteSwitch muted={muted} onToggle={() => { window.clearTimeout(saying.current); toggleMute(); }} />}
       <ClockFace time={time} onChange={move} />
       <p role="status" aria-label="שעה" dir="ltr" className="font-display text-6xl font-bold text-primary">{formatTime(time)}</p>
       <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow"><Emoji char="🏠" /> חזרה לחשבון</Link>

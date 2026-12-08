@@ -7,7 +7,8 @@ import { BackToMathHub } from "@/math/backToMathHub";
 import { useFamily } from "@/family/FamilyStore";
 import AnswerInput from "@/math/AnswerInput";
 import ExerciseDisplay from "@/math/ExerciseDisplay";
-import ExerciseSpeech, { useMathMute } from "@/math/ExerciseSpeech";
+import ExerciseSpeech from "@/math/ExerciseSpeech";
+import { useMute } from "@/context/MuteContext";
 import ClockFace, { ROUND_CLOCK } from "@/math/ClockFace";
 import RoundEndMoment from "@/guide/RoundEndMoment";
 import { cheer, tilt } from "@/guide/reaction";
@@ -38,7 +39,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const [wrong, setWrong] = useState(0);
   // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
   const { recordMathAnswer, recordMathRound } = useFamily();
-  const [muted, toggleMute] = useMathMute();
+  const [muted] = useMute();
   // Leaving the round silences it; not per Exercise, which would cut off the praise.
   useEffect(() => () => {
     window.speechSynthesis?.cancel();
@@ -58,7 +59,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   };
 
 
-  if (index === ROUND_LENGTH) return <Summary topic={topic} right={ROUND_LENGTH - wrong} muted={muted} onAgain={again} />;
+  if (index === ROUND_LENGTH) return <Summary topic={topic} right={ROUND_LENGTH - wrong} onAgain={again} />;
 
   const exercise = exercises[index];
   const revealed = misses >= TRIES;
@@ -89,7 +90,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
           {exercise.prompt && <p className="font-display text-2xl font-bold text-foreground">{exercise.prompt}</p>}
           {exercise.clock !== undefined && <ClockFace time={exercise.clock} className={ROUND_CLOCK} />}
           <ExerciseDisplay exercise={exercise} />
-          <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
+          <ExerciseSpeech key={index} spoken={exercise.spoken} />
           {retrying && <p role="status" aria-label="תשובה שגויה" className="font-display text-2xl font-bold text-destructive"><Emoji char="❌" /> נסו שוב</p>}
           {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
         </div>
@@ -111,7 +112,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
 
 const starsFor = (right: number) => (right >= 9 ? 3 : right >= 6 ? 2 : 1);
 
-function Summary({ topic, right, muted, onAgain }: { topic: Topic; right: number; muted: boolean; onAgain(): void }) {
+function Summary({ topic, right, onAgain }: { topic: Topic; right: number; onAgain(): void }) {
   return (
     <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-12 text-center">
       <div role="status" aria-label="סיכום סיבוב" className="flex flex-col items-center gap-2">
@@ -122,7 +123,7 @@ function Summary({ topic, right, muted, onAgain }: { topic: Topic; right: number
         <button type="button" onClick={onAgain} className="rounded-2xl bg-primary px-6 py-3 font-display text-xl font-bold text-primary-foreground shadow"><Emoji char="🔄" /> שוב</button>
         <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow"><Emoji char="🏠" /> חזרה לחשבון</Link>
       </div>
-      <RoundEndMoment muted={muted} />
+      <RoundEndMoment />
     </section>
   );
 }

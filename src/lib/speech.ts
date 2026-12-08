@@ -7,6 +7,9 @@ let pandi: HTMLAudioElement | null = null;
 let waiting: number | undefined;
 /** Speech queued behind his line: said when it ends, dropped when he's stopped (a newer line, a Word, leaving a round). */
 let afterPandi: (() => void) | null = null;
+/** Letters' letter, whose end starts its word after a pause: unhooked when speech is stopped, so the word doesn't follow. */
+let letterThenWord: SpeechSynthesisUtterance | null = null;
+let wordTimer: number | undefined;
 
 /** Device speech in progress, or queued to start. */
 const deviceTalking = () => "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
@@ -52,10 +55,18 @@ export function stopPandi() {
   pandi = null;
 }
 
+/** Silences everything being said, device speech and Pandi, and what is queued behind it. */
+export function stopSpeech() {
+  stopPandi();
+  if (letterThenWord) letterThenWord.onend = null;
+  letterThenWord = null;
+  window.clearTimeout(wordTimer);
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
 export function speak(text: string, rate = 0.85) {
   if (!("speechSynthesis" in window)) return;
-  stopPandi();
-  window.speechSynthesis.cancel();
+  stopSpeech();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "en-US";
   utterance.rate = rate;
@@ -71,8 +82,7 @@ export function speak(text: string, rate = 0.85) {
 /** Speak a letter and then its example word, with a clear pause between them */
 export function speakLetterAndWord(letter: string, word: string, rate = 0.8) {
   if (!("speechSynthesis" in window)) return;
-  stopPandi();
-  window.speechSynthesis.cancel();
+  stopSpeech();
 
   const voices = window.speechSynthesis.getVoices();
   const enVoice = voices.find(
@@ -92,10 +102,12 @@ export function speakLetterAndWord(letter: string, word: string, rate = 0.8) {
   if (enVoice) u2.voice = enVoice;
 
   u1.onend = () => {
-    setTimeout(() => {
+    letterThenWord = null;
+    wordTimer = window.setTimeout(() => {
       window.speechSynthesis.speak(u2);
     }, 600);
   };
+  letterThenWord = u1;
 
   window.speechSynthesis.speak(u1);
 }

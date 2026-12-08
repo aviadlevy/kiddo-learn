@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { FamilyProvider, useFamily } from "./family/FamilyStore";
 import { FamilyTransport, deviceTransport } from "./family/transport";
 import { DifficultyProvider } from "./context/DifficultyContext";
+import { MuteProvider } from "./context/MuteContext";
 import { DeviceGradeProvider } from "./math/useMathGrade";
 import NavBar from "./components/NavBar";
 import Home from "./pages/Home";
@@ -53,6 +54,7 @@ const OfflineNotice = () => {
 const App =({ transport = deviceTransport, activityEveryMs }: { transport?: FamilyTransport; activityEveryMs?: number }) => (
   <FamilyProvider transport={transport} activityEveryMs={activityEveryMs}>
     <DeviceGradeProvider>
+      <MuteProvider>
       <DifficultyProvider>
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <div className="min-h-screen bg-background font-body">
@@ -81,6 +83,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
           </div>
         </BrowserRouter>
       </DifficultyProvider>
+      </MuteProvider>
     </DeviceGradeProvider>
   </FamilyProvider>
 );

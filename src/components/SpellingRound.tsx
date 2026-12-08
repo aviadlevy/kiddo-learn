@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Volume2 } from "lucide-react";
 import type { VocabWord } from "@/data/learningData";
 import { speak } from "@/lib/speech";
+import { useMute } from "@/context/MuteContext";
 import Clue from "./Clue";
 import { shuffleArray } from "@/lib/shuffle";
 import Emoji, { emojify } from "@/components/Emoji";
@@ -30,6 +31,7 @@ interface SpellingRoundProps {
 
 /** One Word spelled with letter tiles or the keyboard: the Clue and Hebrew, answer slots, and scrambled letters or a text input. Key it by round so each Word starts fresh. */
 export default function SpellingRound({ word, help, keyboard = false, canHear = true, onWrongLetter, onEachWrongLetter, onComplete, nextLabel, onNext }: SpellingRoundProps) {
+  const [muted] = useMute();
   const [answer] = useState(() => word.english.toUpperCase().split(""));
   const [scrambled] = useState(() => shuffleArray(answer.filter((l) => l !== GAP)));
   const [placed, setPlaced] = useState<(string | null)[]>(() => answer.map((l) => (l === GAP ? GAP : null)));
@@ -65,7 +67,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
     const correct = next.join("") === answer.join("");
     onComplete(correct, clean);
     setShowResult(correct ? "correct" : "wrong");
-    if (correct) speak(word.english);
+    if (correct && !muted) speak(word.english);
   };
 
   // Fill the slots with the typed letters in order; a phrase's space stays a fixed gap, so typed spaces are skipped.

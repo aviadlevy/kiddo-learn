@@ -147,14 +147,13 @@ describe("The Clock Lesson", () => {
     expect(lastSpoken()).toBe("השעה חמישה לחמש");
   });
 
-  it("is silent without a Hebrew voice, and has no 🔇 then", async () => {
+  it("is silent without a Hebrew voice", async () => {
     guestMathHub("א׳");
     await openLesson();
     press(hourHand(), "ArrowRight");
     rest();
     expect(shownTime()).toBe("1:00");
     expect(speech.spoken).toEqual([]);
-    expect(screen.queryByRole("switch", { name: "השתקת ההקראה" })).toBeNull();
   });
 
   it("says only where the hands stop, not every step on the way", async () => {
@@ -167,11 +166,11 @@ describe("The Clock Lesson", () => {
     expect(speech.texts()).toEqual(["השעה שתים עשרה וחצי"]);
   });
 
-  it("keeps quiet with Math's 🔇 on, which it shares with the rounds", async () => {
+  it("keeps quiet with the nav bar's 🔇 on, also for a time set just before it", async () => {
     speech.voices = [HEBREW];
     guestMathHub("א׳");
     await openLesson();
-    const mute = screen.getByRole("switch", { name: "השתקת ההקראה" });
+    const mute = screen.getByRole("switch", { name: "השתקה" });
     press(hourHand(), "ArrowRight");
     fireEvent.click(mute);
     rest();
