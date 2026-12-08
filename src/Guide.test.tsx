@@ -119,12 +119,13 @@ describe("Pandi, the Guide", () => {
     expect(bubble(LINES.wrong.text)).toBeNull();
   });
 
-  it("follows Math's mute in Math", () => {
+  it("still speaks on 🔊 while Mute is on, in Math too (Math's old 🔇 key carries over)", () => {
     speech.voices = [APPLE_HEBREW];
     localStorage.setItem("math-mute", "1");
     reopenApp(memoryKV(), "/math");
     expect(bubble(LINES.math.text)).not.toBeNull();
-    expect(listen()).toBeNull();
+    fireEvent.click(listen()!);
+    expect(speech.played).toEqual(["math"]);
   });
 
   it("stays away during a Mock Test and appears at its end", async () => {

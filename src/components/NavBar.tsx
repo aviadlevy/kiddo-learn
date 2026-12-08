@@ -8,6 +8,7 @@ import { useMathGrade } from "@/math/useMathGrade";
 import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
 import type { Grade } from "@/family/rules";
 import Emoji, { emojify } from "@/components/Emoji";
+import { useMute } from "@/context/MuteContext";
 
 interface NavSection {
   label: string;
@@ -123,6 +124,15 @@ function DesktopDropdown({ section, currentPath }: { section: NavSection; curren
   );
 }
 
+/** The app's one 🔇 (see useMute): purple while on. */
+function MuteSwitch() {
+  const [muted, toggle] = useMute();
+  return (
+    <button type="button" role="switch" aria-checked={muted} aria-label="השתקה" onClick={toggle}
+      className={`flex min-h-11 items-center rounded-full px-3 text-2xl shadow ${muted ? "bg-primary" : "bg-muted"}`}><Emoji char="🔇" /></button>
+  );
+}
+
 export default function NavBar() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -183,6 +193,8 @@ export default function NavBar() {
           })}
         </div>
 
+        <div className="flex items-center gap-2">
+        <MuteSwitch />
         {/* Mobile hamburger */}
         <button
           className="rounded-lg p-2.5 text-foreground transition-colors hover:bg-muted sm:hidden"
@@ -192,6 +204,7 @@ export default function NavBar() {
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
+        </div>
       </div>
 
       {/* Mobile menu */}
