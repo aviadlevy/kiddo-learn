@@ -336,7 +336,7 @@ describe("Letters at each Difficulty", () => {
 });
 
 describe("Vocabulary at Expert", () => {
-  afterEach(() => { cleanup(); localStorage.clear(); });
+  afterEach(() => { cleanup(); localStorage.clear(); removeFakeSpeech(); });
 
   it("shows only the English Word on the card, and its Clue and Hebrew once turned", async () => {
     await childAt("expert", "/vocabulary");
@@ -344,6 +344,18 @@ describe("Vocabulary at Expert", () => {
     expect(dog.textContent).toBe("Dog");
     fireEvent.click(dog);
     expect(dog.textContent).toContain("🐕");
+    expect(dog.textContent).toContain("כלב");
+  });
+
+  it("a turned card's Listen button sits beside the card, not in it, and says the Word without turning the card back", async () => {
+    const speech = installFakeSpeech();
+    await childAt("expert", "/vocabulary");
+    const dog = screen.getByRole("button", { name: "Dog" });
+    fireEvent.click(dog);
+    expect(within(dog).queryByRole("button")).toBeNull();
+    speech.spoken = [];
+    fireEvent.click(screen.getByRole("button", { name: /השמעה/ }));
+    expect(speech.texts()).toEqual(["Dog"]);
     expect(dog.textContent).toContain("כלב");
   });
 });
