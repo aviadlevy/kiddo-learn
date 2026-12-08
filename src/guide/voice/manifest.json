@@ -1,0 +1,92 @@
+{
+  "subjects": {
+    "text": "מה לומדים היום, אנגלית או חשבון?",
+    "ipa": "mˈa lomdˈim hajˈom, ʔanɡlˈit ʔˈo χeʃbˈon?",
+    "seed": 1
+  },
+  "english": {
+    "text": "בואו נבחר משחק. אני פה לעזור!",
+    "ipa": "bˈoʔu nivχˈaʁ misχˈak. ʔanˈi pˈo laʔazˈoʁ!",
+    "seed": 1
+  },
+  "math": {
+    "text": "איזה נושא בחשבון בא לכם היום?",
+    "ipa": "ʔˈejze nosˈe beχeʃbˈon bˈa laχˈem hajˈom?",
+    "seed": 1
+  },
+  "math-round": {
+    "text": "קראו את התרגיל, וענו למטה.",
+    "ipa": "kiʁʔˈu ʔˈet hataʁɡˈil, vaʔanˈu lemˈata.",
+    "seed": 1
+  },
+  "clock": {
+    "text": "הזיזו את המחוגים, ותשמעו מה השעה.",
+    "ipa": "hazˈizu ʔˈet hameχoɡˈim, vetiʃmeʔˈu mˈa haʃaʔˈa.",
+    "seed": 1
+  },
+  "letters": {
+    "text": "לחצו על אות כדי לשמוע אותה.",
+    "ipa": "laχatsˈu ʔˈal ʔˈot kedˈej liʃmˈoa ʔotˈa.",
+    "seed": 1
+  },
+  "vocabulary": {
+    "text": "לחצו על כרטיס כדי לגלות את התרגום.",
+    "ipa": "laχatsˈu ʔˈal kaʁtˈis kedˈej leɡalˈot ʔˈet hataʁɡˈum.",
+    "seed": 1
+  },
+  "reading": {
+    "text": "קראו את המשפט והשלימו את המילה.",
+    "ipa": "kiʁʔˈu ʔˈet hamiʃpˈat vehaʃlˈimu ʔˈet hamilˈa.",
+    "seed": 1
+  },
+  "memory": {
+    "text": "הפכו קלפים ומצאו מילה ותרגום.",
+    "ipa": "hifχˈu klafˈim umitsʔˈu milˈa vetaʁɡˈum.",
+    "seed": 1
+  },
+  "match": {
+    "text": "בחרו מילה באנגלית, ואז את התרגום.",
+    "ipa": "baχaʁˈu milˈa beʔanɡlˈit, veʔˈaz ʔˈet hataʁɡˈum.",
+    "seed": 1
+  },
+  "spelling": {
+    "text": "אייתו את המילה באנגלית.",
+    "ipa": "ʔajtˈu ʔˈet hamilˈa beʔanɡlˈit.",
+    "seed": 1
+  },
+  "mock-test-end": {
+    "text": "סיימתם את המבחן! אני גאה בכם.",
+    "ipa": "sijˈamtem ʔˈet hamivχˈan! ʔanˈi ɡeʔˈe baχˈem.",
+    "seed": 1
+  },
+  "progress": {
+    "text": "הנה כל מה שלמדתם. איזה יופי!",
+    "ipa": "hˈine kˈol mˈa ʃelemˈadtem. ʔˈejze jˈofi!",
+    "seed": 1
+  },
+  "greeting": {
+    "text": "אני שמח שבאתם!",
+    "ipa": "ʔanˈi samˈeaχ ʃebˈatem!",
+    "seed": 1
+  },
+  "fallback": {
+    "text": "אני פה אם צריך אותי!",
+    "ipa": "ʔanˈi pˈo ʔˈim tsaʁˈiχ ʔotˈi!",
+    "seed": 1
+  },
+  "round-end": {
+    "text": "כל הכבוד! סיימתם את הסבב!",
+    "ipa": "kˈol hakavˈod! sijˈamtem ʔˈet hasˈevev!",
+    "seed": 1
+  },
+  "round-end-sticker": {
+    "text": "יש! הרווחתם מדבקה חדשה!",
+    "ipa": "jˈeʃ! hiʁvˈaχtem madbekˈa χadaʃˈa!",
+    "seed": 1
+  },
+  "wrong": {
+    "text": "כמעט! נסו שוב",
+    "ipa": "kimʔˈat! nasˈu ʃˈuv.",
+    "seed": 1
+  }
+}
