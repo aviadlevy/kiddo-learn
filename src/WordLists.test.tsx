@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { activeListName, createFamily, createList, joinedDevice as childDevice, listRow, listsSection, lockActiveList, makeActive, openDevice, pickList, reopenApp } from "./test/familyApp";
+import { activeListName, createFamily, createList, joinedDevice as childDevice, listRow, listEditorButton, listsSection, lockActiveList, makeActive, openDevice, pickList, reopenApp } from "./test/familyApp";
 import { readPhotos } from "./lib/ocr";
 import type { OcrWord } from "./lib/photoRows";
 import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
@@ -18,9 +18,9 @@ async function typeList(name: string, words: string[], hebrew: Record<string, st
   fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
   fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: name } });
   fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: words.join("\n") } });
-  fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+  fireEvent.click(listEditorButton("הוספה לרשימה"));
   for (const [english, value] of Object.entries(hebrew)) fireEvent.change(screen.getByLabelText(`עברית ל-${english}`), { target: { value } });
-  fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+  fireEvent.click(listEditorButton("שמירת הרשימה"));
   await within(listsSection()).findByRole("group", { name });
 }
 
@@ -43,7 +43,7 @@ describe("Word Lists", () => {
     fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
     fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Test Nov 5" } });
     fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "dog\npencil case" } });
-    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+    fireEvent.click(listEditorButton("הוספה לרשימה"));
     fireEvent.change(screen.getByLabelText("עברית ל-Pencil case"), { target: { value: "קלמר" } });
 
     reopenApp(kv, "/settings");
@@ -53,10 +53,10 @@ describe("Word Lists", () => {
 
     // Rows added after the reload are distinct from the restored ones.
     fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "blackboard" } });
-    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+    fireEvent.click(listEditorButton("הוספה לרשימה"));
     fireEvent.change(screen.getByLabelText("עברית ל-Blackboard"), { target: { value: "לוח" } });
     expect(screen.getByLabelText<HTMLInputElement>("עברית ל-Pencil case").value).toBe("קלמר");
-    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    fireEvent.click(listEditorButton("שמירת הרשימה"));
     expect(within(await within(listsSection()).findByRole("group", { name: "Test Nov 5" })).getByText(/3 מילים/)).toBeTruthy();
 
     reopenApp(kv, "/settings");
@@ -71,8 +71,8 @@ describe("Word Lists", () => {
     const addAndSave = async (word: string, count: number) => {
       fireEvent.click(within(listRow("Test Nov 5")).getByRole("button", { name: "עריכה" }));
       fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: word } });
-      fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
-      fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+      fireEvent.click(listEditorButton("הוספה לרשימה"));
+      fireEvent.click(listEditorButton("שמירת הרשימה"));
       expect(within(await within(listsSection()).findByRole("group", { name: "Test Nov 5" })).getByText(new RegExp(`${count} מילים`))).toBeTruthy();
     };
     await addAndSave("Sun", 3);
@@ -81,8 +81,8 @@ describe("Word Lists", () => {
     fireEvent.click(within(listRow("Test Nov 5")).getByRole("button", { name: "עריכה" }));
     reopenApp(kv, "/settings");
     fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "Moon" } });
-    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
-    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    fireEvent.click(listEditorButton("הוספה לרשימה"));
+    fireEvent.click(listEditorButton("שמירת הרשימה"));
     expect(within(await within(listsSection()).findByRole("group", { name: "Test Nov 5" })).getByText(/4 מילים/)).toBeTruthy();
 
     fireEvent.click(within(listRow("Test Nov 5")).getByRole("button", { name: "עריכה" }));
@@ -133,12 +133,12 @@ describe("Word Lists", () => {
     fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
     fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Typed" } });
     fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "dog\n Rocket \n\nrocket\nPencil case" } });
-    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+    fireEvent.click(listEditorButton("הוספה לרשימה"));
 
     expect((screen.getByRole("checkbox", { name: "Dog" }) as HTMLInputElement).checked).toBe(true);
     expect(within(screen.getByRole("group", { name: "Rocket" })).getByText("חדשה · לבדוק")).toBeTruthy();
     expect(screen.getAllByRole("group", { name: /rocket/i })).toHaveLength(1);
-    const save = screen.getByRole("button", { name: "שמירת הרשימה" }) as HTMLButtonElement;
+    const save = listEditorButton("שמירת הרשימה");
     expect(save.disabled).toBe(true);
 
     fireEvent.change(screen.getByLabelText("עברית ל-Rocket"), { target: { value: "חללית" } });
@@ -240,7 +240,7 @@ describe("Word Lists", () => {
     fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
     fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Fixed" } });
     fireEvent.change(screen.getByLabelText("הקלידו מילים, אחת בכל שורה"), { target: { value: "Dgo" } });
-    fireEvent.click(screen.getByRole("button", { name: "הוספה לרשימה" }));
+    fireEvent.click(listEditorButton("הוספה לרשימה"));
 
     // A typo fixed: the row is now the Word Bank's Dog, ✓ with its Hebrew.
     fireEvent.change(screen.getByLabelText("אנגלית ל-Dgo"), { target: { value: "dog" } });
@@ -262,7 +262,7 @@ describe("Word Lists", () => {
     fireEvent.click(screen.getByRole("button", { name: "עריכת Sun" }));
     fireEvent.change(screen.getByLabelText("עברית ל-Sun"), { target: { value: "שמשון" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    fireEvent.click(listEditorButton("שמירת הרשימה"));
     expect(within(await within(listsSection()).findByRole("group", { name: "Fixed" })).getByText("3 מילים")).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Kitty" })).getByText("חתול")).toBeTruthy();
     expect(screen.getByRole("group", { name: "Cat" })).toBeTruthy();
@@ -360,7 +360,7 @@ describe("Word Lists", () => {
     fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Final" } });
     fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: "Sun" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Sun" }));
-    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    fireEvent.click(listEditorButton("שמירת הרשימה"));
 
     const final = await within(listsSection()).findByRole("group", { name: "Final" });
     expect(within(final).getByText("3 מילים")).toBeTruthy();
@@ -388,7 +388,7 @@ describe("Word Lists", () => {
 
     fireEvent.click(within(listRow("Old")).getByRole("button", { name: "עריכה" }));
     fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Newer" } });
-    fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+    fireEvent.click(listEditorButton("שמירת הרשימה"));
     expect((await screen.findByRole("alert")).textContent).toBe("לא נמצא, אולי זה נמחק בינתיים");
     const activeListOptions = () => [...screen.getAllByRole("combobox", { name: "רשימה פעילה" })[0].querySelectorAll("option")].map((o) => o.textContent);
     await waitFor(() => expect(activeListOptions()).not.toContain("Old"));

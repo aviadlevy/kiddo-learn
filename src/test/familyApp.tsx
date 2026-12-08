@@ -71,7 +71,7 @@ export async function createFamily(server: Server, nickname = "Noa", grade = "א
   const form = screen.getByRole("form", { name: "יצירת משפחה" });
   fireEvent.change(within(form).getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
   fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: grade }));
-  fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
+  fireEvent.click(within(form).getByRole("button", { name: "צרו משפחה" }));
   await screen.findByRole("figure", { name: "קוד משחק" });
   return { parentCode: shownCode("קוד הורה"), childCode: shownCode("קוד משחק") };
 }
@@ -83,6 +83,9 @@ export async function familyWithList(server: Server, words: string[], testDate?:
   return codes;
 }
 
+/** A button of the Word List editor, found on the whole page by its text, which no other button has. Not by role: naming every Word Bank button took ~300ms a call. */
+export const listEditorButton = (name: "שמירת הרשימה" | "הוספה לרשימה") => screen.getByText<HTMLButtonElement>(name, { selector: "button" });
+
 /** On a Parent Device's Settings, creates a Word List by ticking `words` from the Word Bank, with an optional Test Date (YYYY-MM-DD). */
 export async function createList(name: string, words: string[], testDate?: string) {
   fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
@@ -92,7 +95,7 @@ export async function createList(name: string, words: string[], testDate?: strin
     fireEvent.change(screen.getByLabelText("חיפוש"), { target: { value: word } });
     fireEvent.click(screen.getByRole("checkbox", { name: word }));
   }
-  fireEvent.click(screen.getByRole("button", { name: "שמירת הרשימה" }));
+  fireEvent.click(listEditorButton("שמירת הרשימה"));
   await within(listsSection()).findByRole("group", { name });
 }
 
