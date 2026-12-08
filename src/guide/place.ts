@@ -9,8 +9,8 @@ export type Place = { x: 0 | 1; y: number };
 const KEY = "guide-place";
 /** His gap from a screen edge, and from the nav bar's bottom, in px. */
 export const INSET = 12;
-/** On phones he first stands on the start (right) edge, a quarter of the screen up; on wider screens in the bottom start corner. */
-export const firstPlace = (width: number): Place => ({ x: 1, y: width < 640 ? 0.75 : 1 });
+/** On phones he first stands on the start (right) edge, near the bottom; on wider screens in the bottom start corner. */
+export const firstPlace = (width: number): Place => ({ x: 1, y: width < 640 ? 0.9 : 1 });
 
 const isPlace = (p: unknown): p is Place => {
   const { x, y } = (p ?? {}) as Partial<Place>;

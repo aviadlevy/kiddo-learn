@@ -65,8 +65,8 @@ describe("Pandi's place", () => {
     expect(placeStyle({ x: 1, y: 0.5 }, 69, true).top).toBe("max(81px + 0.5 * (100% - 93px) - 6.25rem, 81px + 0.5 * 10rem)");
   });
 
-  it("starts a quarter up the start (right) side on phones, in the bottom start corner on wider screens", () => {
-    expect(firstPlace(360)).toEqual({ x: 1, y: 0.75 });
+  it("starts near the bottom of the start (right) side on phones, in the bottom start corner on wider screens", () => {
+    expect(firstPlace(360)).toEqual({ x: 1, y: 0.9 });
     expect(firstPlace(1024)).toEqual({ x: 1, y: 1 });
   });
 
