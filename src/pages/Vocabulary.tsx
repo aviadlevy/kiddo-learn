@@ -88,22 +88,38 @@ export default function Vocabulary() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.8 }}
               >
-                <motion.button
+                {/* The card holds two buttons side by side, not one inside the other: a button can't contain a button. */}
+                <motion.div
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => toggleFlip(word.english)}
-                  className={`flex w-full flex-col items-center gap-2 rounded-2xl p-6 shadow-md transition-colors ${
+                  className={`flex flex-col items-center rounded-2xl shadow-md transition-colors ${
                     isFlipped ? "bg-accent text-accent-foreground" : "bg-card"
                   }`}
                 >
-                  {/* Emoji: always show if easy/medium, show on flip for hard/expert */}
-                  {(showEmojiDefault || isFlipped) && (
-                    <Clue word={word} emojiClass="text-5xl" hebrewClass="font-body text-2xl font-bold" />
-                  )}
+                  <button onClick={() => toggleFlip(word.english)} className="flex w-full flex-col items-center gap-2 p-6">
+                    {/* Emoji: always show if easy/medium, show on flip for hard/expert */}
+                    {(showEmojiDefault || isFlipped) && (
+                      <Clue word={word} emojiClass="text-5xl" hebrewClass="font-body text-2xl font-bold" />
+                    )}
 
-                  <span className="font-display text-xl font-bold">
-                    {word.english}
-                  </span>
+                    <span className="font-display text-xl font-bold">
+                      {word.english}
+                    </span>
+
+                    <AnimatePresence>
+                      {isFlipped && showHebrewOnFlip && (
+                        <motion.span
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="font-body text-lg font-semibold text-accent-foreground"
+                          dir="rtl"
+                        >
+                          {word.hebrew}
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </button>
 
                   <AnimatePresence>
                     {isFlipped && (
@@ -111,26 +127,19 @@ export default function Vocabulary() {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="flex flex-col items-center gap-1"
+                        // Over the flip button's bottom padding, so the card keeps its spacing.
+                        className="-mt-3 pb-6"
                       >
-                        {showHebrewOnFlip && (
-                          <span className="font-body text-lg font-semibold text-accent-foreground" dir="rtl">
-                            {word.hebrew}
-                          </span>
-                        )}
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speak(word.english, 0.7);
-                          }}
-                          className="mt-1 flex min-h-11 items-center gap-1 rounded-full bg-fun-blue px-4 py-1 text-sm font-bold text-card shadow transition-transform hover:scale-110"
+                          onClick={() => speak(word.english, 0.7)}
+                          className="flex min-h-11 items-center gap-1 rounded-full bg-fun-blue px-4 py-1 text-sm font-bold text-card shadow transition-transform hover:scale-110"
                         >
                           <Volume2 className="h-3.5 w-3.5" /> השמעה
                         </button>
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </motion.button>
+                </motion.div>
               </motion.div>
             );
           })}
