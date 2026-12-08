@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import { childRow, createFamily, createList, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
-import { textOf } from "./test/textOf";
+import { textOf, withEmoji } from "./test/textOf";
 
 const childrenSection = () => screen.getByRole("region", { name: "ילדים" });
 
@@ -184,7 +184,7 @@ describe("Each Child's Active List", () => {
     await callApi(kv)("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ childId: children[1].child.id, listId: lists[0].id, score: 1, total: 2, wrong: ["dog"] }) });
 
     reopenApp(kv, "/settings");
-    await waitFor(() => expect(within(childRow("Tom")).getByText(/📊/).textContent).toMatch(/^📊 1\/2 · \d{4}-\d{2}-\d{2} · ❌ Dog$/));
-    expect(within(childRow("Noa")).queryByText(/📊/)).toBeNull();
+    await waitFor(() => expect(textOf(within(childRow("Tom")).getByText(withEmoji(/📊/)))).toMatch(/^📊 1\/2 · \d{4}-\d{2}-\d{2} · ❌ Dog$/));
+    expect(within(childRow("Noa")).queryByText(withEmoji(/📊/))).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { afterDelay, askedWord, childRow, countingFetch as serverFetch, createList, familyWithList, joinedDevice, listRow, mockTestTile, openDevice, pickList, progressListRow, reopenApp, savedMockTestCount, takeMockTest, tile } from "./test/familyApp";
-import { textOf } from "./test/textOf";
+import { textOf, withEmoji } from "./test/textOf";
 
 const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים מאתגרות/ });
 
@@ -51,14 +51,14 @@ describe("Mock Test", () => {
 
     // The Parent Device shows it in the Child's row, for their Active List.
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(childRow("Noa")).getByText(/📊 2\/3/).textContent).toMatch(/Dog/);
+    expect(textOf(within(childRow("Noa")).getByText(withEmoji(/📊 2\/3/)))).toMatch(/Dog/);
     // Results are per Child, so a Word List's own row shows none.
     expect(listRow("Test").textContent).not.toMatch(/📊/);
 
     await joinedDevice(serverFetch(kv), childCode, "/english");
     await takeMockTest(kv);
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(childRow("Noa")).getByText(/📊/).textContent).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
+    expect(textOf(within(childRow("Noa")).getByText(withEmoji(/📊/)))).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
   });
 
   it("a result is saved against the list the Child picked, not the Parent's choice", async () => {
@@ -94,6 +94,6 @@ describe("Mock Test", () => {
     await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(within(childRow("Noa")).getByText(/📊/).textContent).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
+    expect(textOf(within(childRow("Noa")).getByText(withEmoji(/📊/)))).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
   });
 });

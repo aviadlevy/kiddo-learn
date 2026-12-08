@@ -5,7 +5,7 @@ import { childById } from "@/family/children";
 import { MAX_CHILDREN } from "@/family/rules";
 import { mockTestLine } from "./WordListsSection";
 import GradePicker, { gradeLabel } from "./GradePicker";
-import Emoji from "@/components/Emoji";
+import Emoji, { emojify } from "@/components/Emoji";
 
 /** The emoji a Parent picks from for a Child; the first is the default. */
 const CHILD_EMOJI = [DEFAULT_CHILD_EMOJI, "🦊", "🐼", "🐯", "🦁", "🐨", "🐸", "🐵", "🐰", "🐻", "🦄", "🐙", "🐬", "🦖", "🐢", "🐝"];
@@ -114,7 +114,7 @@ export default function ChildrenSection() {
                   <Emoji char="🔒" /> נעילת הרשימה הפעילה
                 </label>
               </div>
-              {latestMockTest(child) && <p className="w-full text-sm font-semibold text-foreground" dir="ltr">{latestMockTest(child)}</p>}
+              {latestMockTest(child) && <p className="w-full text-sm font-semibold text-foreground" dir="ltr">{emojify(latestMockTest(child)!)}</p>}
             </div>
           ))}
         {editing === "new" && (

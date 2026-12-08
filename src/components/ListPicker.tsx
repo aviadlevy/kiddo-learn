@@ -15,7 +15,7 @@ export default function ListPicker() {
         return (
           <button key={id ?? ""} onClick={() => pickList(id)} aria-pressed={picked}
             className={`min-h-11 rounded-full px-4 py-2 font-display font-bold shadow-sm ${picked ? "bg-primary text-primary-foreground" : "bg-card text-foreground"}`}>
-            {emojify(name)}
+            {id ? name : emojify(name)}
           </button>
         );
       })}

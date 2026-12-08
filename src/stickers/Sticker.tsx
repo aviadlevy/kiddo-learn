@@ -4,14 +4,14 @@ import { artOf } from "./art";
 import type { PlacedSticker } from "./stickers";
 
 /** Loads a sticker's picture ahead, so it shows even if the device is offline when the sticker is earned. */
-export const preloadSticker = (id: string) => { new Image().src = artOf(id)!; };
+export const preloadSticker = (id: string) => { new Image().src = artOf(id); };
 
 /** The die-cut look: a white outline and a soft shadow around the picture. */
 export const OUTLINE = "drop-shadow(3px 0 0 white) drop-shadow(-3px 0 0 white) drop-shadow(0 3px 0 white) drop-shadow(0 -3px 0 white) drop-shadow(0 4px 5px rgb(0 0 0 / 0.3))";
 
 /** A die-cut sticker: the picture with a white outline and a soft shadow, at a slight tilt of its own; a shiny one glints. */
 export default function Sticker({ sticker, size = 88 }: { sticker: PlacedSticker; size?: number }) {
-  const img = artOf(sticker.id)!;
+  const img = artOf(sticker.id);
   const art = { width: size * 0.78, height: size * 0.78 };
   // Masked to the picture, so only the art glints, not the outline.
   const glint: CSSProperties = {
