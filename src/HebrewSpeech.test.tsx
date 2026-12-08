@@ -42,7 +42,7 @@ async function guestRound() {
 }
 
 describe("Hebrew voice in Math", () => {
-  it("with a Hebrew voice, each Exercise is read once on appearance, 🔊 replays it, and a right answer plays כל הכבוד", async () => {
+  it("with a Hebrew voice, each Exercise is read once on appearance, 🔊 replays it, and a right answer plays Pandi's כל הכבוד, then reads the next", async () => {
     speech.voices = [ENGLISH, HEBREW];
     await guestRound();
     expect(speech.spoken).toEqual([{ text: spokenNow(), lang: "he-IL", voice: HEBREW }]);
@@ -52,10 +52,14 @@ describe("Hebrew voice in Math", () => {
 
     const first = spokenNow();
     answer(rightAnswer());
-    expect(speech.texts()).toEqual([first, first, "כל הכבוד", spokenNow()]);
+    expect(speech.played).toEqual(["cheer"]);
+    // The next Exercise is read after his line, not over it.
+    expect(speech.texts()).toEqual([first, first]);
+    speech.finish();
+    expect(speech.texts()).toEqual([first, first, spokenNow()]);
 
     answer(rightAnswer() + 1);
-    expect(speech.texts()).toHaveLength(4);
+    expect(speech.texts()).toHaveLength(3);
   });
 
   it("leaving a round stops its speech", async () => {
@@ -125,6 +129,7 @@ describe("Hebrew voice in Math", () => {
     expect(mute().getAttribute("aria-checked")).toBe("true");
     answer(rightAnswer());
     expect(speech.texts()).toHaveLength(1); // no כל הכבוד, no next Exercise
+    expect(speech.played).toEqual([]); // Pandi's כל הכבוד follows the mute too
     fireEvent.click(replay()!);
     expect(speech.texts()).toEqual([expect.any(String), spokenNow()]);
 
@@ -147,7 +152,9 @@ describe("Hebrew voice in Math", () => {
     expect(mute().getAttribute("aria-checked")).toBe("false");
     expect(speech.texts()).toEqual([spokenNow()]);
     answer(rightAnswer());
-    expect(speech.texts()).toEqual([expect.any(String), "כל הכבוד", spokenNow()]);
+    expect(speech.played).toEqual(["cheer"]);
+    speech.finish();
+    expect(speech.texts()).toEqual([expect.any(String), spokenNow()]);
   });
 
   it("🔇 works for the round even when the device's storage refuses writes", async () => {

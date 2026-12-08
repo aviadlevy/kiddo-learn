@@ -11,7 +11,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import RoundEndMoment from "@/guide/RoundEndMoment";
-import Peek from "@/guide/Peek";
+import { tilt } from "@/guide/reaction";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();
@@ -36,8 +36,6 @@ function SpellingBoard() {
   const [round, setRound] = useState(0);
   // The round whose Word was just spelled right: its cheer (and any Sticker) shows after the Word, never during it.
   const [wonRound, setWonRound] = useState(-1);
-  // Wrong letters (with help) and wrongly spelled Words this game: each one peeks Pandi. Not Mistakes, which count once per Word.
-  const [wrongTries, setWrongTries] = useState(0);
   const [score, setScore] = useState(0);
   const [total, setTotal] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -69,12 +67,11 @@ function SpellingBoard() {
     setTotal((t) => t + 1);
     if (correct) {
       setWonRound(round);
-      setWrongTries(0); // hides a wrong-letter peek still up, so it never stacks on the cheer
       if (clean) recordAnswer(current!.english, true, difficulty);
       setScore((s) => s + 1);
       setStreak((s) => s + 1);
     } else {
-      setWrongTries((n) => n + 1);
+      tilt();
       setStreak(0);
     }
   };
@@ -144,14 +141,13 @@ function SpellingBoard() {
         help={isEasyMode}
         keyboard={difficulty === "expert"}
         onWrongLetter={() => recordAnswer(current.english, false, difficulty)}
-        onEachWrongLetter={() => setWrongTries((n) => n + 1)}
+        onEachWrongLetter={tilt}
         onComplete={handleComplete}
         nextLabel="מילה הבאה ◀"
         onNext={() => nextWord()}
       />
-      {/* A right Word ends its round with Pandi's cheering peek; the full moment shows only to reveal a Sticker. */}
-      {wonRound === round && <RoundEndMoment withoutSticker="peek" />}
-      <Peek count={wrongTries} lifted />
+      {/* A right Word ends its round with Pandi's silent cheer in place; the full moment shows only to reveal a Sticker. */}
+      {wonRound === round && <RoundEndMoment withoutSticker="cheer" />}
     </div>
   );
 }

@@ -30,12 +30,10 @@ export const LINES = {
   "round-end": { text: "כל הכבוד! סיימתם את הסבב!", ipa: "kˈol hakavˈod! sijˈamtem ʔˈet hasˈevev!" },
   "round-end-sticker": { text: "יש! הרווחתם מדבקה חדשה!", ipa: "jˈeʃ! hiʁvˈaχtem madbekˈa χadaʃˈa!" },
   wrong: { text: "כמעט! נסו שוב", ipa: "kimʔˈat! nasˈu ʃˈuv." },
+  cheer: { text: "כל הכבוד!", ipa: "kˈol hakavˈod!" },
 } as const satisfies Record<string, Line>;
 
 export type LineId = keyof typeof LINES;
-
-/** Shown in the Spelling cheer peek, never spoken, so no voice file and not in LINES. */
-export const CHEER_BUBBLE = "כל הכבוד!";
 
 /** What the greeting's bubble shows before its line: the Child's nickname, never spoken. */
 export const greetingPrefix = (nickname: string) => `היי ${nickname}!`;

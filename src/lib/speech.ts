@@ -5,25 +5,37 @@ const WAIT_STEP_MS = 100;
 const WAIT_MAX_MS = 10_000;
 let pandi: HTMLAudioElement | null = null;
 let waiting: number | undefined;
+/** Speech queued behind his line: said when it ends, dropped when he's stopped (a newer line, a Word, leaving a round). */
+let afterPandi: (() => void) | null = null;
 
 /** Device speech in progress, or queued to start. */
 const deviceTalking = () => "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
 
+const pandiTalking = () => !!pandi && !pandi.paused && !pandi.ended;
+
 /**
  * Plays Pandi's rendered voice (only sayLine calls it) as the one voice talking: his earlier line stops, and so does
- * device speech. With `waitForSpeech` (a line he says by himself) it first waits for device speech to finish instead.
+ * device speech. With `waitForSpeech` (a line he says by himself) it first waits for what's being said to finish instead,
+ * device speech or his own earlier line.
  */
 export function playPandi(audio: HTMLAudioElement, { waitForSpeech = false } = {}) {
-  stopPandi();
+  window.clearTimeout(waiting);
+  if (!waitForSpeech) stopPandi();
   const started = Date.now();
   const play = () => {
-    if (waitForSpeech && deviceTalking() && Date.now() - started < WAIT_MAX_MS) {
+    if (waitForSpeech && (deviceTalking() || pandiTalking()) && Date.now() - started < WAIT_MAX_MS) {
       waiting = window.setTimeout(play, WAIT_STEP_MS);
       return;
     }
-    waiting = undefined;
+    stopPandi();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     pandi = audio;
+    // Ended, or failed to load: what was queued behind him is said either way.
+    audio.onended = audio.onerror = () => {
+      const next = afterPandi;
+      afterPandi = null;
+      next?.();
+    };
     audio.currentTime = 0;
     // An iPhone refuses audio not started by a tap: he stays silent then, with no fallback to the device voice.
     audio.play()?.catch(() => {});
@@ -35,6 +47,7 @@ export function playPandi(audio: HTMLAudioElement, { waitForSpeech = false } = {
 export function stopPandi() {
   window.clearTimeout(waiting);
   waiting = undefined;
+  afterPandi = null;
   pandi?.pause();
   pandi = null;
 }
@@ -95,17 +108,21 @@ export function hebrewVoice(): SpeechSynthesisVoice | undefined {
 
 /**
  * Speaks `text` in Hebrew; silent when the device has no Hebrew voice.
- * `queue` waits for what is already being said (e.g. "כל הכבוד") instead of cutting it off.
+ * `queue` waits for what is already being said, by the device or by Pandi (e.g. his "כל הכבוד!"), instead of cutting it off.
  */
 export function speakHebrew(text: string, { queue = false } = {}) {
   const voice = hebrewVoice();
   if (!voice) return;
-  stopPandi();
-  if (!queue) window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "he-IL";
   utterance.voice = voice;
   utterance.rate = 0.9;
+  if (queue && pandiTalking()) {
+    afterPandi = () => window.speechSynthesis.speak(utterance);
+    return;
+  }
+  stopPandi();
+  if (!queue) window.speechSynthesis.cancel();
   window.speechSynthesis.speak(utterance);
 }
 

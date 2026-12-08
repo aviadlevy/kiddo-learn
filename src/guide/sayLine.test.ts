@@ -99,6 +99,36 @@ describe("sayLine", () => {
     }
   });
 
+  it("a line he says by himself also waits for his own line to end", async () => {
+    const { sayLine } = await load();
+    vi.useFakeTimers();
+    sayLine("cheer");
+    sayLine("round-end", { waitForSpeech: true });
+    vi.advanceTimersByTime(1000);
+    expect(speech.played).toEqual(["cheer"]);
+    speech.finish();
+    vi.advanceTimersByTime(100);
+    expect(speech.played).toEqual(["cheer", "round-end"]);
+  });
+
+  it("queued Hebrew speech is said when his line ends, and dropped when he is stopped", async () => {
+    const { sayLine, speakHebrew, stopLine } = await load();
+    sayLine("cheer");
+    speakHebrew("שאלה 2", { queue: true });
+    expect(speech.texts()).toEqual([]);
+    speech.finish();
+    expect(speech.texts()).toEqual(["שאלה 2"]);
+
+    // Leaving the round, or a quick next answer restarting his cheer: the stale reading never comes.
+    for (const stop of [() => stopLine(), () => sayLine("cheer")]) {
+      sayLine("cheer");
+      speakHebrew("stale", { queue: true });
+      stop();
+      if (speech.playing) speech.finish();
+      expect(speech.texts()).not.toContain("stale");
+    }
+  });
+
   it("preloads a line's file once, and plays the preloaded file", async () => {
     const Audio = vi.spyOn(window, "Audio");
     const { preloadRoundEnd, sayLine } = await load();

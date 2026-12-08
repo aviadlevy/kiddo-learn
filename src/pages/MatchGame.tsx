@@ -14,7 +14,7 @@ import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import type { Level } from "@/family/rules";
 import RoundEndMoment from "@/guide/RoundEndMoment";
-import Peek from "@/guide/Peek";
+import { tilt } from "@/guide/reaction";
 
 const MIN_WORDS = 2;
 /** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
@@ -73,8 +73,6 @@ function MatchBoard() {
   const [score, setScore] = useState(0);
   const [totalRounds, setTotalRounds] = useState(0);
   const [moves, setMoves] = useState(0);
-  // Wrong pairs this game: each one peeks Pandi.
-  const [wrongPairs, setWrongPairs] = useState(0);
   // The pending wrong-pair check, cancelled when a new round starts so it can't clear a selection made there.
   const pendingCheck = useRef<ReturnType<typeof setTimeout>>();
 
@@ -136,7 +134,7 @@ function MatchBoard() {
     } else {
       // A wrong pairing is a Mistake on the English Word, even when its answer gets shown.
       recordAnswer(selectedEnglish, false, difficulty);
-      setWrongPairs((n) => n + 1);
+      tilt();
       clearTimeout(pendingCheck.current); // a wrong pair while an answer shows restarts its time
       const help = WRONG_PAIR_HELP[difficulty];
       if (help.saysWord) speak(selectedEnglish);
@@ -314,7 +312,6 @@ function MatchBoard() {
           })}
         </div>
       </div>
-      <Peek count={wrongPairs} />
     </div>
   );
 }

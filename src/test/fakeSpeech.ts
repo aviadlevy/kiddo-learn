@@ -27,6 +27,18 @@ export class FakeSpeech extends EventTarget {
   /** Pandi's lines played from his files, by line id, in order; and how often his audio was stopped. */
   played: string[] = [];
   pauses = 0;
+  /** His audio playing now, if any. */
+  playing: HTMLMediaElement | null = null;
+  /** His line playing to its end, as the browser announces it. */
+  finish() {
+    const audio = this.playing!;
+    this.playing = null;
+    act(() => {
+      Object.defineProperty(audio, "paused", { value: true, configurable: true });
+      audio.dispatchEvent(new Event("pause"));
+      audio.dispatchEvent(new Event("ended"));
+    });
+  }
   /** What his audio's play() returns: an iPhone refusing audio outside a tap rejects it. */
   playResult = (): Promise<void> => Promise.resolve();
   speak = (u: SpeechSynthesisUtterance) => { this.spoken.push({ text: u.text, lang: u.lang, voice: u.voice }); };
@@ -56,9 +68,16 @@ export function installFakeSpeech(): FakeSpeech {
   Object.assign(window, { speechSynthesis: speech, SpeechSynthesisUtterance: FakeUtterance });
   media.play = function (this: HTMLMediaElement) {
     speech.played.push(this.src.split("/").pop()!.replace(/\.m4a.*$/, ""));
+    Object.defineProperty(this, "paused", { value: false, configurable: true });
+    speech.playing = this;
     return speech.playResult();
   };
-  media.pause = () => { speech.pauses++; };
+  media.pause = function (this: HTMLMediaElement) {
+    speech.pauses++;
+    if (speech.playing === this) speech.playing = null;
+    Object.defineProperty(this, "paused", { value: true, configurable: true });
+    this.dispatchEvent(new Event("pause"));
+  };
   return speech;
 }
 

@@ -9,13 +9,11 @@ import AnswerInput from "@/math/AnswerInput";
 import ExerciseDisplay from "@/math/ExerciseDisplay";
 import ExerciseSpeech, { useMathMute } from "@/math/ExerciseSpeech";
 import ClockFace, { ROUND_CLOCK } from "@/math/ClockFace";
-import { speakHebrew } from "@/lib/speech";
 import RoundEndMoment from "@/guide/RoundEndMoment";
-import Peek from "@/guide/Peek";
+import { cheer, tilt } from "@/guide/reaction";
+import { stopLine } from "@/guide/sayLine";
 
 const ROUND_LENGTH = 10;
-/** Said and shown for a right answer. */
-const PRAISE = "כל הכבוד";
 /** Wrong tries after which the right answer shows. */
 const TRIES = 2;
 
@@ -37,16 +35,14 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const [misses, setMisses] = useState(0);
   /** Exercises whose first try was wrong. */
   const [wrong, setWrong] = useState(0);
-  /** Right answers so far: each new one replays the ✓ flash, which hides when it has faded. */
-  const [rightAnswers, setRightAnswers] = useState(0);
-  /** Wrong tries this round that leave the answer hidden: each one peeks Pandi. */
-  const [wrongTries, setWrongTries] = useState(0);
-  const [flashing, setFlashing] = useState(false);
   // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
   const { recordMathAnswer, recordMathRound } = useFamily();
   const [muted, toggleMute] = useMathMute();
   // Leaving the round silences it; not per Exercise, which would cut off the praise.
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => {
+    window.speechSynthesis?.cancel();
+    stopLine();
+  }, []);
 
   const next = () => {
     if (index + 1 === ROUND_LENGTH) recordMathRound(topic.id);
@@ -58,20 +54,10 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     setIndex(0);
     setMisses(0);
     setWrong(0);
-    setWrongTries(0); // else the new round's Peek mounts with the old count and peeks before any answer
-    setFlashing(false);
   };
 
-  // A band over the nav bar, fading out, so a right answer is seen without slowing the round, blocking taps or covering the next answer.
-  const flash = flashing && (
-    <div key={rightAnswers} role="status" aria-label="תשובה נכונה" onAnimationEnd={() => setFlashing(false)}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex items-center justify-center gap-3 bg-card py-2 shadow-md animate-cheer motion-reduce:animate-cheer-fade">
-      <span className="text-4xl">✅</span>
-      <span className="font-display text-4xl font-bold text-success">{PRAISE}!</span>
-    </div>
-  );
 
-  if (index === ROUND_LENGTH) return <>{flash}<Summary topic={topic} right={ROUND_LENGTH - wrong} muted={muted} onAgain={again} /></>;
+  if (index === ROUND_LENGTH) return <Summary topic={topic} right={ROUND_LENGTH - wrong} muted={muted} onAgain={again} />;
 
   const exercise = exercises[index];
   const revealed = misses >= TRIES;
@@ -81,20 +67,17 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     const right = isCorrect(exercise, given);
     if (misses === 0) recordMathAnswer(topic.id, right);
     if (right) {
-      if (!muted) speakHebrew(PRAISE);
-      setRightAnswers((n) => n + 1);
-      setFlashing(true);
+      cheer({ say: !muted });
       return next();
     }
     if (misses === 0) setWrong((w) => w + 1);
     setMisses((m) => m + 1);
-    // Not on the try that reveals the answer: the answer is the feedback then, and a peek could cover it.
-    if (misses + 1 < TRIES) setWrongTries((n) => n + 1);
+    // Not on the try that reveals the answer: the answer is the feedback then, and his bubble could cover it.
+    if (misses + 1 < TRIES) tilt();
   };
 
   return (
     <>
-      {flash}
       {/* Compact, so a phone shows the Exercise, its answer and ✓ (or הבא) without scrolling; held sideways, side by side. */}
       <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-3 text-center low:py-2 short:max-w-3xl short:flex-row short:gap-6">
         <div className="flex w-full flex-col items-center gap-3 short:flex-1">
@@ -121,7 +104,6 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
           )}
         </div>
       </section>
-      <Peek count={wrongTries} />
     </>
   );
 }
