@@ -19,6 +19,7 @@ import SpellingGame from "./pages/SpellingGame";
 import MockTest from "./pages/MockTest";
 import Join from "./pages/Join";
 import Progress from "./pages/Progress";
+import GuidePrototype from "./prototype/GuidePrototype"; // PROTOTYPE #103
 
 const NotFound = () => (
   <div className="p-10 text-center font-display text-2xl">
@@ -55,6 +56,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <div className="min-h-screen bg-background font-body">
             <NavBar />
+            <GuidePrototype />
             <RemovedNotice />
             <OfflineNotice />
             <Routes>
