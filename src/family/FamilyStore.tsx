@@ -4,7 +4,7 @@ import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, Fami
 import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
-import { afterRead, answered, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
+import { afterRead, answered, correctTotal, countedCorrect, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
 import { localDate } from "./dates";
 import { canonicalCode } from "./codes";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
@@ -94,6 +94,13 @@ interface FamilyStore {
   saveMockTestResult(listId: string, total: number, wrong: string[]): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
+  /**
+   * The Playing Child's Stickers: their correct answers over every device, and the Stickers they earned on this device and haven't seen yet,
+   * by their place in the Child's count. Null where nothing is recorded (a Guest Device, or a Parent Device with no Child playing).
+   */
+  stickers: { childId: string; correct: number; unseen: number[] } | null;
+  /** The Playing Child saw their first unseen Sticker. */
+  stickerSeen(): void;
 }
 
 const FamilyContext = createContext<FamilyStore | null>(null);
@@ -257,6 +264,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const activeWords = useMemo(() => wordsOf(activeList, words), [activeList, words]);
 
   const shown = membership && shownChild(membership);
+  const playingId = membership && playingChild(membership)?.child.id;
   const progress: Progress = shown?.progress ?? guestProgress;
   const isTricky = (english: string) => isTrickyIn(progress, english);
   const trickyWords = activeWords.filter((w) => isTricky(w.english));
@@ -279,7 +287,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   /** The device's membership with the Child `childId`'s tally of today counted by `count`, and the write that sends their day's whole tally. */
   const tallied = (current: Membership, childId: string, count: (tally: DayTally | undefined, date: string) => DayTally) => {
     const tally = count(current.tallies?.[childId], localDate());
-    return [{ ...current, tallies: { ...current.tallies, [childId]: tally } }, { childId, kind: "activity" as const, ...tally }] as const;
+    const correctTotal = current.ownCorrectTotals?.[childId] ?? 0;
+    return [{ ...current, tallies: { ...current.tallies, [childId]: tally } }, { childId, kind: "activity" as const, ...tally, correctTotal }] as const;
   };
 
   /** The device's latest membership and its Playing Child, or null where nothing is recorded (a Guest Device, or a Parent Device with no Child playing). */
@@ -290,10 +299,12 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     return current && child ? { current, child } : null;
   };
 
-  /** Counts `count` in the Playing Child's tally of today; nothing where no Child is playing. */
-  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally) => {
+  /** Counts `count` in the Playing Child's tally of today, and a correct answer toward Stickers; nothing where no Child is playing. */
+  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally, correct = false) => {
     const device = playing();
-    if (device) enqueue(...tallied(device.current, device.child.child.id, count));
+    if (!device) return;
+    const childId = device.child.child.id;
+    enqueue(...tallied(correct ? countedCorrect(device.current, childId) : device.current, childId, count));
   };
 
   const recordAnswer = (english: string, correct: boolean, level: Level) => {
@@ -303,8 +314,9 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     }
     const device = playing();
     if (!device) return;
-    const { current, child } = device;
+    const { child } = device;
     const childId = child.child.id;
+    const current = correct ? countedCorrect(device.current, childId) : device.current;
     const next = answered(child.progress, english, correct);
     // Every answer counts in Daily Activity, even a correct one that leaves the Word's progress as it was.
     const [counted, tallyWrite] = tallied(current, childId, (tally, date) => tallyAnswer(tally, date, level, english, correct));
@@ -319,7 +331,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
 
   const recordRound = (game: Game) => recordTally((tally, date) => tallyRound(tally, date, game));
 
-  const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct));
+  const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct), correct);
   const recordMathRound = (id: string) => recordTally((tally, date) => tallyMathRound(tally, date, id));
 
   const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
@@ -457,6 +469,12 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     childStates: membership?.state.children ?? [],
     saveMockTestResult,
     offline,
+    stickers: membership && playingId ? { childId: playingId, correct: correctTotal(membership, playingId), unseen: membership.unseenStickers?.[playingId] ?? [] } : null,
+    stickerSeen: () => {
+      const current = transport.loadMembership();
+      const id = current && playingChild(current)?.child.id;
+      if (id) join({ ...current, unseenStickers: { ...current.unseenStickers, [id]: (current.unseenStickers?.[id] ?? []).slice(1) } });
+    },
   };
 
   return <FamilyContext.Provider value={store}>{children}</FamilyContext.Provider>;

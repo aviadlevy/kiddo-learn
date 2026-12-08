@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { allTopics, topicById, topicsForGrade } from "./catalogue";
 import { drawRound, type NumberExercise, type Topic } from "./exercise";
-import { draw, seededRandom } from "@/test/seededRandom";
+import { draw } from "@/test/seededRandom";
+import { seededRandom } from "@/lib/seededRandom";
 import { TOPIC_IDS } from "./topicIds";
 
 const HEBREW = /[֐-׿]/;

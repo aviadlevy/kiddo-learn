@@ -10,7 +10,7 @@ async function createFamily(api: ReturnType<typeof callApi>, nickname = "Noa") {
   return (await res.json()) as { parentCode: string; childCode: string };
 }
 
-type ChildRead = { child: { id: string; nickname: string; emoji: string; activeListId: string | null; listLocked: boolean }; progress: Record<string, number>; mockTests: Record<string, unknown>; mockTestHistory?: Record<string, { score: number }[]>; activity?: Record<string, unknown> };
+type ChildRead = { child: { id: string; nickname: string; emoji: string; activeListId: string | null; listLocked: boolean }; progress: Record<string, number>; mockTests: Record<string, unknown>; mockTestHistory?: Record<string, { score: number }[]>; activity?: Record<string, unknown>; correctTotals?: Record<string, number> };
 const readFamily = async (api: ReturnType<typeof callApi>, code: string) =>
   (await (await api("GET", "/api/family", { code })).json()) as { role: string; children: ChildRead[] } & Record<string, unknown>;
 
@@ -64,7 +64,7 @@ describe("Managing Children", () => {
       const put = (path: string, body: object) => api("PUT", path, { code: childCode, body: JSON.stringify({ ...body, childId }) });
       await put("/api/family/progress", { word: "cat", correctStreak: 0 });
       await put("/api/family/mock-test", { listId, score: 2, total: 2, wrong: [] });
-      await put("/api/family/activity", { date: "2026-11-08", levels: {}, rounds: { match: 1 }, mistakes: {} });
+      await put("/api/family/activity", { date: "2026-11-08", levels: {}, rounds: { match: 1 }, mistakes: {}, correctTotal: 3 });
     }
 
     expect((await api("DELETE", `/api/family/children/${tomId}`, { code: parentCode })).status).toBe(200);
@@ -875,6 +875,50 @@ describe("Daily Activity API", () => {
     });
   });
 
+  describe("the running total of correct answers that earns Stickers", () => {
+    it("each device sends its own total, which both codes read per device, so the devices add up", async () => {
+      const api = callApi(memoryKV());
+      const { parentCode, childCode } = await createFamily(api);
+      const childId = await firstChildId(api, parentCode);
+      expect((await read(api, childCode)).correctTotals).toEqual({});
+      await save(api, childCode, { deviceId: "play-1", date: "2026-11-08", ...tally, correctTotal: 30 });
+      await save(api, parentCode, { deviceId: "parent-1", childId, date: "2026-11-08", ...tally, correctTotal: 20 });
+      await save(api, childCode, { deviceId: "play-1", date: "2026-11-09", ...tally, correctTotal: 31 });
+      // A write from before Stickers sends no total and leaves the device's as it was.
+      await save(api, childCode, { deviceId: "play-1", date: "2026-11-09", ...tally });
+
+      expect((await read(api, childCode)).correctTotals).toEqual({ "play-1": 31, "parent-1": 20 });
+      expect((await read(api, parentCode)).correctTotals).toEqual({ "play-1": 31, "parent-1": 20 });
+    });
+
+    it("never goes down, and outlives the 90 days of Daily Activity", async () => {
+      const api = callApi(memoryKV());
+      const { childCode } = await createFamily(api);
+      const day = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+      await save(api, childCode, { deviceId: "play-1", date: day(0), levels: {}, rounds: {}, mistakes: {}, correctTotal: 50 });
+      for (let n = 1; n <= 91; n++) await save(api, childCode, { deviceId: "play-2", date: day(n), levels: {}, rounds: {}, mistakes: {} });
+      await save(api, childCode, { deviceId: "play-1", date: day(0), levels: {}, rounds: {}, mistakes: {}, correctTotal: 10 });
+      expect((await read(api, childCode)).correctTotals).toEqual({ "play-1": 50 });
+    });
+
+    it("keeps the totals of at most 50 devices per Child", async () => {
+      const api = callApi(memoryKV());
+      const { childCode } = await createFamily(api);
+      const send = (deviceId: string, correctTotal: number) => save(api, childCode, { deviceId, date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal });
+      for (let i = 0; i < 50; i++) expect((await send(`play-${i}`, 1)).status).toBe(204);
+      expect((await send("play-50", 1)).status).toBe(413);
+      // A device already kept still raises its own.
+      expect((await send("play-0", 2)).status).toBe(204);
+      expect((await read(api, childCode)).correctTotals).toMatchObject({ "play-0": 2 });
+    });
+
+    it.each([["a negative total", -1], ["a fractional total", 1.5], ["a total that isn't a number", "7"]])("rejects %s", async (_, correctTotal) => {
+      const api = callApi(memoryKV());
+      const { childCode } = await createFamily(api);
+      expect((await save(api, childCode, { deviceId: "play-1", date: "2026-11-08", ...tally, correctTotal })).status).toBe(400);
+    });
+  });
+
   it("a day kept before devices were told apart reads as one device's tally, and adds to a new device's", async () => {
     const kv = memoryKV();
     const api = callApi(kv);
@@ -996,6 +1040,7 @@ describe("Daily Activity API", () => {
     const body = {
       kind: "activity",
       date: "2026-11-08",
+      correctTotal: 10_000_000,
       levels: Object.fromEntries(["easy", "medium", "hard", "expert"].map((l) => [l, { answers: most, correct: most }])),
       rounds: Object.fromEntries(["letters", "vocabulary", "reading", "memory", "match", "spelling", "mockTest"].map((g) => [g, most])),
       // 40 Words of the longest English a Word can have.

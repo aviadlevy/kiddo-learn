@@ -11,6 +11,8 @@ Progress history is Child-written and Parent-read: every Mock Test Result is kep
 
 Daily Activity follows the same rule: each device a Child plays on (a Play Device, or a Parent Device while the Child plays there) writes its own whole tally per Child for each local day (`PUT /api/family/activity` with the device's random id, the newest 90 days kept in one item), and the server sums the devices' tallies when a Parent's Family read carries it; only a Parent's read does. Since every write is that device's full totals for the day rather than an increment, a retried send can't double-count, and a device's own tally never needs a server read. A write with no device id (an older app or queue) counts as one legacy device.
 
+The running total of a Child's correct answers that earns Stickers rides on the same write (`correctTotal`): each device sends its own total, the server keeps one item per Child with each device's total (never pruned, never lowered), and every Family read, the Play Device's too, carries that per-device map, since the Child's album needs it. A device counts its own total from what it keeps rather than from the read, so a read that hasn't caught up with its last send can't undercount it.
+
 Picking the Active List is not an exception: the Parent writes the Active List and whether it is a Locked List; while it is unlocked, the Child's own pick is kept only on the device they play on (a Play Device, or a Parent Device they play on) and never sent, so the Parent Devices see the Parent's choice (and the Mock Test Results of every list), not the Child's pick.
 
 ## Considered Options

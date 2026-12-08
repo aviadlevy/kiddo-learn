@@ -13,6 +13,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import type { Level } from "@/family/rules";
+import StickerReveal from "@/stickers/StickerReveal";
 
 const MIN_WORDS = 2;
 /** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
@@ -241,6 +242,7 @@ function MatchBoard() {
             >
               <span dir="rtl">סיבוב הבא ◀</span>
             </button>
+            <StickerReveal />
           </motion.div>
         )}
       </AnimatePresence>

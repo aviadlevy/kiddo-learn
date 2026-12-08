@@ -2,6 +2,8 @@ import { motion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
 import CardGrid, { type Card } from "@/components/CardGrid";
 import { NotYou } from "@/components/WhosPlaying";
+import StickerAlbum from "@/stickers/StickerAlbum";
+import StickerReveal from "@/stickers/StickerReveal";
 
 const subjects: Card[] = [
   { to: "/english", emoji: "🔤", title: "אנגלית", titleEn: "English", description: "אותיות, מילים ומשחקים", color: "bg-fun-blue" },
@@ -25,6 +27,11 @@ export default function SubjectPicker() {
         <NotYou />
       </motion.div>
       <CardGrid items={subjects} cols="sm:grid-cols-2" />
+      <div className="mt-10">
+        <StickerAlbum />
+      </div>
+      {/* A Sticker earned in a round the Child left shows here too. */}
+      <StickerReveal />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 /** Where a Family's records live in Workers KV, and the only code that reads or writes them. */
 import { DEFAULT_CHILD_EMOJI } from "./types";
 import { addTally, emptyMath, isGrade } from "../src/family/rules";
+import { requireRoom } from "./validation";
 import type { Child, DailyActivity, FamilyWordBank, KV, Level, LevelTally, MockTestResult, Progress, Word, WordKind, WordList } from "./types";
 
 /** A Family's own record: its code hashes and its Children. Never sent to a device. */
@@ -72,6 +73,8 @@ export class FamilyRepository {
   private mockTestKey = (childId: string, listId: string) => this.key("child", childId, "mocktest", listId);
   // One item for all kept days, so a Family read costs one operation for them.
   private activityKey = (childId: string) => this.key("child", childId, "activity");
+  // Apart from Daily Activity, since it is never pruned and both codes read it.
+  private correctTotalsKey = (childId: string) => this.key("child", childId, "correct");
 
   async readChild(childId: string): Promise<Child> {
     const child = await readRecord<Partial<Child>>(this.kv, this.childKey(childId));
@@ -90,6 +93,7 @@ export class FamilyRepository {
       ...words.map((w) => this.kv.delete(this.progressKey(childId, w))),
       ...listIds.map((l) => this.deleteMockTest(childId, l)),
       this.kv.delete(this.activityKey(childId)),
+      this.kv.delete(this.correctTotalsKey(childId)),
     ]);
     await this.kv.delete(this.progressIndexKey(childId));
     await this.kv.delete(this.childKey(childId));
@@ -220,6 +224,19 @@ export class FamilyRepository {
     const days = await this.readDeviceActivity(childId);
     const kept = Object.entries({ ...days, [date]: { ...days[date], [deviceId]: activity } }).sort(([a], [b]) => a.localeCompare(b)).slice(-keep);
     await this.kv.put(this.activityKey(childId), JSON.stringify(Object.fromEntries(kept)));
+  }
+
+  /** Each device's running total of the Child's correct answers, keyed by device id. */
+  async readCorrectTotals(childId: string): Promise<Record<string, number>> {
+    return (await readRecord<Record<string, number>>(this.kv, this.correctTotalsKey(childId))) ?? {};
+  }
+
+  // shortcut: read-modify-write, as for Daily Activity; two devices sending at the same instant can drop one's update until its next send.
+  /** Raises the device's total; it never goes down, so a late or repeated send can't take Stickers away. A new device needs room under `maxDevices`. */
+  async writeCorrectTotal(childId: string, deviceId: string, total: number, maxDevices: number) {
+    const totals = await this.readCorrectTotals(childId);
+    if (!(deviceId in totals)) requireRoom(Object.keys(totals).length, maxDevices, "devices per Child");
+    if (total > (totals[deviceId] ?? 0)) await this.kv.put(this.correctTotalsKey(childId), JSON.stringify({ ...totals, [deviceId]: total }));
   }
 
   /** Each list's kept Mock Test Results, oldest first, for the lists that have any. */

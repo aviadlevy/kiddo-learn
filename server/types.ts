@@ -116,6 +116,8 @@ export interface ChildState {
   progress: Progress;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
+  /** Each device's running total of the Child's correct answers, keyed by device id: their sum earns Stickers. Absent from older servers. */
+  correctTotals?: Record<string, number>;
   /** Parent read only: each Word List's kept Mock Test Results, oldest first, keyed by list id. */
   mockTestHistory?: Record<string, MockTestResult[]>;
   /** Parent read only: the Child's Daily Activity of the kept days, keyed by local date (YYYY-MM-DD). */

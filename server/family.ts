@@ -5,7 +5,7 @@ import { MAX_CHILDREN, MIN_ACTIVE_WORDS, TRICKY_CLEARED, mergedStreak, wordKey }
 import { FamilyRecord, FamilyRepository, LEGACY_DEVICE, readFamilyRecord, writeFamilyRecord } from "./repository";
 import { DEFAULT_CHILD_EMOJI } from "./types";
 import type { Child, ChildState, Env, FamilyState, MockTestResult, Role, WordList } from "./types";
-import { HttpError, MAX_ACTIVITY_BODY_BYTES, MAX_ACTIVITY_DAYS, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readChildEmoji, readDailyActivity, readGrade, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
+import { HttpError, MAX_ACTIVITY_BODY_BYTES, MAX_ACTIVITY_DAYS, MAX_CORRECT_TOTAL_DEVICES, MAX_LISTS, MAX_LIST_WORDS, MAX_MOCK_TEST_HISTORY, MAX_PROGRESS_WORDS, MAX_WORD_BANK_ENTRIES, readBody, readChildEmoji, readDailyActivity, readGrade, requireRoom, readInt, readListId, readNickname, readWordBankWrite, readWordKey, readWordListBody } from "./validation";
 
 export type * from "./types";
 
@@ -139,7 +139,7 @@ async function isInWordBank({ repo }: Caller, key: string) {
 async function childState({ repo, role }: Caller, child: Child, lists: WordList[]): Promise<ChildState> {
   const [progress, mockTestHistory] = await Promise.all([repo.readProgress(child.id), repo.readMockTests(child.id, lists)]);
   const mockTests = Object.fromEntries(Object.entries(mockTestHistory).map(([id, results]) => [id, results[results.length - 1]]));
-  const state: ChildState = { child, progress, mockTests };
+  const state: ChildState = { child, progress, mockTests, correctTotals: await repo.readCorrectTotals(child.id) };
   // Only a Parent's read carries history and Daily Activity, so the Play Device's sync stays as small as before.
   return role === "parent" ? { ...state, mockTestHistory, activity: await repo.readActivity(child.id) } : state;
 }
@@ -183,7 +183,7 @@ export async function createFamily(request: Request, env: Env) {
     childCode: formatCode(id, childSecret),
     family: {
       role: "parent",
-      children: [{ child, progress: {}, mockTests: {}, mockTestHistory: {}, activity: {} }],
+      children: [{ child, progress: {}, mockTests: {}, correctTotals: {}, mockTestHistory: {}, activity: {} }],
       lists: [],
       wordBank: { added: {}, edits: {} },
     } satisfies FamilyState,
@@ -400,12 +400,17 @@ export async function saveMockTestResult(request: Request, env: Env) {
   return new Response(null, { status: 204 });
 }
 
-/** PUT /api/family/activity {deviceId?, childId?, date, levels, rounds, mistakes}: either code (ADR 0001: a Parent Device records for a Child playing on it). Sets the device's whole tally for that local day, so a resend can't double-count; the Parent reads the devices' sum. */
+/**
+ * PUT /api/family/activity {deviceId?, childId?, date, levels, rounds, mistakes, correctTotal?}: either code (ADR 0001: a Parent Device records for a Child playing on it).
+ * Sets the device's whole tally for that local day, so a resend can't double-count; the Parent reads the devices' sum.
+ * `correctTotal`, the device's running total of the Child's correct answers, is kept apart and never pruned: it earns Stickers.
+ */
 export async function saveActivity(request: Request, env: Env) {
   const caller = await authenticate(request, env);
   const body = await readBody(request, MAX_ACTIVITY_BODY_BYTES);
-  const { deviceId = LEGACY_DEVICE, date, activity } = readDailyActivity(body);
+  const { deviceId = LEGACY_DEVICE, date, activity, correctTotal } = readDailyActivity(body);
   const { id: childId } = await childOf(caller, body.childId);
   await caller.repo.writeActivity(childId, date, deviceId, activity, MAX_ACTIVITY_DAYS);
+  if (correctTotal !== undefined) await caller.repo.writeCorrectTotal(childId, deviceId, correctTotal, MAX_CORRECT_TOTAL_DEVICES);
   return new Response(null, { status: 204 });
 }

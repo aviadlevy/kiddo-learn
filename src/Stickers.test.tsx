@@ -1,0 +1,156 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { callApi, memoryKV } from "../server/testServer";
+import type { KV } from "../server/family";
+import { vocabularyWords } from "./data/learningData";
+import { countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, settled } from "./test/familyApp";
+import { stickerAt } from "./stickers/stickers";
+
+afterEach(() => { cleanup(); localStorage.clear(); });
+
+const TOPIC = "/math/add-subtract-10";
+const reveal = () => screen.queryByRole("dialog", { name: "מדבקה חדשה" });
+const albumCard = () => screen.queryByRole("button", { name: /האלבום שלי/ });
+const noaId = async (kv: KV, code: string) => (await readFamily<{ children: { child: { id: string } }[] }>(kv, code)).children[0].child.id;
+
+/** Answers `count` Exercises of a Math round right at the first try. */
+const answerRight = (count: number) => { for (let i = 0; i < count; i++) mathAnswer(rightMathAnswer()); };
+
+/** Pairs every Word of the shown Match round with its Hebrew. */
+function matchRound() {
+  const english = () => within(screen.getByRole("group", { name: "אנגלית" })).getAllByRole("button");
+  for (const word of english().map((b) => b.textContent!)) {
+    fireEvent.click(english().find((b) => b.textContent === word)!);
+    const hebrew = vocabularyWords.find((w) => w.english === word)!.hebrew;
+    fireEvent.click(within(screen.getByRole("group", { name: "עברית" })).getAllByRole("button").find((b) => b.textContent === hebrew)!);
+  }
+}
+
+describe("Stickers", () => {
+  it("25 correct Match answers earn the Child's first Sticker, revealed on the round-complete card, then kept in the album", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, "/match");
+    for (let round = 1; round <= 4; round++) {
+      matchRound();
+      expect(reveal()).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /סיבוב הבא/ }));
+    }
+    matchRound();
+
+    const first = stickerAt(await noaId(kv, childCode), 0);
+    expect(within(reveal()!).getByRole("img", { name: first.word })).toBeTruthy();
+    fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+    expect(reveal()).toBeNull();
+
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()!.textContent).toContain("מדבקה אחת");
+    expect(albumCard()!.textContent).toContain("עוד 25 תשובות נכונות למדבקה הבאה");
+    expect(reveal()).toBeNull();
+    fireEvent.click(albumCard()!);
+    const page = within(screen.getByRole("dialog", { name: "האלבום שלי" })).getByRole("list", { name: "עמוד באלבום" });
+    expect(within(page).getAllByRole("listitem").map((slot) => slot.textContent || slot.querySelector("img")!.alt)).toEqual([first.word, ..."???????"]);
+  });
+
+  it("a Sticker crossed mid-round waits for the round end; one from a round the Child left shows on English Home", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    playMathRound();
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    playMathRound();
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    answerRight(5);
+    expect(reveal()).toBeNull();
+    answerRight(5);
+    expect(reveal()).toBeTruthy();
+    fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+
+    // The second Sticker is crossed mid-round (5 misses put the 50th right answer there), then the Child leaves the round.
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    playMathRound(5);
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    playMathRound();
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    answerRight(5);
+    expect(reveal()).toBeNull();
+    reopenApp(countingFetch(kv), "/english");
+    expect(within(reveal()!).getByRole("img", { name: stickerAt(await noaId(kv, childCode), 1).word })).toBeTruthy();
+  });
+
+  it("Stickers earned in rounds the Child left show on English Home one after another", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    playMathRound();
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    playMathRound();
+    // 9 right answers at most per left round, so no round ends: 25, 34, 43, 52.
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    answerRight(5);
+    for (let left = 0; left < 3; left++) {
+      reopenApp(countingFetch(kv), TOPIC);
+      answerRight(9);
+    }
+    reopenApp(countingFetch(kv), "/english");
+    const childId = await noaId(kv, childCode);
+    for (const n of [0, 1]) {
+      expect(within(reveal()!).getByRole("img", { name: stickerAt(childId, n).word })).toBeTruthy();
+      fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+    }
+    expect(reveal()).toBeNull();
+    expect(albumCard()!.textContent).toContain("2 מדבקות");
+  });
+
+  it("a full Animals album opens Knights & Princesses in the album, and Animals stays viewable", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    // Another phone's 51 Stickers, as the server keeps them.
+    await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: 51 * 25 }) });
+    await joinedDevice(countingFetch(kv), childCode, "/english");
+    expect(albumCard()!.textContent).toContain("51 מדבקות");
+    fireEvent.click(albumCard()!);
+    const album = within(screen.getByRole("dialog", { name: "האלבום שלי" }));
+    expect(album.getByRole("heading").textContent).toContain("אבירים ונסיכות");
+    expect(album.getByText(/^1 מתוך 50/)).toBeTruthy();
+    fireEvent.click(within(album.getByRole("group", { name: "אלבומים" })).getByRole("button", { name: /חיות/ }));
+    expect(album.getByRole("heading").textContent).toContain("חיות");
+    expect(album.getByText(/^50 מתוך 50/)).toBeTruthy();
+  });
+
+  it("correct answers on two devices add up for the same Child", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    playMathRound();
+    fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
+    playMathRound();
+    await settled(kv);
+
+    // 20 on the first phone and 5 on the second earn the first Sticker.
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    answerRight(10);
+    expect(reveal()).toBeTruthy();
+  });
+
+  it("the Subject picker and the Math hub show the album too, with the progress to the next Sticker", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    playMathRound(3);
+    reopenApp(countingFetch(kv), "/math");
+    expect(albumCard()!.textContent).toContain("0 מדבקות");
+    expect(albumCard()!.textContent).toContain("עוד 18 תשובות נכונות למדבקה הבאה");
+    reopenApp(countingFetch(kv), "/");
+    expect(albumCard()!.textContent).toContain("עוד 18 תשובות נכונות למדבקה הבאה");
+  });
+
+  it("a Guest Device and a Parent Device with no Playing Child show no album", async () => {
+    openDevice(countingFetch(memoryKV()), "/english");
+    expect(albumCard()).toBeNull();
+    const kv = memoryKV();
+    await createFamily(countingFetch(kv));
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()).toBeNull();
+  });
+});

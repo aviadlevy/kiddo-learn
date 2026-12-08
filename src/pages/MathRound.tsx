@@ -10,6 +10,7 @@ import ExerciseDisplay from "@/math/ExerciseDisplay";
 import ExerciseSpeech, { useMathMute } from "@/math/ExerciseSpeech";
 import ClockFace, { ROUND_CLOCK } from "@/math/ClockFace";
 import { speakHebrew } from "@/lib/speech";
+import StickerReveal from "@/stickers/StickerReveal";
 
 const ROUND_LENGTH = 10;
 /** Said and shown for a right answer. */
@@ -131,6 +132,7 @@ function Summary({ topic, right, onAgain }: { topic: Topic; right: number; onAga
         <button type="button" onClick={onAgain} className="rounded-2xl bg-primary px-6 py-3 font-display text-xl font-bold text-primary-foreground shadow">🔄 שוב</button>
         <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow">🏠 חזרה לחשבון</Link>
       </div>
+      <StickerReveal />
     </section>
   );
 }

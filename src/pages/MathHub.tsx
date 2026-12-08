@@ -7,6 +7,8 @@ import { useMathGrade } from "@/math/useMathGrade";
 import { useMathPageToContinue } from "@/math/backToMathHub";
 import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
 import CardGrid from "@/components/CardGrid";
+import StickerAlbum from "@/stickers/StickerAlbum";
+import StickerReveal from "@/stickers/StickerReveal";
 
 const CARD_COLORS = ["bg-fun-orange", "bg-fun-blue", "bg-fun-green", "bg-fun-pink", "bg-primary"];
 
@@ -42,6 +44,9 @@ export default function MathHub() {
         </>
       )}
       {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
+      <StickerAlbum />
+      {/* A Sticker earned in a Math round the Child left shows here too. */}
+      <StickerReveal />
       {grade !== null && hasClockLesson(grade) && (
         <div className="mt-6 w-full">
           <h2 className="mb-6 font-display text-3xl font-bold text-foreground">📘 למידה</h2>

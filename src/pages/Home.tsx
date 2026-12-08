@@ -4,6 +4,8 @@ import ActiveListBanner from "@/components/ActiveListBanner";
 import ListPicker from "@/components/ListPicker";
 import CardGrid from "@/components/CardGrid";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import StickerAlbum from "@/stickers/StickerAlbum";
+import StickerReveal from "@/stickers/StickerReveal";
 
 const learningItems = [
   {
@@ -82,6 +84,9 @@ export default function Home() {
 
       <ActiveListBanner />
       <ListPicker />
+      <StickerAlbum />
+      {/* A Sticker earned in a round the Child left shows here. */}
+      <StickerReveal />
 
       {/* Learning section */}
       <div className="mb-10">

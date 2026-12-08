@@ -32,11 +32,15 @@ export const MAX_PROGRESS_WORDS = 400;
 export const MAX_MOCK_TEST_HISTORY = 20;
 /** Days of Daily Activity kept, all in one KV item, so a Family read costs one more operation. */
 export const MAX_ACTIVITY_DAYS = 90;
+/** Devices whose running totals of correct answers a Child keeps: far past a real Family's, only there so the item is bounded. */
+export const MAX_CORRECT_TOTAL_DEVICES = 50;
 const DEVICE_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DAYS_AHEAD = 2;
 // Far past any real day's play; only there so a count is bounded.
 const MAX_DAILY_COUNT = 100_000;
+// Far past every Sticker; only there so the running total is bounded.
+const MAX_CORRECT_TOTAL = 100_000_000;
 
 /** Refuses adding one more item to `count` existing ones past `max`. */
 export function requireRoom(count: number, max: number, what: string) {
@@ -154,7 +158,7 @@ function readKeyed(raw: unknown, known: readonly string[], field: string): Recor
 }
 
 /** Reads `{deviceId?, date, levels, rounds, mistakes, math?}`: one device's whole Daily Activity for a local day. No device id is an older app's write. */
-export function readDailyActivity(body: Record<string, unknown>): { deviceId?: string; date: string; activity: DailyActivity } {
+export function readDailyActivity(body: Record<string, unknown>): { deviceId?: string; date: string; activity: DailyActivity; correctTotal?: number } {
   if (body.deviceId !== undefined && (typeof body.deviceId !== "string" || !DEVICE_ID.test(body.deviceId))) throw new HttpError(400, "deviceId must be 1-40 letters, digits, - or _");
   const deviceId = body.deviceId as string | undefined;
   const date = readDate(body.date, "date");
@@ -171,7 +175,9 @@ export function readDailyActivity(body: Record<string, unknown>): { deviceId?: s
     const math = readKeyed(body.math, ["topics", "rounds"], "math");
     activity.math = { topics: readTallies(math.topics, TOPIC_IDS, "math.topics"), rounds: readCounts(math.rounds, MATH_ROUND_IDS, "math.rounds") };
   }
-  return { deviceId, date, activity };
+  // The device's running total of the Child's correct answers, for Stickers; an app from before them sends none.
+  const correctTotal = body.correctTotal === undefined ? undefined : readInt(body.correctTotal, 0, MAX_CORRECT_TOTAL, "correctTotal");
+  return { deviceId, date, activity, correctTotal };
 }
 
 /** Answers and correct answers keyed by `known` keys, or 400. */
