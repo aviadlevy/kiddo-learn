@@ -4,6 +4,7 @@ import ActiveListBanner from "@/components/ActiveListBanner";
 import ListPicker from "@/components/ListPicker";
 import CardGrid from "@/components/CardGrid";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import { StickerEntry } from "@/prototype/StickersPrototype";
 
 const learningItems = [
   {
@@ -80,6 +81,7 @@ export default function Home() {
         </p>
       </motion.div>
 
+      <StickerEntry />
       <ActiveListBanner />
       <ListPicker />
 

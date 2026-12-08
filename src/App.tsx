@@ -1,3 +1,4 @@
+import { StickersPrototypeBar } from "@/prototype/StickersPrototype";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { FamilyProvider, useFamily } from "./family/FamilyStore";
 import { FamilyTransport, deviceTransport } from "./family/transport";
@@ -57,6 +58,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
             <NavBar />
             <RemovedNotice />
             <OfflineNotice />
+            {import.meta.env.DEV && <StickersPrototypeBar />}
             <Routes>
               <Route path="/" element={<SubjectPicker />} />
               <Route path="/english" element={<Home />} />

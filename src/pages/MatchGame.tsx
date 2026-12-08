@@ -13,6 +13,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import type { Level } from "@/family/rules";
+import { StickerMoment, earnPrototypeCorrect } from "@/prototype/StickersPrototype";
 
 const MIN_WORDS = 2;
 /** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
@@ -124,6 +125,7 @@ function MatchBoard() {
 
     if (selectedEnglish === correctEnglish) {
       recordAnswer(correctEnglish, true, difficulty);
+      earnPrototypeCorrect();
       if (matched.size + 1 === round.words.length) recordRound("match");
       setMatched((prev) => new Set([...prev, correctEnglish]));
       setScore((s) => s + 1);
@@ -235,6 +237,7 @@ function MatchBoard() {
             <p className="mb-4 font-body text-primary-foreground/80" dir="rtl">
               התאמתם את כל הזוגות!
             </p>
+            <StickerMoment />
             <button
               onClick={handleNextRound}
               className="rounded-xl bg-card px-6 py-3 font-body font-bold text-primary shadow-md transition-transform hover:scale-105"
