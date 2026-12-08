@@ -1,5 +1,6 @@
 /** How answers change the Child's progress: pure rules the Family store applies on a Child or Guest Device. */
-import type { DayTally, FamilyState, Game, Level, Progress, ProgressWrite } from "./transport";
+import type { DayTally, FamilyState, Game, Level, Membership, Progress, ProgressWrite } from "./transport";
+import { stickersFor } from "@/stickers/stickers";
 import { MAX_DAY_MISTAKES, TRICKY_CLEARED, addTally, emptyMath, isTrickyStreak, mergedStreak, wordKey } from "./rules";
 import { childById } from "./children";
 
@@ -86,4 +87,19 @@ export function tallyMathRound(tally: DayTally | undefined, date: string, id: st
 export function queued(queue: ProgressWrite[], write: ProgressWrite): ProgressWrite[] {
   const at = write.kind === "activity" ? queue.findIndex((w) => w.kind === "activity" && w.date === write.date && w.childId === write.childId) : -1;
   return at < 0 ? [...queue, write] : queue.map((w, i) => (i === at ? write : w));
+}
+
+/** The Child's correct answers over every device: the other devices' totals as last read, and this device's own. */
+export function correctTotal({ state, deviceId, ownCorrectTotals }: Membership, childId: string): number {
+  const others = Object.entries(childById(state.children, childId)?.correctTotals ?? {}).filter(([id]) => id !== deviceId);
+  return others.reduce((sum, [, total]) => sum + total, ownCorrectTotals?.[childId] ?? 0);
+}
+
+/** The membership after a correct answer of the Child `childId`: one more on this device, and a new Sticker to show if it earns one. */
+export function countedCorrect(membership: Membership, childId: string): Membership {
+  const { ownCorrectTotals = {}, unseenStickers = {} } = membership;
+  const before = stickersFor(correctTotal(membership, childId));
+  const next = { ...membership, ownCorrectTotals: { ...ownCorrectTotals, [childId]: (ownCorrectTotals[childId] ?? 0) + 1 } };
+  if (stickersFor(correctTotal(next, childId)) === before) return next;
+  return { ...next, unseenStickers: { ...unseenStickers, [childId]: [...(unseenStickers[childId] ?? []), before] } };
 }

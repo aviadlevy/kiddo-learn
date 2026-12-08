@@ -7,6 +7,7 @@ import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import StickerReveal from "@/stickers/StickerReveal";
 
 /** One pass over every Word in the Active List, shuffled and with no help, ending in a score. */
 export default function MockTest() {
@@ -73,6 +74,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
             <button onClick={onRestart} className="rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground shadow-md">🔄 שוב</button>
             <Link to="/english" className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">🏠 בית</Link>
           </div>
+          <StickerReveal />
         </div>
       ) : (
         <>

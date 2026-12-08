@@ -112,6 +112,10 @@ export default {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-8px)" },
         },
+        shine: {
+          from: { backgroundPosition: "100% 100%" },
+          to: { backgroundPosition: "0 0" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -121,6 +125,7 @@ export default {
         shake: "shake 0.4s ease-in-out",
         cheer: "cheer 1s ease-out forwards",
         "cheer-fade": "cheer_fade 1s ease-out forwards",
+        shine: "shine 3s linear infinite",
       },
     },
   },

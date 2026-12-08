@@ -13,6 +13,9 @@ export { DEFAULT_CHILD_EMOJI };
 /** One local day's Daily Activity of a Child on this device, with its date (YYYY-MM-DD). */
 export type DayTally = { date: string } & DailyActivity;
 
+/** A day's tally as a device sends it: with its running total of the Child's correct answers, which earns Stickers. */
+export type ActivityWrite = DayTally & { correctTotal?: number };
+
 /** What a Parent sets when adding or editing a Child. */
 export interface ChildDraft {
   nickname: string;
@@ -45,6 +48,10 @@ export interface Membership {
   difficulties?: Record<string, Level>;
   /** This device's random id, set when it joins: the server keeps each device's Daily Activity tally apart and sums them. */
   deviceId?: string;
+  /** Each Child's running total of correct answers on this device, keyed by Child id: with the other devices' totals, it earns Stickers. */
+  ownCorrectTotals?: Record<string, number>;
+  /** Stickers each Child earned on this device and hasn't seen yet, by their place in the Child's count, keyed by Child id. */
+  unseenStickers?: Record<string, number[]>;
 }
 
 /** A new random device id: 16 hex characters, from getRandomValues since randomUUID needs a secure context. */
@@ -59,8 +66,8 @@ export type ProgressWrite = { childId: string } & ProgressWriteKind;
 type ProgressWriteKind =
   | { kind: "word"; word: string; correctStreak: number }
   | ({ kind: "mockTest"; listId: string } & Omit<MockTestResult, "date">)
-  /** A day's whole tally, so the queue keeps only the newest per date. */
-  | ({ kind: "activity" } & DayTally);
+  /** A day's whole tally, so the queue keeps only the newest per date, with the device's running total of correct answers. */
+  | ({ kind: "activity" } & ActivityWrite);
 
 export interface CreatedFamily {
   parentCode: string;
@@ -120,7 +127,7 @@ export interface FamilyTransport {
   /** Replaces a Word List's Mock Test Result of the Child `childId`; the server sets its date. Written by a Play Device, or a Parent Device a Child plays on. */
   saveMockTestResult(code: string, childId: string, listId: string, result: Omit<MockTestResult, "date">): Promise<void>;
   /** Sets one local day's whole Daily Activity of the Child `childId`. Written by a Play Device, or a Parent Device a Child plays on. */
-  saveActivity(code: string, childId: string, deviceId: string | undefined, tally: DayTally): Promise<void>;
+  saveActivity(code: string, childId: string, deviceId: string | undefined, tally: ActivityWrite): Promise<void>;
   /** Progress recorded for a Playing Child, waiting to reach the server, oldest first, kept on the device. */
   loadProgressQueue(): ProgressWrite[];
   saveProgressQueue(queue: ProgressWrite[]): void;
@@ -190,6 +197,10 @@ function parseMockTestHistory(v: unknown): Record<string, MockTestResult[]> {
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
 
+/** Counts keyed by id, keeping only well-formed ones. */
+const parseCounts = (v: unknown): Record<string, number> =>
+  isPlainObject(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => isCount(e[1]))) : {};
+
 /** A day's Daily Activity read from the server or device storage, keeping only well-formed counts. */
 function parseDailyActivity(v: unknown): DailyActivity {
   const raw = isPlainObject(v) ? v : {};
@@ -231,6 +242,7 @@ function parseChildState(v: unknown, role: FamilyState["role"]): ChildState | nu
     child: { id: c.id, nickname: c.nickname, emoji: typeof c.emoji === "string" && c.emoji ? c.emoji : DEFAULT_CHILD_EMOJI, ...(isGrade(c.grade) && { grade: c.grade }), activeListId: typeof c.activeListId === "string" ? c.activeListId : null, listLocked: c.listLocked === true },
     progress: parseProgress(s.progress),
     mockTests: parseMockTests(s.mockTests),
+    correctTotals: parseCounts(s.correctTotals),
     // Only a Parent's read carries history.
     ...(role === "parent" && { mockTestHistory: parseMockTestHistory(s.mockTestHistory), activity: parseActivity(s.activity) }),
   };
@@ -292,7 +304,9 @@ function parseMembership(v: unknown, deviceDifficulty: string | null): Membershi
   const deviceId = typeof m.deviceId === "string" ? m.deviceId : undefined;
   // One joined before codes were canonical kept the code as typed, spaces and all.
   const shareCodes = Object.fromEntries(Object.entries(m.shareCodes).map(([k, c]) => [k, typeof c === "string" ? canonicalCode(c) : c]));
-  return { code: canonicalCode(m.code), state, playingChildId, shareCodes, listPicks, tallies, difficulties, deviceId };
+  const unseenStickers = Object.fromEntries(Object.entries(isPlainObject(m.unseenStickers) ? m.unseenStickers : {})
+    .flatMap(([id, ns]) => (Array.isArray(ns) ? [[id, ns.filter(isCount)]] : [])));
+  return { code: canonicalCode(m.code), state, playingChildId, shareCodes, listPicks, tallies, difficulties, deviceId, ownCorrectTotals: parseCounts(m.ownCorrectTotals), unseenStickers };
 }
 
 /**
@@ -416,7 +430,8 @@ export function createDeviceTransport(fetchApi: typeof fetch): FamilyTransport {
       return raw.filter(isProgressWrite).flatMap((w): ProgressWrite[] => {
         const childId = typeof w.childId === "string" ? w.childId : firstChildId;
         if (childId === undefined) return [];
-        return [w.kind === "activity" ? { childId, kind: w.kind, date: w.date, ...parseDailyActivity(w) } : { ...w, childId }];
+        if (w.kind !== "activity") return [{ ...w, childId }];
+        return [{ childId, kind: w.kind, date: w.date, ...parseDailyActivity(w), ...(isCount(w.correctTotal) && { correctTotal: w.correctTotal }) }];
       });
     },
     saveProgressQueue: (queue) => localStorage.setItem(PROGRESS_QUEUE_KEY, JSON.stringify(queue)),

@@ -139,9 +139,19 @@ The score and date of one Mock Test on a Word List, with the Words that were wro
 _Avoid_: grade, report
 
 **Daily Activity**:
-One Child's tally of one local day on whichever device the Child plays on (a Play Device, or a Parent Device while the Child plays there): answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). Each device always sends its own whole totals for the day, and the server sums the devices; the newest 90 days are kept and only a Parent sees them. It covers every Subject; Math's answers are tallied apart from English's per-Difficulty ones. A Guest Device, and a Parent Device with no Playing Child, record none.
+One Child's tally of one local day on whichever device the Child plays on (a Play Device, or a Parent Device while the Child plays there): answers and correct answers per Difficulty level (every recorded answer in Match, Spelling and the Mock Test, right or wrong), and rounds played per game (a new letter opened in a visit to Letters, a card turned, a sentence answered, a Memory game, a Match round, a Spelling Word, a Mock Test), and Mistakes per Word (by its lowercased English, at most 40 Words a day). Each device always sends its own whole totals for the day, and the server sums the devices; the newest 90 days are kept and only a Parent sees them. It covers every Subject; Math's answers are tallied apart from English's per-Difficulty ones. Each device also sends its running total of the Child's correct answers, which the server keeps apart, sums over the devices the same way, and never prunes: it earns Stickers. A Guest Device, and a Parent Device with no Playing Child, record none.
 _Avoid_: stats, usage, log
 
 **Problem Word**:
 One of the 10 Words with the most Mistakes summed over the last 30 days of Daily Activity, Tricky now or not. Shown on the Progress page; a Word renamed or deleted since shows under the key its Mistakes were counted by until they age out.
 _Avoid_: hard word, weak word
+
+## Rewards
+
+**Sticker**:
+A picture a Child earns for every 25 correct answers, in English (Match, Spelling, Mock Test) or Math, summed over every device they play on. It is revealed full-screen where a round ends (Match's round-complete card, the Math round end, after the Spelling Word, the Mock Test end), never mid-round; one earned in a round the Child left shows on English Home. Which Sticker comes next follows from the Child's id, so only the count of correct answers is stored. One Sticker on each page of an Album is shiny. A Guest Device, and a Parent Device with no Playing Child, earn none.
+_Avoid_: reward, badge, prize, coin
+
+**Album**:
+A themed book a Child's Stickers fill in order, in pages of 8: Animals, Knights & Princesses, Food, Space, Ocean, Vehicles. Each holds every Sticker of its theme once, in an order of the Child's own; a full Album opens the next, and the earlier ones stay viewable. Opened from the 📒 card on English Home.
+_Avoid_: collection, book, sticker book

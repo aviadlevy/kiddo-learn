@@ -416,6 +416,10 @@ export default function Settings() {
           );
         })}
       </div>
+
+      <p className="mt-10 text-center font-body text-sm text-muted-foreground" dir="rtl">
+        ציורי המדבקות: <a href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noreferrer" className="underline" dir="ltr">Fluent Emoji</a> של Microsoft, ברישיון MIT.
+      </p>
     </div>
   );
 }
