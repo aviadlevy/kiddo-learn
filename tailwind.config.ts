@@ -116,6 +116,15 @@ export default {
           from: { backgroundPosition: "100% 100%" },
           to: { backgroundPosition: "0 0" },
         },
+        // Pandi, the guide (src/guide/style.ts).
+        guide_bob: { "50%": { transform: "translateY(-4px) rotate(-3deg)" } },
+        guide_cheer: {
+          from: { transform: "translateY(0) rotate(-6deg) scale(1)" },
+          to: { transform: "translateY(-24px) rotate(6deg) scale(1.08)" },
+        },
+        guide_tilt: { from: { transform: "rotate(-8deg)" }, to: { transform: "rotate(8deg)" } },
+        guide_pop: { from: { transform: "scale(0.6)", opacity: "0" } },
+        guide_peek: { from: { transform: "translateY(100%)" } },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -126,6 +135,11 @@ export default {
         cheer: "cheer 1s ease-out forwards",
         "cheer-fade": "cheer_fade 1s ease-out forwards",
         shine: "shine 3s linear infinite",
+        "guide-bob": "guide_bob 2.4s ease-in-out infinite",
+        "guide-cheer": "guide_cheer 0.7s ease-in-out infinite alternate",
+        "guide-tilt": "guide_tilt 1.2s ease-in-out infinite alternate",
+        "guide-pop": "guide_pop 0.35s ease-out both",
+        "guide-peek": "guide_peek 0.4s ease-out both",
       },
     },
   },
