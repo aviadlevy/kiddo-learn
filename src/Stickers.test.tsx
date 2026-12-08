@@ -45,6 +45,7 @@ describe("Stickers", () => {
 
     reopenApp(countingFetch(kv), "/english");
     expect(albumCard()!.textContent).toContain("1 מדבקות");
+    expect(albumCard()!.textContent).toContain("עוד 25 תשובות נכונות למדבקה הבאה");
     expect(reveal()).toBeNull();
     fireEvent.click(albumCard()!);
     const page = within(screen.getByRole("dialog", { name: "האלבום שלי" })).getByRole("list", { name: "עמוד באלבום" });
@@ -130,6 +131,17 @@ describe("Stickers", () => {
     await joinedDevice(countingFetch(kv), childCode, TOPIC);
     answerRight(10);
     expect(reveal()).toBeTruthy();
+  });
+
+  it("the Math hub shows the album too, with the progress to the next Sticker", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, TOPIC);
+    playMathRound(3);
+    reopenApp(countingFetch(kv), "/math");
+    expect(albumCard()!.textContent).toContain("0 מדבקות");
+    expect(screen.getByRole("progressbar", { name: "עד המדבקה הבאה" }).getAttribute("aria-valuenow")).toBe("7");
+    expect(albumCard()!.textContent).toContain("עוד 18 תשובות נכונות למדבקה הבאה");
   });
 
   it("a Guest Device and a Parent Device with no Playing Child show no album", async () => {

@@ -1,22 +1,32 @@
 import { useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import Sticker from "./Sticker";
-import { ALBUMS, PAGE_SIZE, albumStart, stickerAt, stickersFor } from "./stickers";
+import { ALBUMS, CORRECT_PER_STICKER, PAGE_SIZE, TOTAL_STICKERS, albumStart, stickerAt, stickersFor } from "./stickers";
 
-/** The 📒 card on English Home that opens the Playing Child's album; nothing where no Child is playing. */
+/** The 📒 card on English Home and the Math hub: the Playing Child's progress to their next Sticker, opening their album; nothing where no Child is playing. */
 export default function StickerAlbum() {
   const { stickers } = useFamily();
   const [open, setOpen] = useState(false);
   if (!stickers) return null;
   const count = stickersFor(stickers.correct);
+  const toward = stickers.correct % CORRECT_PER_STICKER;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} dir="rtl"
         className="mx-auto mb-10 flex w-full max-w-md items-center gap-4 rounded-3xl bg-fun-orange p-5 text-start shadow-lg transition-transform hover:scale-105">
         <span className="text-6xl" aria-hidden>📒</span>
-        <span>
+        <span className="min-w-0 flex-1">
           <span className="block font-display text-2xl font-bold">האלבום שלי</span>
           <span className="block font-body text-lg">{count} מדבקות</span>
+          {count < TOTAL_STICKERS && (
+            <>
+              <span role="progressbar" aria-label="עד המדבקה הבאה" aria-valuemin={0} aria-valuemax={CORRECT_PER_STICKER} aria-valuenow={toward}
+                className="mt-2 block h-3 w-full overflow-hidden rounded-full bg-card/60">
+                <span className="block h-full rounded-full bg-secondary" style={{ width: `${(toward / CORRECT_PER_STICKER) * 100}%` }} />
+              </span>
+              <span className="mt-1 block font-body text-sm">עוד {CORRECT_PER_STICKER - toward} תשובות נכונות למדבקה הבאה</span>
+            </>
+          )}
         </span>
       </button>
       {open && <AlbumPages childId={stickers.childId} count={count} onClose={() => setOpen(false)} />}
