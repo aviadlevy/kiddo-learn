@@ -4,7 +4,7 @@ import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
 import { countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, settled } from "./test/familyApp";
-import { stickerAt } from "./stickers/stickers";
+import { PAGE_SIZE, albumStart, stickerAt } from "./stickers/stickers";
 import { LINES } from "./guide/lines";
 
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -13,6 +13,15 @@ const TOPIC = "/math/add-subtract-10";
 const reveal = () => screen.queryByRole("dialog", { name: "מדבקה חדשה" });
 const albumCard = () => screen.queryByRole("button", { name: /האלבום שלי/ });
 const noaId = async (kv: KV, code: string) => (await readFamily<{ children: { child: { id: string } }[] }>(kv, code)).children[0].child.id;
+
+/** Pastes the shown Sticker: its Album page opens, then המשך marks it seen. */
+function paste() {
+  fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+  fireEvent.click(within(reveal()!).getByRole("button", { name: /המשך/ }));
+}
+
+/** The words on the pasting page's slots, "?" for an empty one. */
+const pageSlots = () => within(within(reveal()!).getByRole("list", { name: "עמוד באלבום" })).getAllByRole("listitem").map((slot) => slot.textContent || slot.querySelector("img")!.alt);
 
 /** Answers `count` Exercises of a Math round right at the first try. */
 const answerRight = (count: number) => { for (let i = 0; i < count; i++) mathAnswer(rightMathAnswer()); };
@@ -44,7 +53,7 @@ describe("Stickers", () => {
     // One moment: the round's end holds the reveal, with Pandi's line.
     expect(screen.getAllByRole("dialog")).toEqual([reveal()]);
     expect(reveal()!.textContent).toContain(LINES["round-end-sticker"].text);
-    fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+    paste();
     expect(reveal()).toBeNull();
 
     reopenApp(countingFetch(kv), "/english");
@@ -68,7 +77,7 @@ describe("Stickers", () => {
     expect(reveal()).toBeNull();
     answerRight(5);
     expect(reveal()).toBeTruthy();
-    fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+    paste();
 
     // The second Sticker is crossed mid-round (5 misses put the 50th right answer there), then the Child leaves the round.
     fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
@@ -100,7 +109,7 @@ describe("Stickers", () => {
     const childId = await noaId(kv, childCode);
     for (const n of [0, 1]) {
       expect(within(reveal()!).getByRole("img", { name: stickerAt(childId, n).word })).toBeTruthy();
-      fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+      paste();
     }
     expect(reveal()).toBeNull();
     expect(albumCard()!.textContent).toContain("2 מדבקות");
@@ -120,6 +129,29 @@ describe("Stickers", () => {
     fireEvent.click(within(album.getByRole("group", { name: "אלבומים" })).getByRole("button", { name: /חיות/ }));
     expect(album.getByRole("heading").textContent).toContain("חיות");
     expect(album.getByText(/^50 מתוך 50/)).toBeTruthy();
+  });
+
+  it("pasting opens the Sticker's Album page, the earlier Stickers in their slots, and an album's first Sticker says it's a new album", async () => {
+    for (const { before, heading } of [{ before: 3, heading: /^(?!אלבום חדש).*אלבום החיות/ }, { before: albumStart(1), heading: /^אלבום חדש!.*אלבום האבירים ונסיכות/ }]) {
+      const kv = memoryKV();
+      const { childCode } = await createFamily(countingFetch(kv));
+      // Another phone's count, one Exercise short of the next Sticker once this phone's round ends.
+      await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: (before + 1) * 25 - 10 }) });
+      await joinedDevice(countingFetch(kv), childCode, TOPIC);
+      answerRight(10);
+      const childId = await noaId(kv, childCode);
+      fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
+      expect(within(reveal()!).getByRole("heading").textContent).toMatch(heading);
+      const start = before >= albumStart(1) ? albumStart(1) : 0;
+      const earlier = Array.from({ length: before - start }, (_, i) => stickerAt(childId, start + i).word);
+      expect(pageSlots()).toEqual([...earlier, stickerAt(childId, before).word, ..."?".repeat(PAGE_SIZE - 1 - earlier.length)]);
+      // Pandi stays beside the page, silent: his line was said when the moment opened.
+      expect(reveal()!.textContent).toContain(LINES["round-end-sticker"].text);
+      fireEvent.click(within(reveal()!).getByRole("button", { name: /המשך/ }));
+      expect(reveal()).toBeNull();
+      cleanup();
+      localStorage.clear();
+    }
   });
 
   it("correct answers on two devices add up for the same Child", async () => {
