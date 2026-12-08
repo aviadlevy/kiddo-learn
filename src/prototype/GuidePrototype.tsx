@@ -48,7 +48,7 @@ function loadSettings(): Settings {
   const saved: Partial<Settings> = JSON.parse(localStorage.getItem(KEY) ?? "{}");
   const q = new URLSearchParams(location.search);
   return {
-    guide: q.get("guide") ?? saved.guide ?? "owl",
+    guide: q.get("guide") ?? saved.guide ?? "panda",
     place: (q.get("place") as Place) ?? saved.place ?? "A",
     fluent: q.has("fluent") ? q.get("fluent") === "1" : saved.fluent ?? false,
     bar: saved.bar ?? true,
@@ -72,8 +72,8 @@ const CSS = `
 
 const OUTLINE = "drop-shadow(2px 0 0 white) drop-shadow(-2px 0 0 white) drop-shadow(0 2px 0 white) drop-shadow(0 -2px 0 white) drop-shadow(0 3px 4px rgb(0 0 0 / 0.3))";
 
-function Guide({ src, size, className = "" }: { src: string; size: number; className?: string }) {
-  return <img src={art(src)} alt="" width={size} height={size} className={className} style={{ filter: OUTLINE }} />;
+function Guide({ src, className = "" }: { src: string; className?: string }) {
+  return <img src={art(src)} alt="" className={`object-contain ${className}`} style={{ filter: OUTLINE }} />;
 }
 
 function Bubble({ text, hasVoice, onClose }: { text: string; hasVoice: boolean; onClose?: () => void }) {
@@ -189,7 +189,7 @@ export default function GuidePrototype() {
 
       {s.place === "B" && (
         <div className="container mx-auto flex items-center gap-2 px-4 pt-2" dir="rtl">
-          <Guide src={ch.src} size={52} className="pg-bob shrink-0" />
+          <Guide src={ch.src} className="pg-bob h-14 w-14 shrink-0" />
           <Bubble text={line} hasVoice={hasVoice} />
         </div>
       )}
@@ -197,15 +197,15 @@ export default function GuidePrototype() {
       {s.place === "A" && (
         <div className={`fixed start-3 z-40 flex items-end gap-2 ${s.bar && import.meta.env.DEV ? "bottom-40" : "bottom-3"}`} dir="rtl">
           <button aria-label={`${ch.name}: מה לעשות כאן`} onClick={() => setOpen((o) => !o)} className="shrink-0">
-            <Guide src={ch.src} size={64} className="pg-bob" />
+            <Guide src={ch.src} className="pg-bob h-20 w-20 sm:h-32 sm:w-32" />
           </button>
-          {open && <div className="mb-6 max-w-[16rem]"><Bubble text={line} hasVoice={hasVoice} onClose={() => setOpen(false)} /></div>}
+          {open && <div className="mb-8 max-w-[16rem] sm:mb-16 sm:max-w-sm sm:text-lg"><Bubble text={line} hasVoice={hasVoice} onClose={() => setOpen(false)} /></div>}
         </div>
       )}
 
       {moment === "win" && (
         <button onClick={() => setMoment(null)} aria-label="סגירה" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-primary/90 text-primary-foreground" dir="rtl">
-          <Guide src={ch.src} size={180} className="pg-cheer" />
+          <Guide src={ch.src} className="pg-cheer h-56 w-56 sm:h-80 sm:w-80" />
           <span className="pg-pop font-display text-5xl font-bold">כל הכבוד!</span>
           <span className="text-xl">8 מתוך 10 · נגיעה כדי להמשיך</span>
         </button>
@@ -214,7 +214,7 @@ export default function GuidePrototype() {
       {moment === "oops" && (
         <div className="pointer-events-none fixed inset-x-0 bottom-16 z-50 flex justify-center" dir="rtl">
           <div className="pg-peek flex items-end gap-2">
-            <Guide src={ch.src} size={80} className="pg-tilt" />
+            <Guide src={ch.src} className="pg-tilt h-28 w-28 sm:h-40 sm:w-40" />
             <div className="mb-8 rounded-2xl bg-card px-4 py-2 text-lg font-bold shadow-lg ring-1 ring-border">כמעט! נסו שוב 💪</div>
           </div>
         </div>
