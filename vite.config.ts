@@ -3,9 +3,10 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { fileURLToPath } from "node:url";
 import { configDefaults } from "vitest/config";
+import { stickerApprovalPlugin } from "./src/prototype/approvalPlugin";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), stickerApprovalPlugin()],
   // The sync API runs in `npm run dev:api` (local Pages Functions + KV); Vite forwards /api to it.
   server: { proxy: { "/api": "http://127.0.0.1:8788" } },
   resolve: {

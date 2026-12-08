@@ -1,4 +1,5 @@
 import { StickersPrototypeBar } from "@/prototype/StickersPrototype";
+import StickerApproval from "@/prototype/StickerApproval";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { FamilyProvider, useFamily } from "./family/FamilyStore";
 import { FamilyTransport, deviceTransport } from "./family/transport";
@@ -75,6 +76,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
               <Route path="/settings" element={<Settings />} />
               <Route path="/progress" element={<Progress />} />
               <Route path="/join" element={<Join />} />
+              {import.meta.env.DEV && <Route path="/prototype/stickers" element={<StickerApproval />} />}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </div>
