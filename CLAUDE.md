@@ -4,6 +4,7 @@ English and Math for Hebrew-speaking kids: React + Vite + Tailwind; Family sync 
 Run `npm run dev`, `npm test`, `npm run build`.
 Showing the user a prototype or a running app: start your own `vite --host --port <free port>` and give the LAN URL, so they can open it on a phone. Stay a Guest Device there: vite proxies `/api` to the real Family data on :8788.
 Device-only bugs (speech voices, touch, small screens): `docs/agents/device-debugging.md`.
+Changing one of Pandi's lines (text, IPA, voice file): `docs/agents/pandi-lines.md`.
 
 ## Agent skills
 

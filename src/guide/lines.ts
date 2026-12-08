@@ -1,6 +1,7 @@
 /**
  * Pandi's fixed lines, by stable id: the bubble shows `text`, and his voice in `voice/<id>.m4a` is rendered from the
  * hand-checked `ipa` (scripts/render-pandi-voice.py), so an id must never change once its file exists.
+ * Keep each entry on one line, `id: { text: "...", ipa: "..." }`: the render script reads them that way.
  * Pandi is male in his own words and speaks to the Child in the plural; each line fits two lines of a 360px phone's bubble.
  */
 export interface Line {
