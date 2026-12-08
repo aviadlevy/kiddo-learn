@@ -391,12 +391,11 @@ export async function saveMockTestResult(request: Request, env: Env) {
     throw new HttpError(400, "wrong must list one Word per wrong answer");
   }
   const wrong = body.wrong.map((w) => readWordKey(w, "each wrong Word"));
-  const list = await readListOf(caller, body.listId);
-  if (total !== list.words.length) throw new HttpError(400, "total must be the Word List's Word count");
-  if (!wrong.every((w) => list.words.includes(w))) throw new HttpError(400, "each wrong Word must be in the Word List");
+  // total and wrong aren't checked against the Word List or the Word Bank: a Parent may edit either while the Child is answering.
+  const { id: listId } = await readListOf(caller, body.listId);
   const result: MockTestResult = { score, total, date: new Date().toISOString(), wrong };
   const { id: childId } = await childOf(caller, body.childId);
-  await caller.repo.writeMockTest(childId, list.id, result, MAX_MOCK_TEST_HISTORY);
+  await caller.repo.writeMockTest(childId, listId, result, MAX_MOCK_TEST_HISTORY);
   return new Response(null, { status: 204 });
 }
 
