@@ -93,9 +93,12 @@ async function sendStatic(res: ServerResponse, root: string, pathname: string) {
   const target = resolve(root, `.${decoded}`);
   if (target !== root && !target.startsWith(root + sep)) return void res.writeHead(404).end();
   const found = await stat(target).catch((error) => (error.code === "ENOENT" || error.code === "ENOTDIR" ? null : Promise.reject(error)));
+  const assets = join(root, "assets") + sep;
+  // An old build's hashed file is gone after a deploy: an honest 404, never index.html passed off as audio or a picture.
+  if (!found?.isFile() && target.startsWith(assets)) return void res.writeHead(404).end();
   const file = found?.isFile() ? target : join(root, "index.html");
   // Vite puts a content hash in every name under assets/, so a cached copy never goes stale.
-  const cache = file.startsWith(join(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache";
+  const cache = file.startsWith(assets) ? "public, max-age=31536000, immutable" : "no-cache";
   res.writeHead(200, { "Content-Type": CONTENT_TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": cache });
   res.end(await readFile(file));
 }

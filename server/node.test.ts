@@ -47,6 +47,12 @@ describe("self-hosted server", () => {
     expect(await (await fetch(`${base}/settings`)).text()).toBe("<p>app</p>");
   });
 
+  it("answers 404 for an asset that isn't there, as an old build's file after a deploy", async () => {
+    const response = await fetch(`${base}/assets/pandi-old.m4a`);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("");
+  });
+
   it.each([["wrong.m4a", "audio/mp4"], ["dog.webp", "image/webp"]])("serves %s as %s", async (file, type) => {
     expect((await fetch(`${base}/assets/${file}`)).headers.get("content-type")).toBe(type);
   });
