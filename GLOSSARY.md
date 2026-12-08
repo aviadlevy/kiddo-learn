@@ -149,9 +149,9 @@ _Avoid_: hard word, weak word
 ## Rewards
 
 **Sticker**:
-A picture a Child earns for every 25 correct answers, in English (Match, Spelling, Mock Test) or Math, summed over every device they play on. It is revealed full-screen where a round ends (Match's round-complete card, the Math round end, after the Spelling Word, the Mock Test end), never mid-round; one earned in a round the Child left shows on English Home or the Math hub. Which Sticker comes next follows from the Child's id, so only the count of correct answers is stored. One Sticker on each page of an Album is shiny. A Guest Device, and a Parent Device with no Playing Child, earn none.
+A picture a Child earns for every 25 correct answers, in English (Match, Spelling, Mock Test) or Math, summed over every device they play on. It is revealed full-screen where a round ends (Match's round-complete card, the Math round end, after the Spelling Word, the Mock Test end), never mid-round; one earned in a round the Child left shows on the Subject picker, English Home or the Math hub. Which Sticker comes next follows from the Child's id, so only the count of correct answers is stored. One Sticker on each page of an Album is shiny. A Guest Device, and a Parent Device with no Playing Child, earn none.
 _Avoid_: reward, badge, prize, coin
 
 **Album**:
-A themed book a Child's Stickers fill in order, in pages of 8: Animals, Knights & Princesses, Food, Space, Ocean, Vehicles. Each holds every Sticker of its theme once, in an order of the Child's own; a full Album opens the next, and the earlier ones stay viewable. Opened from the 📒 card on English Home and the Math hub, which also shows how many correct answers are left to the next Sticker.
+A themed book a Child's Stickers fill in order, in pages of 8: Animals, Knights & Princesses, Food, Space, Ocean, Vehicles. Each holds every Sticker of its theme once, in an order of the Child's own; a full Album opens the next, and the earlier ones stay viewable. Opened from the 📒 card on the Subject picker, English Home and the Math hub, which also shows how many correct answers are left to the next Sticker.
 _Avoid_: collection, book, sticker book
