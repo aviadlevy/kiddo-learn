@@ -4,6 +4,7 @@ import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
 import { askedWord, childRow, countingFetch, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, readFamily, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
+import { textOf, withEmoji } from "./test/textOf";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
 const nextTest = () => screen.queryByRole("region", { name: "המבחן הבא" });
@@ -54,18 +55,18 @@ describe("Progress page", () => {
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     const next = (await screen.findByRole("region", { name: "המבחן הבא" }));
-    expect(within(next).getByRole("heading", { level: 2 }).textContent).toBe("🎯 המבחן הבא: Test");
+    expect(textOf(within(next).getByRole("heading", { level: 2 }))).toBe("🎯 המבחן הבא: Test");
     // Two days have passed since the 8th: the 12th is 2 days away.
     expect(within(next).getByText("עוד 2 ימים")).toBeTruthy();
     expect(within(next).getByRole("img", { name: /ציוני מבחני תרגול/ }).getAttribute("aria-label")).toBe("ציוני מבחני תרגול: 1/3, 3/3, 2/3");
     expect(within(next).getByText("Sun")).toBeTruthy();
     expect(within(next).queryByText("Dog")).toBeNull();
 
-    expect(listRow("Test").textContent).toMatch(/📊 2\/3/);
+    expect(textOf(listRow("Test"))).toMatch(/📊 2\/3/);
     expect(within(listRow("Test")).getByLabelText("ירידה")).toBeTruthy();
-    expect(listRow("Test").textContent).toMatch(/🔁 1/);
-    expect(listRow("Pets").textContent).toMatch(/עוד אין מבחן תרגול/);
-    expect(listRow("Pets").textContent).toMatch(/🔁 0/);
+    expect(textOf(listRow("Test"))).toMatch(/🔁 1/);
+    expect(textOf(listRow("Pets"))).toMatch(/עוד אין מבחן תרגול/);
+    expect(textOf(listRow("Pets"))).toMatch(/🔁 0/);
   });
 
   it("the trend arrow points up after a better Mock Test, and is level after an equal one", async () => {
@@ -103,7 +104,7 @@ const pause = (ms: number) => act(() => new Promise<void>((done) => setTimeout(d
 /** Plays a whole Memory game by turning pairs of cards until every card is matched. */
 async function playMemory() {
   const cards = () => within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button");
-  const hidden = () => cards().filter((c) => c.textContent === "❓");
+  const hidden = () => cards().filter((c) => textOf(c) === "❓");
   for (let tries = 0; hidden().length > 0; tries++) {
     if (tries > 10) throw new Error(cards().map((c) => c.textContent).join("|"));
     const [first, ...rest] = hidden();
@@ -111,7 +112,7 @@ async function playMemory() {
       fireEvent.click(first);
       fireEvent.click(second);
       await pause(950);
-      if (first.textContent !== "❓") break;
+      if (textOf(first) !== "❓") break;
     }
   }
   await screen.findByText("!כל הכבוד");
@@ -172,9 +173,9 @@ describe("Daily Activity", () => {
     expect(daysPlayed()).toEqual(["8/11 שיחקו ✅", "9/11 שיחקו ✅"]);
     // Easy: Match 3 of 3 and the Mock Test 2 of 3; Hard: Spelling 1 of 2.
     expect(within(activity()).getByText("השבוע: 8 תשובות · 75% נכונות")).toBeTruthy();
-    expect(within(activity()).getByText("רמה עיקרית: 🌱 קל")).toBeTruthy();
-    expect(within(activity()).getByRole("list", { name: "דיוק לפי רמה" }).textContent).toBe("🌱 קל: 83% (5/6)🔥 קשה: 50% (1/2)");
-    expect(within(activity()).getByText("משחקים מובילים: ✏️ איות ×2 · 🧠 זיכרון ×1 · 🔗 התאמה ×1")).toBeTruthy();
+    expect(within(activity()).getByText(withEmoji("רמה עיקרית: 🌱 קל"))).toBeTruthy();
+    expect(textOf(within(activity()).getByRole("list", { name: "דיוק לפי רמה" }))).toBe("🌱 קל: 83% (5/6)🔥 קשה: 50% (1/2)");
+    expect(within(activity()).getByText(withEmoji("משחקים מובילים: ✏️ איות ×2 · 🧠 זיכרון ×1 · 🔗 התאמה ×1"))).toBeTruthy();
   });
 
   it("Letters counts each letter opened once per visit, however often it's tapped", async () => {
@@ -191,7 +192,7 @@ describe("Daily Activity", () => {
     await settled(kv);
 
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
-    expect(within(await screen.findByRole("region", { name: "פעילות" })).getByText("משחקים מובילים: 🔤 אותיות ×3")).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "פעילות" })).getByText(withEmoji("משחקים מובילים: 🔤 אותיות ×3"))).toBeTruthy();
   });
 
   it("before the Child plays, the Activity section says so", async () => {
@@ -226,7 +227,7 @@ describe("Daily Activity", () => {
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "פעילות" });
     expect(within(activity()).getByText("השבוע: 9 תשובות · 100% נכונות")).toBeTruthy();
-    expect(within(activity()).getByText("משחקים מובילים: 🔗 התאמה ×3")).toBeTruthy();
+    expect(within(activity()).getByText(withEmoji("משחקים מובילים: 🔗 התאמה ×3"))).toBeTruthy();
   });
 
   it("during play the day's tally is sent at most once a minute, and the rest when the app goes to the background", async () => {
@@ -249,7 +250,7 @@ describe("Daily Activity", () => {
     await joinedDevice(countingFetch(kv), parentCode, "/progress");
     await screen.findByRole("region", { name: "פעילות" });
     expect(within(activity()).getByText("השבוע: 3 תשובות · 100% נכונות")).toBeTruthy();
-    expect(within(activity()).getByText("משחקים מובילים: 🔗 התאמה ×1")).toBeTruthy();
+    expect(within(activity()).getByText(withEmoji("משחקים מובילים: 🔗 התאמה ×1"))).toBeTruthy();
   });
 
   it("a Parent Device and a Guest Device record no Daily Activity", async () => {
@@ -277,7 +278,7 @@ async function renameWord(english: string, newEnglish: string) {
   await screen.findByRole("group", { name: newEnglish });
 }
 const problemWords = () => screen.getByRole("region", { name: "מילים בעייתיות" });
-const problemRows = () => within(problemWords()).getAllByRole("listitem").map((li) => li.textContent);
+const problemRows = () => within(problemWords()).getAllByRole("listitem").map(textOf);
 const home = () => fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
 
 describe("Problem Words", () => {
@@ -375,7 +376,7 @@ describe("Math in Daily Activity", () => {
   const activityOf = async (kv: KV, parentCode: string) =>
     (await readFamily<{ children: { activity: Record<string, { math?: { rounds: Record<string, number> } }> }[] }>(kv, parentCode)).children[0].activity;
   const math = () => screen.getByRole("region", { name: "חשבון" });
-  const topicRows = () => within(math()).queryAllByRole("listitem").map((li) => li.textContent);
+  const topicRows = () => within(math()).queryAllByRole("listitem").map(textOf);
   /** On a Parent Device's Settings, sets Noa's Grade. */
   async function setGrade(letter: string) {
     fireEvent.click(within(childRow("Noa")).getByRole("button", { name: "עריכה" }));
@@ -467,7 +468,7 @@ describe("Several Children", () => {
   afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
 
   const switcher = () => screen.queryByRole("radiogroup", { name: "ילד/ה" });
-  const problemRows = () => within(screen.getByRole("region", { name: "מילים בעייתיות" })).getAllByRole("listitem").map((li) => li.textContent);
+  const problemRows = () => within(screen.getByRole("region", { name: "מילים בעייתיות" })).getAllByRole("listitem").map(textOf);
   const daysPlayed = () => within(screen.getByRole("region", { name: "פעילות" })).queryAllByRole("listitem")
     .map((d) => d.getAttribute("aria-label")).filter((label) => label?.includes("✅"));
   const scores = () => within(screen.getByRole("region", { name: "המבחן הבא" })).queryByRole("img", { name: /ציוני מבחני תרגול/ })?.getAttribute("aria-label") ?? null;
@@ -497,14 +498,14 @@ describe("Several Children", () => {
     const choice = (name: string) => within(switcher()!).getByRole("radio", { name });
     expect(choice("🧒 Noa").getAttribute("aria-checked")).toBe("true");
     await waitFor(() => expect(scores()).toBe("ציוני מבחני תרגול: 2/3"));
-    expect(listRow("Test").textContent).toMatch(/🔁 1/);
+    expect(textOf(listRow("Test"))).toMatch(/🔁 1/);
     expect(daysPlayed()).toEqual(["7/11 שיחקו ✅"]);
     expect(problemRows()).toEqual(["Dog · כלב×1🔁"]);
 
     fireEvent.click(choice("🦊 Tom"));
     expect(choice("🦊 Tom").getAttribute("aria-checked")).toBe("true");
     expect(scores()).toBe("ציוני מבחני תרגול: 1/3");
-    expect(listRow("Test").textContent).toMatch(/🔁 2/);
+    expect(textOf(listRow("Test"))).toMatch(/🔁 2/);
     expect(daysPlayed()).toEqual(["8/11 שיחקו ✅"]);
     expect(problemRows().sort()).toEqual(["Cat · חתול×1🔁", "Sun · שמש×1🔁"]);
   });

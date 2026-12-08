@@ -3,6 +3,7 @@ import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { LINES } from "./guide/lines";
 import { mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, reopenApp, rightMathAnswer as rightAnswer } from "./test/familyApp";
+import { textOf } from "./test/textOf";
 
 const TOPIC = /חיבור וחיסור עד 10/;
 
@@ -107,7 +108,7 @@ describe("A Math round", () => {
     // Both Exercises missed at first count as wrong.
     const summary = screen.getByRole("status", { name: "סיכום סיבוב" });
     expect(summary.textContent).toContain("8 / 10");
-    expect(summary.textContent).toContain("⭐");
+    expect(textOf(summary)).toContain("⭐");
 
     fireEvent.click(screen.getByRole("button", { name: /שוב/ }));
     expect(exerciseNumber()).toBe("1 / 10");

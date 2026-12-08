@@ -7,6 +7,7 @@ import { PlayingChild } from "./WhosPlaying";
 import { useMathGrade } from "@/math/useMathGrade";
 import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
 import type { Grade } from "@/family/rules";
+import Emoji, { emojify } from "@/components/Emoji";
 
 interface NavSection {
   label: string;
@@ -85,7 +86,7 @@ function DesktopDropdown({ section, currentPath }: { section: NavSection; curren
             : "text-foreground hover:bg-muted"
         }`}
       >
-        <span>{section.label}</span>
+        <span>{emojify(section.label)}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
@@ -111,7 +112,7 @@ function DesktopDropdown({ section, currentPath }: { section: NavSection; curren
                       : "text-foreground hover:bg-muted"
                   }`}
                 >
-                  {item.label}
+                  {emojify(item.label)}
                 </Link>
               );
             })}
@@ -142,7 +143,7 @@ export default function NavBar() {
             animate={{ rotate: [0, 10, -10, 0] }}
             transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
           >
-            ⭐
+            <Emoji char="⭐" />
           </motion.span>
           <span className="font-display text-2xl font-bold text-primary">Kiddo Learn</span>
         </Link>
@@ -158,7 +159,7 @@ export default function NavBar() {
                 location.pathname === subject.hub.path ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
               }`}
             >
-              {subject.hub.label}
+              {emojify(subject.hub.label)}
             </Link>
           )}
 
@@ -176,7 +177,7 @@ export default function NavBar() {
                   isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
                 }`}
               >
-                {item.label}
+                {emojify(item.label)}
               </Link>
             );
           })}
@@ -216,7 +217,7 @@ export default function NavBar() {
                       : "text-foreground hover:bg-muted"
                   }`}
                 >
-                  {subject.hub.label}
+                  {emojify(subject.hub.label)}
                 </Link>
               )}
 
@@ -234,7 +235,7 @@ export default function NavBar() {
                           : "text-foreground hover:bg-muted"
                       }`}
                     >
-                      <span>{section.label}</span>
+                      <span>{emojify(section.label)}</span>
                       <ChevronDown
                         className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
                       />
@@ -261,7 +262,7 @@ export default function NavBar() {
                                       : "text-foreground hover:bg-muted"
                                   }`}
                                 >
-                                  {item.label}
+                                  {emojify(item.label)}
                                 </Link>
                               );
                             })}
@@ -284,7 +285,7 @@ export default function NavBar() {
                       : "text-foreground hover:bg-muted"
                   }`}
                 >
-                  {item.label}
+                  {emojify(item.label)}
                 </Link>
               ))}
             </div>

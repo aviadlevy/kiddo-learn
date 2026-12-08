@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useFamily } from "@/family/FamilyStore";
 import Sticker, { preloadSticker } from "./Sticker";
 import { ALBUMS, TOTAL_STICKERS, stickerAt, stickersFor } from "./stickers";
+import Emoji, { emojify } from "@/components/Emoji";
 
 /** Loads the Playing Child's next Sticker's picture ahead, so it shows even if the device is offline when it is earned. */
 export function usePreloadNextSticker() {
@@ -28,7 +29,7 @@ export function StickerCard({ title = "מדבקה חדשה! 🎉", beside }: { t
   const album = ALBUMS[sticker.album];
   return (
     <>
-      <p className="font-display text-4xl font-bold text-primary-foreground">{title}</p>
+      <p className="font-display text-4xl font-bold text-primary-foreground">{emojify(title)}</p>
       <div className="flex items-center gap-2">
         {beside}
         <motion.div key={n} initial={reduce ? false : { scale: 0, rotate: -180 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 120 }}
@@ -36,9 +37,9 @@ export function StickerCard({ title = "מדבקה חדשה! 🎉", beside }: { t
           <Sticker sticker={sticker} size={192} />
         </motion.div>
       </div>
-      <p className="font-body text-xl text-primary-foreground">לאלבום ה{album.name} {album.cover}</p>
+      <p className="font-body text-xl text-primary-foreground">לאלבום ה{album.name} <Emoji char={album.cover} /></p>
       <button type="button" autoFocus onClick={stickerSeen} className="min-h-11 rounded-xl bg-card px-8 py-4 font-display text-2xl font-bold text-primary shadow-lg">
-        להדביק באלבום ✨
+        להדביק באלבום <Emoji char="✨" />
       </button>
     </>
   );

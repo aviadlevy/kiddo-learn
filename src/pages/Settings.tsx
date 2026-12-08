@@ -13,6 +13,7 @@ import ChildrenSection from "@/components/ChildrenSection";
 import WordListsSection from "@/components/WordListsSection";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import Emoji from "@/components/Emoji";
 
 /** A 44px icon button, big enough for a finger. */
 const ICON_BUTTON = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5";
@@ -137,7 +138,7 @@ export default function Settings() {
       className="rounded-2xl bg-card p-6 shadow-lg"
     >
       <h3 className="mb-4 font-display text-xl font-bold text-foreground" dir="rtl">
-        ➕ מילה חדשה {addForCategory && <span className="text-primary">({getCategoryLabel(addForCategory)})</span>}
+        <Emoji char="➕" /> מילה חדשה {addForCategory && <span className="text-primary">({getCategoryLabel(addForCategory)})</span>}
       </h3>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -171,7 +172,7 @@ export default function Settings() {
           בחרו אימוג׳י
         </label>
         <div className="mb-2 flex items-center gap-2">
-          <span className="text-3xl">{newEmoji}</span>
+          <span className="text-3xl"><Emoji char={newEmoji} /></span>
           <input
             value={newEmoji}
             onChange={(e) => setNewEmoji(e.target.value)}
@@ -188,7 +189,7 @@ export default function Settings() {
                 newEmoji === e ? "bg-primary/20 ring-2 ring-primary scale-110" : "bg-muted hover:bg-border"
               }`}
             >
-              {e}
+              <Emoji char={e} />
             </button>
           ))}
         </div>
@@ -319,7 +320,7 @@ export default function Settings() {
                     return (
                       <div key={word.english} className="flex flex-col gap-2 rounded-xl bg-accent/30 px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="text-2xl">{editEmoji}</span>
+                          <span className="text-2xl"><Emoji char={editEmoji} /></span>
                           <input
                             value={editEmoji}
                             onChange={(e) => setEditEmoji(e.target.value)}
@@ -334,7 +335,7 @@ export default function Settings() {
                               onClick={() => setEditEmoji(e)}
                               className={`min-h-11 min-w-11 rounded p-1 text-lg ${editEmoji === e ? "bg-primary/20 ring-1 ring-primary" : "hover:bg-muted"}`}
                             >
-                              {e}
+                              <Emoji char={e} />
                             </button>
                           ))}
                         </div>
@@ -378,7 +379,7 @@ export default function Settings() {
                       aria-label={word.english}
                       className="flex items-center gap-3 rounded-xl bg-accent/50 px-4 py-3"
                     >
-                      <span className="text-2xl">{word.emoji}</span>
+                      <span className="text-2xl"><Emoji char={word.emoji} /></span>
                       <div className="min-w-0 flex-1">
                         <p className="font-display font-bold text-foreground">{word.english}</p>
                         <p className="text-sm text-muted-foreground" dir="rtl">{word.hebrew}</p>
@@ -418,7 +419,7 @@ export default function Settings() {
       </div>
 
       <p className="mt-10 text-center font-body text-sm text-muted-foreground" dir="rtl">
-        ציורי המדבקות: <a href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noreferrer" className="underline" dir="ltr">Fluent Emoji</a> של Microsoft, ברישיון MIT.
+        ציורי המדבקות והאימוג׳י: <a href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noreferrer" className="underline" dir="ltr">Fluent Emoji</a> של Microsoft, ברישיון MIT.
       </p>
       <p className="mt-2 text-center font-body text-sm text-muted-foreground" dir="rtl">
         הקול של פנדי:{" "}

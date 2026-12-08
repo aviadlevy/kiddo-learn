@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { useDifficulty, DIFFICULTIES } from "@/context/DifficultyContext";
 import CollapsibleSection from "./CollapsibleSection";
+import Emoji from "@/components/Emoji";
 
 export default function DifficultySelector() {
   const { difficulty, setDifficulty } = useDifficulty();
@@ -26,7 +27,7 @@ export default function DifficultySelector() {
                   transition={{ type: "spring", bounce: 0.3, duration: 0.4 }}
                 />
               )}
-              <span className="relative z-10 text-lg">{d.emoji}</span>
+              <span className="relative z-10 text-lg"><Emoji char={d.emoji} /></span>
               <span className="relative z-10">{d.labelHe}</span>
             </button>
           );

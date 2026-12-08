@@ -6,6 +6,7 @@ import { activeListName, createFamily, createList, joinedDevice as childDevice, 
 import { readPhotos } from "./lib/ocr";
 import type { OcrWord } from "./lib/photoRows";
 import worksheet from "../test-fixtures/worksheet-classroom-objects.ocr.json";
+import { textOf } from "./test/textOf";
 
 // The real OCR engine is a phone check; here a photo reads as the recorded worksheet output.
 vi.mock("./lib/ocr", () => ({ readPhotos: vi.fn() }));
@@ -32,7 +33,7 @@ async function editBankWord(english: string, newEnglish: string) {
   await waitFor(() => expect(screen.queryByPlaceholderText("באנגלית")).toBeNull());
 }
 
-const banner = () => screen.queryByRole("status", { name: "רשימה פעילה" })?.textContent ?? null;
+const banner = () => { const status = screen.queryByRole("status", { name: "רשימה פעילה" }); return status && textOf(status); };
 
 describe("Word Lists", () => {
   afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
@@ -213,12 +214,12 @@ describe("Word Lists", () => {
     fireEvent.click(within(listsSection()).getByRole("button", { name: /רשימה חדשה/ }));
     fireEvent.change(screen.getByLabelText("שם הרשימה"), { target: { value: "Classroom" } });
 
-    fireEvent.change(screen.getByLabelText("📷 צילום"), { target: { files: [photo] } });
+    fireEvent.change(screen.getByLabelText(/צילום/), { target: { files: [photo] } });
     expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-Pencil case")).value).toBe("קלמר");
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Ball" }).checked).toBe(true);
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Good luck" }).checked).toBe(false);
 
-    fireEvent.change(screen.getByLabelText("🖼️ מהגלריה"), { target: { files: [photo] } });
+    fireEvent.change(screen.getByLabelText(/מהגלריה/), { target: { files: [photo] } });
     expect((await screen.findByLabelText<HTMLInputElement>("עברית ל-Sad")).value).toBe("עצוב");
     expect(screen.getAllByRole("checkbox", { name: "Box" })).toHaveLength(1);
 
@@ -312,7 +313,7 @@ describe("Word Lists", () => {
     await childDevice(kv, childCode, "/english");
     const picker = await screen.findByRole("group", { name: "בחירת רשימה" });
     // A list too small to play isn't offered.
-    expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["🌍 כל המילים", "Test", "Space"]);
+    expect(within(picker).getAllByRole("button").map(textOf)).toEqual(["🌍 כל המילים", "Test", "Space"]);
     expect(within(picker).getByRole("button", { name: "Test" }).getAttribute("aria-pressed")).toBe("true");
     await pickList("Space");
     expect(banner()).toBe("📝 מתרגלים: Space (2 מילים)");

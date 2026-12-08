@@ -7,6 +7,7 @@ import Pandi from "./Pandi";
 import { onReaction, type Reaction } from "./reaction";
 import { preloadLine, preloadRoundEnd, sayLine } from "./sayLine";
 import { MOTION, REACT_MS, SIZE } from "./style";
+import Emoji from "@/components/Emoji";
 
 export type GuideMode = "corner" | "tab";
 
@@ -104,7 +105,7 @@ export default function Guide({ mode: forced }: { mode?: GuideMode }) {
           <div role="status" className={`relative mb-2 flex items-center gap-1 rounded-2xl bg-card py-1 ps-3 pe-1 font-bold text-foreground shadow-lg ring-1 ring-border ${SIZE.bubble} ${MOTION.pop} ${mode === "corner" ? "sm:mb-12" : ""}`}>
             <span className="py-2">{text}</span>
             {!muted() && (
-              <button type="button" aria-label="השמעה" onClick={() => { if (!muted()) sayLine(bubble); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl">🔊</button>
+              <button type="button" aria-label="השמעה" onClick={() => { if (!muted()) sayLine(bubble); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl"><Emoji char="🔊" /></button>
             )}
             <button type="button" aria-label="סגירה" onClick={() => setBubble(null)} className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs shadow ring-1 ring-border">✕</button>
           </div>

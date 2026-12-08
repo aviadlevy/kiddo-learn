@@ -20,10 +20,11 @@ import MockTest from "./pages/MockTest";
 import Join from "./pages/Join";
 import Progress from "./pages/Progress";
 import Guide from "./guide/Guide";
+import Emoji from "@/components/Emoji";
 
 const NotFound = () => (
   <div className="p-10 text-center font-display text-2xl">
-    404 · <Link to="/" className="inline-flex min-h-11 items-center px-2 text-primary underline">🏠 בית</Link>
+    404 · <Link to="/" className="inline-flex min-h-11 items-center px-2 text-primary underline"><Emoji char="🏠" /> בית</Link>
   </div>
 );
 
@@ -44,7 +45,7 @@ const OfflineNotice = () => {
   if (family.role !== "child" || !offline) return null;
   return (
     <p role="status" aria-label="אין חיבור" dir="rtl" className="mx-auto mt-2 max-w-2xl rounded-xl bg-muted px-3 py-1 text-center text-sm text-muted-foreground">
-      📴 אין אינטרנט כרגע. ממשיכים לשחק, וההתקדמות תישלח כשהחיבור יחזור.
+      <Emoji char="📴" /> אין אינטרנט כרגע. ממשיכים לשחק, וההתקדמות תישלח כשהחיבור יחזור.
     </p>
   );
 };

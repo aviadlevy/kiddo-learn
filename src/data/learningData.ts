@@ -99,7 +99,7 @@ export const vocabularyWords: VocabWord[] = [
   { english: "Baby", hebrew: "תינוק", emoji: "👶", category: "Family", difficulty: "easy" },
   { english: "Brother", hebrew: "אח", emoji: "👦", category: "Family", difficulty: "medium" },
   { english: "Sister", hebrew: "אחות", emoji: "👧", category: "Family", difficulty: "medium" },
-  { english: "Family", hebrew: "משפחה", emoji: "👨‍👩‍👧‍👦", category: "Family", difficulty: "hard" },
+  { english: "Family", hebrew: "משפחה", emoji: "🫂", category: "Family", difficulty: "hard" },
   { english: "Friend", hebrew: "חבר", emoji: "🤝", category: "Family", difficulty: "hard" },
   { english: "Grandma", hebrew: "סבתא", emoji: "👵", category: "Family", difficulty: "expert" },
   { english: "Grandpa", hebrew: "סבא", emoji: "👴", category: "Family", difficulty: "expert" },

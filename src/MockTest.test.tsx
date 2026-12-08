@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { afterDelay, askedWord, childRow, countingFetch as serverFetch, createList, familyWithList, joinedDevice, listRow, mockTestTile, openDevice, pickList, progressListRow, reopenApp, savedMockTestCount, takeMockTest, tile } from "./test/familyApp";
+import { textOf } from "./test/textOf";
 
 const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים מאתגרות/ });
 
@@ -46,7 +47,7 @@ describe("Mock Test", () => {
     // Tricky Practice isn't offered inside the Mock Test, only around it.
     expect(trickyButton()).toBeNull();
     fireEvent.click(screen.getAllByRole("link", { name: "🏠 אנגלית" })[0]);
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
 
     // The Parent Device shows it in the Child's row, for their Active List.
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
@@ -69,7 +70,7 @@ describe("Mock Test", () => {
     await takeMockTest(kv, ["Dog"]);
 
     await joinedDevice(serverFetch(kv), parentCode, "/progress");
-    expect(progressListRow("Pets").textContent).toMatch(/📊 1\/2/);
+    expect(textOf(progressListRow("Pets"))).toMatch(/📊 1\/2/);
     expect(progressListRow("Test").textContent).not.toMatch(/📊/);
   });
 

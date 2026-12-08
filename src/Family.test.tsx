@@ -28,8 +28,8 @@ describe("Family sync", () => {
 
     expect(parentCode).toMatch(/^[0-9a-z]{4}(-[0-9a-z]{4}){6}$/);
     expect(childCode).not.toBe(parentCode);
-    expect(within(screen.getByRole("figure", { name: "קוד הורה" })).getByRole("img")).toBeTruthy();
-    expect(within(screen.getByRole("figure", { name: "קוד משחק" })).getByRole("img")).toBeTruthy();
+    expect(within(screen.getByRole("figure", { name: "קוד הורה" })).getByRole("img", { name: /^QR/ })).toBeTruthy();
+    expect(within(screen.getByRole("figure", { name: "קוד משחק" })).getByRole("img", { name: /^QR/ })).toBeTruthy();
     expect(screen.getByText(/קוד משחק/)).toBeTruthy();
     expect(screen.getByText(/מכשיר הורה/)).toBeTruthy();
   });

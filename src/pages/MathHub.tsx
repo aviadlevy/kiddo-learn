@@ -9,6 +9,7 @@ import { hasClockLesson, topicsForGrade } from "@/math/catalogue";
 import CardGrid from "@/components/CardGrid";
 import StickerAlbum from "@/stickers/StickerAlbum";
 import StickerReveal from "@/stickers/StickerReveal";
+import Emoji from "@/components/Emoji";
 
 const CARD_COLORS = ["bg-fun-orange", "bg-fun-blue", "bg-fun-green", "bg-fun-pink", "bg-primary"];
 
@@ -25,7 +26,7 @@ export default function MathHub() {
 
   return (
     <section aria-label="חשבון" className="container mx-auto flex flex-col items-center gap-4 px-4 py-12 text-center" dir="rtl">
-      <div className="text-7xl">🔢</div>
+      <div className="text-7xl"><Emoji char="🔢" /></div>
       <h1 className="font-display text-5xl font-bold text-foreground">חשבון</h1>
       {grade !== null && <p role="status" aria-label="כיתה" className="font-display text-2xl font-bold text-primary">{gradeLabel(grade)}</p>}
       {grade === null && !setGrade && <p className="font-body text-xl text-muted-foreground">בקשו מהורה לבחור כיתה</p>}
@@ -49,13 +50,13 @@ export default function MathHub() {
       <StickerReveal />
       {grade !== null && hasClockLesson(grade) && (
         <div className="mt-6 w-full">
-          <h2 className="mb-6 font-display text-3xl font-bold text-foreground">📘 למידה</h2>
+          <h2 className="mb-6 font-display text-3xl font-bold text-foreground"><Emoji char="📘" /> למידה</h2>
           <CardGrid items={[{ to: "/math/clock", emoji: "🕰️", title: "השעון", titleEn: "", description: "", color: "bg-fun-blue" }]} />
         </div>
       )}
       {topics.length > 0 && (
         <div className="mt-6 w-full">
-          <h2 className="mb-6 font-display text-3xl font-bold text-foreground">🎮 תרגול</h2>
+          <h2 className="mb-6 font-display text-3xl font-bold text-foreground"><Emoji char="🎮" /> תרגול</h2>
           <CardGrid items={topics.map((topic, i) => ({
             to: `/math/${topic.id}`, emoji: topic.emoji, title: topic.name, titleEn: "", description: "", color: CARD_COLORS[i % CARD_COLORS.length],
           }))} />

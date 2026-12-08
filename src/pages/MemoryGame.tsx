@@ -10,6 +10,7 @@ import DifficultySelector from "@/components/DifficultySelector";
 import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import Emoji from "@/components/Emoji";
 
 interface MemoryCard {
   id: string;
@@ -190,7 +191,7 @@ function MemoryBoard() {
               onClick={() => startGame(pairCount)}
               className="rounded-xl bg-card px-6 py-3 font-body font-bold text-primary shadow-md transition-transform hover:scale-105"
             >
-              <span dir="rtl">🔄 שחקו שוב</span>
+              <span dir="rtl"><Emoji char="🔄" /> שחקו שוב</span>
             </button>
           </motion.div>
         )}
@@ -227,7 +228,7 @@ function MemoryBoard() {
                   >
                     {card.type === "english" ? (
                       <>
-                        {showEmoji && card.emoji && <span className="text-2xl sm:text-3xl">{card.emoji}</span>}
+                        {showEmoji && card.emoji && <span className="text-2xl sm:text-3xl"><Emoji char={card.emoji} /></span>}
                         <span className="font-display text-sm sm:text-lg text-primary leading-tight text-center">
                           {card.display}
                         </span>
@@ -246,7 +247,7 @@ function MemoryBoard() {
                     transition={{ duration: 0.2 }}
                     className="flex h-full w-full items-center justify-center"
                   >
-                    <span className="text-3xl sm:text-4xl text-primary-foreground">❓</span>
+                    <span className="text-3xl sm:text-4xl text-primary-foreground"><Emoji char="❓" /></span>
                   </motion.div>
                 )}
             </motion.button>

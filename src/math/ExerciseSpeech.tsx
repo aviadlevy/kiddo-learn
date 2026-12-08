@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import { speakHebrew, useHebrewVoice } from "@/lib/speech";
+import Emoji from "@/components/Emoji";
 
 /** The device's 🔇 for Math's automatic reading and "כל הכבוד" (🔊 still speaks): one per Child on the device, or one for the device with no Playing Child. */
 const muteKey = (childId: string | undefined) => (childId ? `math-mute:${childId}` : "math-mute");
@@ -50,7 +51,7 @@ export default function ExerciseSpeech({ spoken, muted, onToggleMute }: { spoken
   if (!hasVoice) return null;
   return (
     <div className="flex gap-3">
-      <button type="button" aria-label="השמעה חוזרת" onClick={() => speakHebrew(spoken)} className="rounded-full bg-muted px-3 py-1 text-2xl shadow">🔊</button>
+      <button type="button" aria-label="השמעה חוזרת" onClick={() => speakHebrew(spoken)} className="rounded-full bg-muted px-3 py-1 text-2xl shadow"><Emoji char="🔊" /></button>
       <MuteSwitch muted={muted} onToggle={onToggleMute} />
     </div>
   );
@@ -60,6 +61,6 @@ export default function ExerciseSpeech({ spoken, muted, onToggleMute }: { spoken
 export function MuteSwitch({ muted, onToggle }: { muted: boolean; onToggle(): void }) {
   return (
     <button type="button" role="switch" aria-checked={muted} aria-label="השתקת ההקראה" onClick={onToggle}
-      className={`rounded-full px-3 py-1 text-2xl shadow ${muted ? "bg-primary" : "bg-muted"}`}>🔇</button>
+      className={`rounded-full px-3 py-1 text-2xl shadow ${muted ? "bg-primary" : "bg-muted"}`}><Emoji char="🔇" /></button>
   );
 }

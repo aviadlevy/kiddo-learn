@@ -3,6 +3,7 @@ import { act, cleanup, screen, fireEvent, within, waitFor } from "@testing-libra
 import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { afterDelay, createFamily, openDevice, reopenApp } from "./test/familyApp";
+import { textOf, withEmoji } from "./test/textOf";
 
 type Read = { children: { child: { id: string; nickname: string }; progress: Record<string, number>; activity: Record<string, unknown> }[]; lists: { id: string; name: string }[] };
 
@@ -48,8 +49,8 @@ async function setActiveList(kv: KV, parentCode: string, childId: string, listId
   expect(res.ok).toBe(true);
 }
 
-const activeListBanner = () => screen.getByRole("status", { name: "רשימה פעילה" }).textContent;
-const pickedList = () => within(screen.getByRole("group", { name: "בחירת רשימה" })).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "true")!.textContent;
+const activeListBanner = () => textOf(screen.getByRole("status", { name: "רשימה פעילה" }));
+const pickedList = () => textOf(within(screen.getByRole("group", { name: "בחירת רשימה" })).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "true"));
 const trickyButton = () => screen.queryByRole("button", { name: /^🔁 מילים מאתגרות/ });
 
 /** In Match, pairs an English Word with a wrong Hebrew one. */
@@ -65,7 +66,7 @@ async function switchTo(nickname: string) {
   await waitFor(() => expect((playingButton() as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(playingButton());
   fireEvent.click(within(picker()).getByRole("button", { name: new RegExp(nickname) }));
-  await waitFor(() => expect(playingButton().textContent).toContain(nickname));
+  await waitFor(() => expect(textOf(playingButton())).toContain(nickname));
   expect(screen.queryByRole("dialog")).toBeNull();
 }
 
@@ -78,14 +79,14 @@ describe("Who's playing", () => {
     openDevice(kv, `/join#${childCode}`);
 
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
-    expect(within(asked).getAllByRole("button").map((b) => b.textContent)).toEqual(["🧒 Noa", "🦊 Tom"]);
+    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Noa", "🦊 Tom"]);
     fireEvent.click(within(asked).getByRole("button", { name: /Tom/ }));
 
-    expect(await screen.findByText(/שלום Tom 🦊!/)).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Tom 🦊!/))).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     reopenApp(kv, "/english");
-    expect(await screen.findByText(/שלום Tom 🦊!/)).toBeTruthy();
-    expect(playingButton().textContent).toContain("🦊 Tom");
+    expect(await screen.findByText(withEmoji(/שלום Tom 🦊!/))).toBeTruthy();
+    expect(textOf(playingButton())).toContain("🦊 Tom");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -102,7 +103,7 @@ describe("Who's playing", () => {
 
     await joinAs(kv, childCode, "Noa", "/english");
     expect(activeListBanner()).toContain("Animals");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
 
     await switchTo("Tom");
     expect(activeListBanner()).toContain("Sky");
@@ -127,10 +128,10 @@ describe("Who's playing", () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     openDevice(kv, `/join#${childCode}`);
-    expect(await screen.findByText(/שלום Noa 🧒!/)).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(playingButton());
-    expect(playingButton().textContent).toContain("🧒 Noa");
+    expect(textOf(playingButton())).toContain("🧒 Noa");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -172,14 +173,14 @@ describe("Who's playing", () => {
     await callApi(kv)("DELETE", `/api/family/children/${tomId}`, { code: parentCode });
     reopenApp(kv, "/english");
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
-    expect(within(asked).getAllByRole("button").map((b) => b.textContent)).toEqual(["🧒 Noa", "🐼 Maya"]);
+    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Noa", "🐼 Maya"]);
     fireEvent.click(within(asked).getByRole("button", { name: /Maya/ }));
-    expect(await screen.findByText(/שלום Maya 🐼!/)).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Maya 🐼!/))).toBeTruthy();
 
     await callApi(kv)("DELETE", `/api/family/children/${mayaId}`, { code: parentCode });
     reopenApp(kv, "/english");
-    expect(await screen.findByText(/שלום Noa 🧒!/)).toBeTruthy();
-    expect(playingButton().textContent).toContain("🧒 Noa");
+    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
+    expect(textOf(playingButton())).toContain("🧒 Noa");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import { createDeviceTransport } from "./family/transport";
 import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { afterDelay, createActiveList, createFamily, createList, familyWithList, joinedDevice, openDevice, pickList, progressListRow, reopenApp } from "./test/familyApp";
+import { textOf } from "./test/textOf";
 
 /** Progress writes the app sent to the fake server, as JSON bodies. */
 let progressWrites: unknown[] = [];
@@ -56,10 +57,10 @@ describe("Mistakes and Tricky Words", () => {
     expect(trickyButton()).toBeNull();
 
     await pair("Dog", "חתול");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
 
     await joinedDevice(serverFetch(kv), parentCode, "/progress");
-    expect(progressListRow("Test").textContent).toMatch(/🔁 1/);
+    expect(textOf(progressListRow("Test"))).toMatch(/🔁 1/);
   });
 
   it("2 correct answers in a row clear a Tricky Word", async () => {
@@ -86,7 +87,7 @@ describe("Mistakes and Tricky Words", () => {
     nextMatchRound();
     await pair("Dog", "חתול");
     await pair("Dog", "כלב");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("several wrong letters in one Spelling round count as one Mistake", async () => {
@@ -102,7 +103,7 @@ describe("Mistakes and Tricky Words", () => {
     for (const letter of word) fireEvent.click(tile(letter));
 
     expect(progressWrites).toMatchObject([{ word: word.toLowerCase(), correctStreak: 0 }]);
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("Tricky Practice plays only the Tricky Words", async () => {
@@ -111,7 +112,7 @@ describe("Mistakes and Tricky Words", () => {
     await joinedDevice(serverFetch(kv), childCode, "/match");
     await pair("Dog", "חתול");
     await pair("Cat", "שמש");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (2)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (2)");
 
     fireEvent.click(trickyButton()!);
     expect(screen.getAllByText(/^(Dog|Cat|Sun)$/).map((b) => b.textContent).sort()).toEqual(["Cat", "Dog"]);
@@ -147,7 +148,7 @@ describe("Mistakes and Tricky Words", () => {
     // A second right answer in a row clears Dog, leaving Animals with only Cat.
     await pair("Dog", hebrewOf("Dog"));
 
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (2)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (2)");
     expect(screen.queryByText(/צריך לפחות 2/)).toBeNull();
     // The next deal plays every Tricky Word again: Sun isn't an Animal.
     fireEvent.click(screen.getByRole("button", { name: /התחל מחדש/ }));
@@ -180,7 +181,7 @@ describe("Mistakes and Tricky Words", () => {
     fireEvent.click(trickyButton()!);
     for (let round = 0; round < 2; round++) {
       // Only Dog is Tricky, so every round asks for it.
-      expect(screen.getByRole("img", { name: "רמז" }).textContent).toBe(vocabularyWords.find((w) => w.english === "Dog")!.emoji);
+      expect(textOf(screen.getByRole("img", { name: "רמז" }))).toBe(vocabularyWords.find((w) => w.english === "Dog")!.emoji);
       for (const letter of "DOG") fireEvent.click(tile(letter));
       if (round === 0) fireEvent.click(screen.getByRole("button", { name: /מילה הבאה/ }));
     }
@@ -200,10 +201,10 @@ describe("Mistakes and Tricky Words", () => {
     await renameWord("Dog", "Puppy");
     reopenApp(serverFetch(kv), "/progress");
     // The list now holds Puppy, so its count shows the progress moved with the rename.
-    await waitFor(() => expect(progressListRow("Test").textContent).toMatch(/🔁 1/));
+    await waitFor(() => expect(textOf(progressListRow("Test"))).toMatch(/🔁 1/));
 
     await joinedDevice(serverFetch(kv), childCode, "/match");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("merging a Tricky Word onto a cleared one keeps it Tricky on the Play Device that cleared it", async () => {
@@ -225,7 +226,7 @@ describe("Mistakes and Tricky Words", () => {
     nextMatchRound();
     await pair("Cat", hebrewOf("Cat"));
     await waitFor(() => expect(progressWrites).toHaveLength(5));
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
 
     // Meanwhile a Parent renames Rocket onto Cat, which merges them: as the Settings editor does it.
     const { lists } = await (await api("GET", "/api/family", { code: parentCode })).json() as { lists: { id: string }[] };
@@ -234,8 +235,8 @@ describe("Mistakes and Tricky Words", () => {
     await api("PUT", "/api/family/progress/move", { code: parentCode, body: JSON.stringify({ from: "rocket", to: "cat" }) });
 
     reopenApp(serverFetch(kv), "/match");
-    await waitFor(() => expect(screen.queryByRole("status", { name: "רשימה פעילה" })?.textContent).toBe("📝 מתרגלים: Test (2 מילים)"));
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (1)");
+    await waitFor(() => expect(textOf(screen.queryByRole("status", { name: "רשימה פעילה" }))).toBe("📝 מתרגלים: Test (2 מילים)"));
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
   });
 
   it("renaming a Tricky Word on a Guest Device keeps it Tricky", async () => {
@@ -290,7 +291,7 @@ describe("Progress while the Play Device is offline", () => {
     // Reopening the app offline keeps what was played.
     reopenApp(flakyFetch, "/match");
     await pair("Cat", "שמש");
-    expect(trickyButton()?.textContent).toBe("🔁 מילים מאתגרות (2)");
+    expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (2)");
     expect(progressWrites).toEqual([]);
 
     online = true;
@@ -312,6 +313,6 @@ describe("Progress while the Play Device is offline", () => {
     expect(progressWrites).toHaveLength(3);
 
     await joinedDevice(serverFetch(kv), parentCode, "/progress");
-    expect(progressListRow("Test").textContent).toMatch(/🔁 2/);
+    expect(textOf(progressListRow("Test"))).toMatch(/🔁 2/);
   });
 });

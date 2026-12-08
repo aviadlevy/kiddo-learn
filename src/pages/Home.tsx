@@ -6,6 +6,7 @@ import CardGrid from "@/components/CardGrid";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import StickerAlbum from "@/stickers/StickerAlbum";
 import StickerReveal from "@/stickers/StickerReveal";
+import Emoji from "@/components/Emoji";
 
 const learningItems = [
   {
@@ -71,14 +72,14 @@ export default function Home() {
           animate={{ scale: [1, 1.1, 1] }}
           transition={{ repeat: Infinity, duration: 2 }}
         >
-          🌟
+          <Emoji char="🌟" />
         </motion.div>
         <h1 className="font-display text-5xl font-bold text-foreground sm:text-6xl" dir="ltr">
           Kiddo Learn!
         </h1>
         <p className="mt-2 font-display text-2xl text-primary" dir="rtl">לומדים בכיף</p>
         <p className="mt-4 font-body text-xl text-muted-foreground" dir="rtl">
-          {greeted && <>👋 שלום {greeted.nickname} {greeted.emoji}! </>}בואו ללמוד אנגלית בכיף! 🎉
+          {greeted && <><Emoji char="👋" /> שלום {greeted.nickname} <Emoji char={greeted.emoji} />! </>}בואו ללמוד אנגלית בכיף! <Emoji char="🎉" />
         </p>
       </motion.div>
 
@@ -91,7 +92,7 @@ export default function Home() {
       {/* Learning section */}
       <div className="mb-10">
         <h2 className="mb-6 text-center font-display text-3xl font-bold text-foreground" dir="rtl">
-          📘 למידה
+          <Emoji char="📘" /> למידה
         </h2>
         <CardGrid items={learningItems} startDelay={0} />
       </div>
@@ -99,7 +100,7 @@ export default function Home() {
       {/* Games section */}
       <div>
         <h2 className="mb-6 text-center font-display text-3xl font-bold text-foreground" dir="rtl">
-          🎮 משחקים
+          <Emoji char="🎮" /> משחקים
         </h2>
         <CardGrid items={activeList ? [...gameItems, mockTestItem] : gameItems} startDelay={0.4} />
       </div>

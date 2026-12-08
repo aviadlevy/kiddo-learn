@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFamily } from "@/family/FamilyStore";
+import Emoji from "@/components/Emoji";
 
 /** How long the Parent choice must be held, so a young Child can't tap their way into editing Word Lists. */
 export const PARENT_HOLD_MS = 2000;
@@ -26,7 +27,7 @@ function ParentChoice({ current, onChosen }: { current: boolean; onChosen: () =>
       className={`relative touch-none select-none overflow-hidden rounded-xl px-4 py-3 font-display text-xl font-bold shadow-sm ${current ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
       <span aria-hidden className="absolute inset-y-0 right-0 bg-primary/30 ease-linear"
         style={{ width: holding ? "100%" : "0%", transitionProperty: "width", transitionDuration: holding ? `${PARENT_HOLD_MS}ms` : "0ms" }} />
-      <span className="relative">👤 הורה</span>
+      <span className="relative"><Emoji char="👤" /> הורה</span>
       <span className="relative block text-sm font-normal">לחצו והחזיקו</span>
     </button>
   );
@@ -51,7 +52,7 @@ export function WhosPlayingPicker({ onClose }: { onClose?: () => void }) {
             <button key={c.id} aria-pressed={playingChild?.id === c.id}
               onClick={() => choose(c.id)}
               className={`rounded-xl px-4 py-3 font-display text-xl font-bold shadow-sm ${playingChild?.id === c.id ? "bg-primary text-primary-foreground" : "bg-muted text-foreground hover:bg-muted/70"}`}>
-              {c.emoji} {c.nickname}
+              <Emoji char={c.emoji} /> {c.nickname}
             </button>
           ))}
           {family.role !== "guest" && family.parentDevice && <ParentChoice current={family.role === "parent"} onChosen={() => choose(null)} />}
@@ -77,7 +78,7 @@ export function PlayingChild() {
     <>
       <button aria-label={`משחק/ת עכשיו: ${shown.nickname}`} onClick={() => canSwitch && setOpen(true)} disabled={!canSwitch}
         className="min-h-11 rounded-full bg-muted px-3 py-1.5 font-display text-base font-bold text-foreground enabled:hover:bg-muted/70">
-        {shown.emoji} {shown.nickname}
+        <Emoji char={shown.emoji} /> {shown.nickname}
       </button>
       {open && <WhosPlayingPicker onClose={() => setOpen(false)} />}
     </>

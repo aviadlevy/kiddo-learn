@@ -1,4 +1,5 @@
 import type { Exercise, Fraction } from "./exercise";
+import { emojify } from "@/components/Emoji";
 
 /** A fraction stacked as school writes it; the hidden "/" keeps its text "3/4" for screen readers and copy. */
 function StackedFraction({ numerator, denominator }: { numerator: number | string; denominator: number | string }) {
@@ -57,7 +58,7 @@ export default function ExerciseDisplay({ exercise }: { exercise: Exercise }) {
         <p style={{ fontSize: fitFontSize(exercise.show) }} className={exercise.show.length > ONE_LINE ? "text-balance" : "text-nowrap"}>
           {parts.map((part, i) => {
             const [numerator, denominator] = part.split("/");
-            return i % 2 ? <StackedFraction key={i} numerator={numerator} denominator={denominator} /> : part;
+            return i % 2 ? <StackedFraction key={i} numerator={numerator} denominator={denominator} /> : emojify(part);
           })}
         </p>
       )}

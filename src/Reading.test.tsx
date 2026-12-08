@@ -4,6 +4,7 @@ import { memoryKV } from "../server/testServer";
 import { countingFetch, openDevice, setLevel } from "./test/familyApp";
 import { readingSentences } from "@/data/learningData";
 import { installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
+import { textOf } from "./test/textOf";
 
 let speech: FakeSpeech;
 beforeEach(() => { speech = installFakeSpeech(); });
@@ -29,7 +30,7 @@ describe("Reading", () => {
       if (i < readingSentences.length - 1) await waitFor(() => expect(shownSentence()).not.toBe(sentence));
     }
     const n = readingSentences.length;
-    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === `ניקוד: ${n} / ${n} ⭐`)).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === "P" && textOf(el) === `ניקוד: ${n} / ${n} ⭐`)).toBeTruthy();
   });
 
   it("reads the sentence aloud without saying the missing word", () => {

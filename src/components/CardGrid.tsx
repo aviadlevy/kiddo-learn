@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import Emoji from "@/components/Emoji";
 
 /** A big colourful card on a hub: where it leads, its emoji, Hebrew and English titles, a line about it and its colour. */
 export interface Card {
@@ -26,7 +27,7 @@ export default function CardGrid({ items, startDelay = 0, cols = "sm:grid-cols-3
             className={`group flex flex-col items-center gap-4 rounded-2xl ${item.color} p-8 shadow-lg transition-transform hover:scale-105`}
           >
             <span className="text-6xl group-hover:animate-wiggle">
-              {item.emoji}
+              <Emoji char={item.emoji} />
             </span>
             <div className="text-center">
               <h2 className="font-display text-2xl font-bold text-card" dir="rtl">
