@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
-import { endAnimation, mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, reopenApp, rightMathAnswer as rightAnswer } from "./test/familyApp";
+import { LINES } from "./guide/lines";
+import { mathAnswer as answer, mathExercise as exercise, numberPad as pad, openDevice, reopenApp, rightMathAnswer as rightAnswer } from "./test/familyApp";
 
 const TOPIC = /חיבור וחיסור עד 10/;
 
@@ -79,20 +80,18 @@ describe("A Math round", () => {
     expect(exercise().getAttribute("dir")).toBe("ltr");
     expect(screen.queryAllByRole("textbox")).toEqual([]);
 
-    // A wrong try says so and allows a retry on the same Exercise; a right one flashes ✓.
+    // A wrong try says so and allows a retry on the same Exercise, Pandi tilting; a right one makes him cheer, in place.
     expect(exerciseNumber()).toBe("1 / 10");
     expect(screen.queryByRole("status", { name: "תשובה שגויה" })).toBeNull();
     answer(rightAnswer() + 1);
     expect(exerciseNumber()).toBe("1 / 10");
     expect(screen.getByRole("status", { name: "תשובה שגויה" }).textContent).toContain("נסו שוב");
-    expect(screen.queryByRole("status", { name: "תשובה נכונה" })).toBeNull();
+    expect(screen.getByText(LINES.wrong.text)).toBeTruthy();
     answer(rightAnswer());
     expect(exerciseNumber()).toBe("2 / 10");
-    expect(screen.getByRole("status", { name: "תשובה נכונה" }).textContent).toContain("כל הכבוד");
-    expect(screen.queryByRole("status", { name: "תשובה שגויה" })).toBeNull();
-    // Once faded, the ✓ is gone, not left invisible on the page.
-    endAnimation(screen.getByRole("status", { name: "תשובה נכונה" }));
-    expect(screen.queryByRole("status", { name: "תשובה נכונה" })).toBeNull();
+    expect(screen.getByText(LINES.cheer.text)).toBeTruthy();
+    expect(screen.queryByText(LINES.wrong.text)).toBeNull();
+    expect(screen.queryByText("✅")).toBeNull();
 
     // Two wrong tries show the right answer, then the round moves on.
     const right = rightAnswer();
@@ -104,8 +103,6 @@ describe("A Math round", () => {
     expect(exerciseNumber()).toBe("3 / 10");
 
     for (let i = 3; i <= 10; i++) answer(rightAnswer());
-    // The last right answer flashes ✓ over the summary too.
-    expect(screen.getByRole("status", { name: "תשובה נכונה" })).toBeTruthy();
 
     // Both Exercises missed at first count as wrong.
     const summary = screen.getByRole("status", { name: "סיכום סיבוב" });

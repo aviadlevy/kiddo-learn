@@ -9,6 +9,9 @@ if (typeof window !== "undefined") {
   Element.prototype.scrollIntoView = () => {};
   // jsdom has no scrollTo either; framer-motion calls it after measuring a `height: "auto"` animation.
   window.scrollTo = () => {};
+  // jsdom can't play media; Pandi's audio is silent there (fakeSpeech records it where a test listens).
+  HTMLMediaElement.prototype.play = () => Promise.resolve();
+  HTMLMediaElement.prototype.pause = () => {};
 
   // jsdom's `labels` walks the whole document for each control, and naming a button or checkbox reads its labels, so a
   // query on a page of many controls (the Word List editor) cost the page size squared. A control's labels can only be

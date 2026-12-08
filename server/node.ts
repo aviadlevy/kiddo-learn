@@ -35,6 +35,10 @@ const CONTENT_TYPES: Record<string, string> = {
   ".webmanifest": "application/manifest+json",
   ".wasm": "application/wasm",
   ".woff2": "font/woff2",
+  // Pandi's voice, as audio rather than application/octet-stream, so no browser has to guess what it is.
+  ".m4a": "audio/mp4",
+  // Sticker art, also a CSS mask-image (the glint), where a browser may refuse an image it can't type.
+  ".webp": "image/webp",
 };
 
 /** A request listener serving `distDir` (unknown paths get index.html, as on Pages) and /api from the Functions. */

@@ -41,6 +41,6 @@ describe("Pandi's voice", () => {
 
 describe("Pandi's motion", () => {
   it.each(Object.entries(MOTION))("%s stands still under reduced motion", (_, classes) => {
-    expect(classes).toContain("motion-reduce:animate-none");
+    expect(classes).toMatch(/motion-reduce:(animate|transition)-none/);
   });
 });

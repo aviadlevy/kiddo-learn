@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { memoryKV } from "../server/testServer";
 import { guideMode } from "./guide/Guide";
+import { cheer, tilt } from "./guide/reaction";
+import { MOTION, REACT_MS, SIZE } from "./guide/style";
 import { LINES, greetingPrefix } from "./guide/lines";
-import { countingFetch, familyWithList, joinedDevice, openDevice, reopenApp, takeMockTest } from "./test/familyApp";
+import { afterDelay, countingFetch, familyWithList, joinedDevice, openDevice, reopenApp, takeMockTest } from "./test/familyApp";
 import { APPLE_HEBREW, installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
 
 const pandi = () => screen.queryByRole("button", { name: "פנדי: מה עושים כאן?" });
 const bubble = (text: string) => screen.queryByText(text);
 const listen = () => screen.queryByRole("button", { name: "השמעה" });
+/** Pandi's picture inside his button. */
+const him = () => pandi()!.querySelector("img")!;
 
 describe("Pandi, the Guide", () => {
   let speech: FakeSpeech;
@@ -69,13 +73,50 @@ describe("Pandi, the Guide", () => {
     expect(await screen.findByText(`${greetingPrefix("Noa")} ${LINES.greeting.text}`)).toBeTruthy();
   });
 
-  it("speaks the line on 🔊 only, and has no 🔊 without a Hebrew voice", () => {
+  it("plays his line's file on 🔊 only, also on a device without a Hebrew voice, cutting device speech", () => {
     openDevice(memoryKV(), "/english");
-    expect(listen()).toBeNull();
-    speech.load([APPLE_HEBREW]);
-    expect(speech.spoken).toEqual([]);
+    expect(speech.played).toEqual([]);
+    const cancels = speech.cancels;
     fireEvent.click(listen()!);
-    expect(speech.texts()).toEqual([LINES.english.text]);
+    expect(speech.played).toEqual(["english"]);
+    expect(speech.cancels).toBe(cancels + 1);
+    expect(speech.spoken).toEqual([]);
+  });
+
+  it("stays silent, without the device voice, when the phone refuses his audio", async () => {
+    speech.voices = [APPLE_HEBREW];
+    speech.playResult = () => Promise.reject(new DOMException("not allowed", "NotAllowedError"));
+    openDevice(memoryKV(), "/english");
+    fireEvent.click(listen()!);
+    await Promise.resolve();
+    expect(speech.played).toEqual(["english"]);
+    expect(speech.spoken).toEqual([]);
+  });
+
+  it("cheer: the same Pandi grows in place with his bubble, then shrinks back", () => {
+    openDevice(memoryKV(), "/match");
+    expect(him().className).toContain(SIZE.tab);
+    afterDelay(REACT_MS, () => {
+      act(() => cheer());
+      expect(him().className).toContain(SIZE.react);
+      expect(him().className).toContain(MOTION.cheer);
+      expect(bubble(LINES.cheer.text)).not.toBeNull();
+      expect(document.querySelectorAll(`img[src="${him().getAttribute("src")}"]`)).toHaveLength(1); // no second Pandi
+    });
+    expect(him().className).toContain(SIZE.tab);
+    expect(bubble(LINES.cheer.text)).toBeNull();
+  });
+
+  it("tilt: the tab stays its size and tilts with a small bubble, then stands back up", () => {
+    openDevice(memoryKV(), "/match");
+    afterDelay(REACT_MS, () => {
+      act(() => tilt());
+      expect(him().className).toContain(SIZE.tab);
+      expect(him().className).toContain(MOTION.tilt);
+      expect(bubble(LINES.wrong.text)!.className).toContain("pointer-events-none");
+    });
+    expect(him().className).toContain(MOTION.idle);
+    expect(bubble(LINES.wrong.text)).toBeNull();
   });
 
   it("follows Math's mute in Math", () => {

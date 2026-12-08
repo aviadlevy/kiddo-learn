@@ -24,6 +24,8 @@ beforeAll(async () => {
   await mkdir(join(dir, "dist", "assets"), { recursive: true });
   await writeFile(join(dir, "dist", "index.html"), "<p>app</p>");
   await writeFile(join(dir, "dist", "assets", "app.js"), "run()");
+  await writeFile(join(dir, "dist", "assets", "wrong.m4a"), "aac");
+  await writeFile(join(dir, "dist", "assets", "dog.webp"), "webp");
   await writeFile(join(dir, "secret.txt"), "outside dist");
   dataDir = join(dir, "data");
   await mkdir(dataDir);
@@ -43,6 +45,10 @@ describe("self-hosted server", () => {
     expect(await asset.text()).toBe("run()");
     expect(asset.headers.get("cache-control")).toContain("immutable");
     expect(await (await fetch(`${base}/settings`)).text()).toBe("<p>app</p>");
+  });
+
+  it.each([["wrong.m4a", "audio/mp4"], ["dog.webp", "image/webp"]])("serves %s as %s", async (file, type) => {
+    expect((await fetch(`${base}/assets/${file}`)).headers.get("content-type")).toBe(type);
   });
 
   it("never serves a file outside dist", async () => {

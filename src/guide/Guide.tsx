@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useFamily } from "@/family/FamilyStore";
-import { useHebrewVoice } from "@/lib/speech";
 import { mathMuted } from "@/math/ExerciseSpeech";
 import { LINES, greetingPrefix, screenLineId, type LineId } from "./lines";
 import Pandi from "./Pandi";
-import { sayLine } from "./sayLine";
-import { MOTION, SIZE } from "./style";
+import { onReaction, type Reaction } from "./reaction";
+import { preloadLine, preloadRoundEnd, sayLine } from "./sayLine";
+import { MOTION, REACT_MS, SIZE } from "./style";
 
 export type GuideMode = "corner" | "tab";
 
@@ -30,17 +30,18 @@ function markFirstVisit(key: string): boolean {
 }
 
 /**
- * Pandi, the Guide, in the screen's start-side bottom corner. On a hub his bubble opens by itself on its first visit
- * in a session, then on a tap; during a round he is a tab whose bubble opens only on a tap. He speaks only on 🔊,
+ * Pandi, the Guide, in the screen's start-side bottom corner. A game's answer makes him react in place (see reaction.ts). On a hub his bubble opens by itself on its first visit
+ * in a session, then on a tap; during a round he is a tab whose bubble opens only on a tap. He speaks on 🔊 (his own recorded voice, so on every device),
  * and the page leaves room under him.
  */
 export default function Guide({ mode: forced }: { mode?: GuideMode }) {
   const { pathname } = useLocation();
   const { playingChild } = useFamily();
-  const hasVoice = useHebrewVoice();
   const mode = forced ?? guideMode(pathname);
   const screen = screenLineId(pathname);
   const [bubble, setBubble] = useState<LineId | null>(null);
+  // Reacting to an answer: grown in place with his bubble, then back. `n` restarts it on each answer.
+  const [reaction, setReaction] = useState<(Reaction & { n: number }) | null>(null);
   // The subject picker greets the Playing Child once a session, also when they are picked there after it opened.
   const greets = !!(mode && screen === "subjects" && playingChild);
   const muted = () => pathname.startsWith("/math") && mathMuted(playingChild?.id);
@@ -58,26 +59,51 @@ export default function Guide({ mode: forced }: { mode?: GuideMode }) {
   }, [greets]);
 
   useEffect(() => {
+    if (mode === "tab") preloadRoundEnd();
+  }, [mode]);
+
+  useEffect(() => onReaction((next) => {
+    setBubble(null);
+    setReaction((r) => ({ ...next, n: (r?.n ?? 0) + 1 }));
+  }), []);
+
+  useEffect(() => {
+    if (!reaction) return;
+    const timer = window.setTimeout(() => setReaction(null), REACT_MS);
+    return () => window.clearTimeout(timer);
+  }, [reaction]);
+
+  useEffect(() => {
     if (!bubble) return;
+    preloadLine(bubble);
     const timer = window.setTimeout(() => setBubble(null), BUBBLE_MS);
     return () => window.clearTimeout(timer);
   }, [bubble]);
 
   if (!mode) return null;
+  const cheering = reaction?.kind === "cheer";
+  const size = cheering ? SIZE.react : mode === "corner" ? SIZE.corner : SIZE.tab;
+  const motion = cheering ? MOTION.cheer : reaction ? MOTION.tilt : MOTION.idle;
   const text = bubble === "greeting" && playingChild ? `${greetingPrefix(playingChild.nickname)} ${LINES.greeting.text}` : bubble && LINES[bubble].text;
 
   return (
     <>
       {/* Room under the page, so nothing sits under him. */}
       <div aria-hidden className={mode === "corner" ? SIZE.cornerPadding : SIZE.tabPadding} />
-      <div dir="rtl" className="fixed bottom-3 start-3 z-30 flex items-end gap-2">
+      <div dir="rtl" className={`fixed start-3 z-30 flex items-end gap-2 ${reaction?.lifted ? SIZE.lifted : "bottom-3"} ${reaction ? "pointer-events-none" : ""}`}>
         <button type="button" aria-label="פנדי: מה עושים כאן?" aria-expanded={!!bubble} onClick={() => setBubble((b) => (b ? null : screen))} className="shrink-0">
-          <Pandi className={`${mode === "corner" ? SIZE.corner : SIZE.tab} ${MOTION.idle}`} />
+          <Pandi className={`${MOTION.grow} ${size} ${motion}`} />
         </button>
+        {reaction && (
+          // The cheer's bubble sits beside the grown Pandi; the wrong answer's is small, at the tab's own height.
+          <p key={reaction.n} role="status" className={`pointer-events-none rounded-2xl bg-card font-display font-bold text-foreground shadow-lg ring-1 ring-border ${MOTION.pop} ${cheering ? "mb-2 px-4 py-2 text-lg" : "self-center px-3 py-1 text-sm"}`}>
+            {LINES[reaction.kind].text}
+          </p>
+        )}
         {bubble && (
           <div role="status" className={`relative mb-2 flex items-center gap-1 rounded-2xl bg-card py-1 ps-3 pe-1 font-bold text-foreground shadow-lg ring-1 ring-border ${SIZE.bubble} ${MOTION.pop} ${mode === "corner" ? "sm:mb-12" : ""}`}>
             <span className="py-2">{text}</span>
-            {hasVoice && !muted() && (
+            {!muted() && (
               <button type="button" aria-label="השמעה" onClick={() => { if (!muted()) sayLine(bubble); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl">🔊</button>
             )}
             <button type="button" aria-label="סגירה" onClick={() => setBubble(null)} className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs shadow ring-1 ring-border">✕</button>

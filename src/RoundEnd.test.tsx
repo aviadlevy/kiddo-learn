@@ -1,9 +1,9 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import { vocabularyWords } from "./data/learningData";
-import { CHEER_BUBBLE, LINES } from "./guide/lines";
-import { PEEK_MS } from "./guide/Peek";
+import { LINES } from "./guide/lines";
+import { REACT_MS } from "./guide/style";
 import { afterDelay, countingFetch, familyWithList, joinedDevice, mathAnswer, openDevice, playMathRound, rightMathAnswer, setLevel, takeMockTest, tile } from "./test/familyApp";
 import { APPLE_ENGLISH, APPLE_HEBREW, installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
 
@@ -41,7 +41,7 @@ describe("The end-of-round moment", () => {
     openDevice(memoryKV(), "/match");
     matchRound();
     expect(moment()!.textContent).toContain(ROUND_END);
-    expect(speech.texts().filter((t) => t === ROUND_END)).toHaveLength(1);
+    expect(speech.played).toEqual(["round-end"]);
     fireEvent.click(within(moment()!).getByRole("button", { name: /המשך/ }));
     expect(moment()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /סיבוב הבא/ }));
@@ -54,7 +54,23 @@ describe("The end-of-round moment", () => {
     fireEvent.click(screen.getByRole("switch", { name: "השתקת ההקראה" }));
     playMathRound();
     expect(moment()).toBeTruthy();
-    expect(speech.texts()).not.toContain(ROUND_END);
+    expect(speech.played).toEqual([]);
+  });
+
+  it("leaving a round silences Pandi's line still waiting for device speech to finish", async () => {
+    await guestMathRound();
+    speech.speaking = true;
+    vi.useFakeTimers();
+    try {
+      playMathRound();
+      expect(moment()).toBeTruthy();
+      fireEvent.click(screen.getByRole("link", { name: /חזרה לחשבון/ }));
+      speech.speaking = false;
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(speech.played).not.toContain("round-end");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("ends a Mock Test over its score", async () => {
@@ -66,20 +82,21 @@ describe("The end-of-round moment", () => {
     expect(screen.getByRole("status", { name: "תוצאת מבחן תרגול" }).textContent).toContain("1/2");
   });
 
-  it("in Spelling, a right Word gets Pandi's silent cheering peek; a wrong one keeps its answer, and Pandi peeks", async () => {
+  it("in Spelling, a right Word makes Pandi cheer in place, silently; a wrong one keeps its answer, and he tilts", async () => {
     const kv = memoryKV();
     const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
     await joinedDevice(countingFetch(kv), childCode, "/spelling");
     setLevel("hard");
     const spoken = speech.texts().length;
-    afterDelay(PEEK_MS, () => {
+    afterDelay(REACT_MS, () => {
       for (const letter of askedWord()) fireEvent.click(tile(letter));
       expect(moment()).toBeNull();
-      expect(screen.getByText(CHEER_BUBBLE)).toBeTruthy();
+      expect(screen.getByText(LINES.cheer.text)).toBeTruthy();
     });
-    expect(screen.queryByText(CHEER_BUBBLE)).toBeNull();
-    // Only the Word itself is said.
+    expect(screen.queryByText(LINES.cheer.text)).toBeNull();
+    // Only the Word itself is said: his cheer is silent here.
     expect(speech.texts().slice(spoken)).toHaveLength(1);
+    expect(speech.played).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: /מילה הבאה/ }));
 
     const word = askedWord();
@@ -95,17 +112,30 @@ describe("The end-of-round moment", () => {
     await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: 24 }) });
     await joinedDevice(countingFetch(kv), childCode, "/spelling");
     setLevel("hard");
-    for (const letter of askedWord()) fireEvent.click(tile(letter));
-    expect(screen.getAllByRole("dialog").map((d) => d.getAttribute("aria-label"))).toEqual(["מדבקה חדשה"]);
-    expect(speech.texts()).toContain(LINES["round-end-sticker"].text);
+    const word = askedWord();
+    // The Word is still being said when the moment opens: Pandi waits for it instead of cutting it off.
+    speech.speaking = true;
+    vi.useFakeTimers();
+    try {
+      for (const letter of word) fireEvent.click(tile(letter));
+      expect(screen.getAllByRole("dialog").map((d) => d.getAttribute("aria-label"))).toEqual(["מדבקה חדשה"]);
+      expect(speech.texts().slice(-1)[0].toUpperCase()).toBe(word);
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(speech.played).toEqual([]);
+      speech.speaking = false;
+      act(() => { vi.advanceTimersByTime(100); });
+      expect(speech.played).toEqual(["round-end-sticker"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
-describe("The wrong-answer peek", () => {
-  it("a wrong Match pair peeks for 2.5s without a word of Pandi's, and the Word is still said", () => {
+describe("Pandi tilting at a wrong answer", () => {
+  it("a wrong Match pair makes him tilt for 2.5s without a word of his, and the Word is still said", () => {
     openDevice(memoryKV(), "/match");
     const english = englishButtons()[0].textContent!;
-    afterDelay(PEEK_MS, () => {
+    afterDelay(REACT_MS, () => {
       fireEvent.click(englishButtons()[0]);
       fireEvent.click(hebrewButtons().find((b) => b.textContent !== hebrewOf(english))!);
       expect(screen.getByText(LINES.wrong.text)).toBeTruthy();
@@ -114,11 +144,11 @@ describe("The wrong-answer peek", () => {
     expect(screen.queryByText(LINES.wrong.text)).toBeNull();
   });
 
-  it("a wrong Math try peeks without speech, but not the try that reveals the answer", async () => {
+  it("a wrong Math try makes him tilt without speech, but not the try that reveals the answer", async () => {
     await guestMathRound();
     const before = speech.texts().length;
     const wrong = rightMathAnswer() + 1;
-    afterDelay(PEEK_MS, () => {
+    afterDelay(REACT_MS, () => {
       mathAnswer(wrong);
       expect(screen.getByText(LINES.wrong.text)).toBeTruthy();
       expect(speech.texts()).toHaveLength(before);
@@ -128,7 +158,7 @@ describe("The wrong-answer peek", () => {
     expect(screen.queryByText(LINES.wrong.text)).toBeNull();
   });
 
-  it("a replayed Math round opens without a peek left from the round before", async () => {
+  it("a replayed Math round opens without a reaction left from the round before", async () => {
     await guestMathRound();
     playMathRound(1);
     fireEvent.click(within(moment()!).getByRole("button", { name: /המשך/ }));
@@ -136,7 +166,7 @@ describe("The wrong-answer peek", () => {
     expect(screen.queryByText(LINES.wrong.text)).toBeNull();
   });
 
-  it("a right Spelling Word right after a wrong letter shows only the cheer, never both peeks", async () => {
+  it("a right Spelling Word right after a wrong letter shows only the cheer, never both", async () => {
     const kv = memoryKV();
     const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
     await joinedDevice(countingFetch(kv), childCode, "/spelling");
@@ -145,16 +175,16 @@ describe("The wrong-answer peek", () => {
     fireEvent.click(tile(word[1]));
     expect(screen.getByText(LINES.wrong.text)).toBeTruthy();
     for (const letter of word) fireEvent.click(tile(letter));
-    expect(screen.getByText(CHEER_BUBBLE)).toBeTruthy();
+    expect(screen.getByText(LINES.cheer.text)).toBeTruthy();
     expect(screen.queryByText(LINES.wrong.text)).toBeNull();
   });
 
-  it("with help, each wrong letter peeks; without help, a wrong letter gives nothing away", async () => {
+  it("with help, each wrong letter makes him tilt; without help, a wrong letter gives nothing away", async () => {
     const kv = memoryKV();
     const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
     await joinedDevice(countingFetch(kv), childCode, "/spelling");
     setLevel("easy");
-    afterDelay(PEEK_MS, () => {
+    afterDelay(REACT_MS, () => {
       fireEvent.click(tile(askedWord()[1]));
       expect(screen.getByText(LINES.wrong.text)).toBeTruthy();
     });
