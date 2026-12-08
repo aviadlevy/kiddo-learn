@@ -300,7 +300,7 @@ The samples were heard on a phone, from a page that put every voice side by side
 |---|---|---|
 | BlueV3 | adam, daniel, david, jonathan, ethan, michael, ariel (corrected phonemes); adam (its own G2P) | Yes (MIT; LibriTTS-R voices CC BY 4.0) |
 | Pocket TTS + Hebrew adapter | omer, javert, michael, marius | Yes (CC BY 4.0; `michael` is from VCTK, CC BY 4.0) |
-| Chatterbox Multilingual | clone of a FLEURS male speaker; default voice (2 lines) | Yes (MIT; FLEURS CC BY 4.0) |
+| Chatterbox Multilingual | clone of a FLEURS male speaker (10 of 15 lines; stopped once the voice was chosen); default voice (2 lines) | Yes (MIT; FLEURS CC BY 4.0) |
 | Kokoro Hebrew, Israwave, phonikud-tts `shaul` and `michael` | 1 each | No: SASPEECH or academic-only licence |
 | QwenTTS-he, Magpie-he | not rendered: a C++ build and 1.7B weights on 8 GB; NeMo and CUDA | — |
 
