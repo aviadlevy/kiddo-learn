@@ -420,6 +420,12 @@ export default function Settings() {
       <p className="mt-10 text-center font-body text-sm text-muted-foreground" dir="rtl">
         ציורי המדבקות: <a href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noreferrer" className="underline" dir="ltr">Fluent Emoji</a> של Microsoft, ברישיון MIT.
       </p>
+      <p className="mt-2 text-center font-body text-sm text-muted-foreground" dir="rtl">
+        הקול של פנדי:{" "}
+        <span dir="ltr">
+          <a href="https://github.com/thewh1teagle/pocket-tts-onnx" target="_blank" rel="noreferrer" className="underline">Pocket TTS</a> (Kyutai) with the Hebrew adapter by thewh1teagle, voice from the VCTK Corpus, CC BY 4.0
+        </span>
+      </p>
     </div>
   );
 }

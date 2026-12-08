@@ -1,0 +1,74 @@
+{
+  "subjects": {
+    "ipa": "mˈa lomdˈim hajˈom, ʔanɡlˈit ʔˈo χeʃbˈon?",
+    "seed": 1
+  },
+  "english": {
+    "ipa": "bˈoʔu nivχˈaʁ misχˈak. ʔanˈi pˈo laʔazˈoʁ!",
+    "seed": 1
+  },
+  "math": {
+    "ipa": "ʔˈejze nosˈe beχeʃbˈon bˈa laχˈem hajˈom?",
+    "seed": 1
+  },
+  "math-round": {
+    "ipa": "kiʁʔˈu ʔˈet hataʁɡˈil, vaʔanˈu lemˈata.",
+    "seed": 1
+  },
+  "clock": {
+    "ipa": "hazˈizu ʔˈet hameχoɡˈim, vetiʃmeʔˈu mˈa haʃaʔˈa.",
+    "seed": 1
+  },
+  "letters": {
+    "ipa": "laχatsˈu ʔˈal ʔˈot kedˈej liʃmˈoa ʔotˈa.",
+    "seed": 1
+  },
+  "vocabulary": {
+    "ipa": "laχatsˈu ʔˈal kaʁtˈis kedˈej leɡalˈot ʔˈet hataʁɡˈum.",
+    "seed": 1
+  },
+  "reading": {
+    "ipa": "kiʁʔˈu ʔˈet hamiʃpˈat vehaʃlˈimu ʔˈet hamilˈa.",
+    "seed": 1
+  },
+  "memory": {
+    "ipa": "hifχˈu klafˈim umitsʔˈu milˈa vetaʁɡˈum.",
+    "seed": 1
+  },
+  "match": {
+    "ipa": "baχaʁˈu milˈa beʔanɡlˈit, veʔˈaz ʔˈet hataʁɡˈum.",
+    "seed": 1
+  },
+  "spelling": {
+    "ipa": "ʔajtˈu ʔˈet hamilˈa beʔanɡlˈit.",
+    "seed": 1
+  },
+  "mock-test-end": {
+    "ipa": "sijˈamtem ʔˈet hamivχˈan! ʔanˈi ɡeʔˈe baχˈem.",
+    "seed": 1
+  },
+  "progress": {
+    "ipa": "hˈine kˈol mˈa ʃelemˈadtem. ʔˈejze jˈofi!",
+    "seed": 1
+  },
+  "greeting": {
+    "ipa": "ʔanˈi samˈeaχ ʃebˈatem!",
+    "seed": 1
+  },
+  "fallback": {
+    "ipa": "ʔanˈi pˈo ʔˈim tsaʁˈiχ ʔotˈi!",
+    "seed": 1
+  },
+  "round-end": {
+    "ipa": "kˈol hakavˈod! sijˈamtem ʔˈet hasˈevev!",
+    "seed": 1
+  },
+  "round-end-sticker": {
+    "ipa": "jˈeʃ! hiʁvˈaχtem madbekˈa χadaʃˈa!",
+    "seed": 1
+  },
+  "wrong": {
+    "ipa": "kimʔˈat! nasˈu ʃˈuv.",
+    "seed": 1
+  }
+}
