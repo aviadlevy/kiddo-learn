@@ -22,6 +22,8 @@ export const SIZE = {
   tab: "h-12 w-12",
   /** Bottom padding of a page under the tab: the tab and its 12px gap from the edge (`bottom-3`). */
   tabPadding: "pb-16",
+  /** Bottom padding of a page under the corner Pandi: him and his 12px gap from the edge (`bottom-3`). */
+  cornerPadding: "pb-24 sm:pb-36",
   /** The end-of-round moment: 224px on phones, 320px from `sm`. */
   roundEnd: "h-56 w-56 sm:h-80 sm:w-80",
   /** Beside the 224px Sticker disc in the end-of-round moment: both fit side by side at 360px. */

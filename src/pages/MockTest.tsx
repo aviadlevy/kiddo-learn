@@ -8,6 +8,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import RoundEndMoment from "@/guide/RoundEndMoment";
+import Guide from "@/guide/Guide";
 
 /** One pass over every Word in the Active List, shuffled and with no help, ending in a score. */
 export default function MockTest() {
@@ -34,6 +35,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
   const [index, setIndex] = useState(0);
   const [wrong, setWrong] = useState<string[]>([]);
   const [finished, setFinished] = useState(false);
+  const [momentDone, setMomentDone] = useState(false);
 
   const word = words[index];
   const isLast = index === words.length - 1;
@@ -74,7 +76,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
             <button onClick={onRestart} className="rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground shadow-md">🔄 שוב</button>
             <Link to="/english" className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">🏠 בית</Link>
           </div>
-          <RoundEndMoment />
+          <RoundEndMoment onClose={() => setMomentDone(true)} />
         </div>
       ) : (
         <>
@@ -86,6 +88,8 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
             nextLabel={isLast ? "🏁 סיום" : "מילה הבאה ◀"} onNext={handleNext} />
         </>
       )}
+      {/* Pandi stays away during the test and appears at its end, once the round's moment is closed, so his bubble isn't hidden under it. */}
+      {momentDone && <Guide mode="corner" />}
     </div>
   );
 }
