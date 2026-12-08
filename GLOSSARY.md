@@ -149,7 +149,7 @@ _Avoid_: hard word, weak word
 ## Rewards
 
 **Sticker**:
-A picture a Child earns for every 25 correct answers, in English (Match, Spelling, Mock Test) or Math, summed over every device they play on. It is revealed full-screen where a round ends (Match's round-complete card, the Math round end, after the Spelling Word, the Mock Test end), never mid-round; one earned in a round the Child left shows on the Subject picker, English Home or the Math hub. Which Sticker comes next follows from the Child's id, so only the count of correct answers is stored. One Sticker on each page of an Album is shiny. A Guest Device, and a Parent Device with no Playing Child, earn none.
+A picture a Child earns for every 25 correct answers, in English (Match, Spelling, Mock Test) or Math, summed over every device they play on. It is revealed inside the end-of-round moment where a round ends (a Match round, a Math round, a right Spelling Word, the Mock Test end), never mid-round; one earned in a round the Child left shows on the Subject picker, English Home or the Math hub. Which Sticker comes next follows from the Child's id, so only the count of correct answers is stored. One Sticker on each page of an Album is shiny. A Guest Device, and a Parent Device with no Playing Child, earn none.
 _Avoid_: reward, badge, prize, coin
 
 **Album**:

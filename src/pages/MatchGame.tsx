@@ -5,7 +5,7 @@ import { useLevelWords } from "@/family/levels";
 import { useDifficulty } from "@/context/DifficultyContext";
 import { getCategoryLabel } from "@/data/learningData";
 import { speak } from "@/lib/speech";
-import { RotateCcw, Trophy, Volume2, Check, X } from "lucide-react";
+import { RotateCcw, Volume2, Check, X } from "lucide-react";
 import ActiveListBanner from "@/components/ActiveListBanner";
 import DifficultySelector from "@/components/DifficultySelector";
 import CollapsibleSection from "@/components/CollapsibleSection";
@@ -233,13 +233,10 @@ function MatchBoard() {
             exit={{ opacity: 0, scale: 0.8 }}
             className="mx-auto mb-8 max-w-md rounded-3xl bg-gradient-to-br from-primary to-accent p-8 text-center shadow-xl"
           >
-            <Trophy className="mx-auto mb-3 h-12 w-12 text-secondary" />
-            <h2 className="mb-2 font-display text-2xl font-bold text-primary-foreground" dir="rtl">
-              כל הכבוד!
-            </h2>
-            <p className="mb-4 font-body text-primary-foreground/80" dir="rtl">
+            {/* The cheering is the end-of-round moment's; this card only leads on. */}
+            <h2 className="mb-4 font-display text-2xl font-bold text-primary-foreground" dir="rtl">
               התאמתם את כל הזוגות!
-            </p>
+            </h2>
             <button
               onClick={handleNextRound}
               className="rounded-xl bg-card px-6 py-3 font-body font-bold text-primary shadow-md transition-transform hover:scale-105"

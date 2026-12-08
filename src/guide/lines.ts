@@ -34,6 +34,9 @@ export const LINES = {
 
 export type LineId = keyof typeof LINES;
 
+/** Shown in the Spelling cheer peek, never spoken, so no voice file and not in LINES. */
+export const CHEER_BUBBLE = "כל הכבוד!";
+
 /** What the greeting's bubble shows before its line: the Child's nickname, never spoken. */
 export const greetingPrefix = (nickname: string) => `היי ${nickname}!`;
 

@@ -39,7 +39,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const [wrong, setWrong] = useState(0);
   /** Right answers so far: each new one replays the ✓ flash, which hides when it has faded. */
   const [rightAnswers, setRightAnswers] = useState(0);
-  /** Wrong tries this round: each one peeks Pandi. */
+  /** Wrong tries this round that leave the answer hidden: each one peeks Pandi. */
   const [wrongTries, setWrongTries] = useState(0);
   const [flashing, setFlashing] = useState(false);
   // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
@@ -58,6 +58,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     setIndex(0);
     setMisses(0);
     setWrong(0);
+    setWrongTries(0); // else the new round's Peek mounts with the old count and peeks before any answer
     setFlashing(false);
   };
 
@@ -87,7 +88,8 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     }
     if (misses === 0) setWrong((w) => w + 1);
     setMisses((m) => m + 1);
-    setWrongTries((n) => n + 1);
+    // Not on the try that reveals the answer: the answer is the feedback then, and a peek could cover it.
+    if (misses + 1 < TRIES) setWrongTries((n) => n + 1);
   };
 
   return (

@@ -19,7 +19,7 @@ interface SpellingRoundProps {
   canHear?: boolean;
   /** The first wrong letter placed in this round. */
   onWrongLetter?(): void;
-  /** Every wrong letter placed with help, whose feedback already shows it wrong. */
+  /** Every wrong letter placed with help, unlike onWrongLetter's first only: its feedback already shows it wrong, so reacting to it gives nothing away. */
   onEachWrongLetter?(): void;
   /** Every slot is filled; `clean` means no wrong letter was ever placed. */
   onComplete(correct: boolean, clean: boolean): void;

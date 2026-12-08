@@ -19,7 +19,7 @@ export function usePreloadNextSticker() {
  * The Playing Child's first unseen Sticker: its disc, its album and the button that pastes it; nothing when none is unseen.
  * `title` heads it, and `beside` stands next to the disc: Pandi's line and Pandi, in the end-of-round moment.
  */
-export function StickerCard({ title = "מדבקה חדשה!", beside }: { title?: string; beside?: ReactNode }) {
+export function StickerCard({ title = "מדבקה חדשה! 🎉", beside }: { title?: string; beside?: ReactNode }) {
   const { stickers, stickerSeen } = useFamily();
   const reduce = useReducedMotion();
   const n = stickers?.unseen[0];
