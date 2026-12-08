@@ -807,6 +807,13 @@ describe("Mock Test Result API", () => {
     expect(Object.keys(await mockTests())).toEqual([listId]);
   });
 
+  it("saves a result taken before the Parent edited the Word List: a total that is no longer its Word count, a wrong Word removed since", async () => {
+    const { api, parentCode, childCode, listId, mockTests } = await setup();
+    await api("PUT", `/api/family/lists/${listId}`, { code: parentCode, body: JSON.stringify({ name: "T", testDate: null, words: ["cat", "dog"] }) });
+    expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: result(listId, 2, 3, ["sun"]) })).status).toBe(204);
+    expect(await mockTests()).toEqual({ [listId]: expect.objectContaining({ score: 2, total: 3, wrong: ["sun"] }) });
+  });
+
   it("rejects a result for a Word List the Family doesn't have", async () => {
     const { api, childCode } = await setup();
     expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: result("zzzzzzzz", 3, 3, []) })).status).toBe(404);
@@ -821,8 +828,6 @@ describe("Mock Test Result API", () => {
     ["wrong Words that don't add up to the total", [1, 3, ["cat"]]],
     ["a blank wrong Word", [2, 3, [" "]]],
     ["wrong Words that aren't a list", [2, 3, "cat"]],
-    ["a total that isn't the list's Word count", [1, 2, ["cat"]]],
-    ["a wrong Word that isn't in the list", [2, 3, ["fish"]]],
   ] as const)("rejects a result with %s", async (_, [score, total, wrong]) => {
     const { api, childCode, listId } = await setup();
     expect((await api("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ listId, score, total, wrong }) })).status).toBe(400);
