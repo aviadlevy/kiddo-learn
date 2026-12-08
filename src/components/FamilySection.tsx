@@ -101,7 +101,7 @@ export default function FamilySection() {
 
   return (
     <section aria-label="משפחה" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
-      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="🫂" /> משפחה</h2>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="👪" /> משפחה</h2>
 
       {error && <p role="alert" className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
 

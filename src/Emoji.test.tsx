@@ -9,6 +9,9 @@ const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? sources(join(dir, e.name)) : /\.(tsx?|json)$/.test(e.name) ? [join(dir, e.name)] : []);
 
+// Fluent Emoji has no family; these stay the system emoji.
+const NO_FLUENT = new Set(["\u{1F46A}", "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}"]);
+
 describe("Fluent 3D emoji", () => {
   afterEach(cleanup);
 
@@ -16,7 +19,7 @@ describe("Fluent 3D emoji", () => {
     const missing = new Set<string>();
     for (const file of sources("src")) {
       for (const [emoji] of readFileSync(file, "utf8").matchAll(new RegExp("\\p{RGI_Emoji}", "gv"))) {
-        if (!emojiArt(emoji)) missing.add(`${emoji} in ${file}`);
+        if (!emojiArt(emoji) && !NO_FLUENT.has(emoji)) missing.add(`${emoji} in ${file}`);
       }
     }
     expect([...missing]).toEqual([]);
