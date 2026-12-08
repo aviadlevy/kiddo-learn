@@ -13,6 +13,9 @@ function readMuted(key: string) {
   }
 }
 
+/** Whether 🔇 is on for this Child (or the device), read now: for speech outside a round, such as Pandi's. */
+export const mathMuted = (childId: string | undefined) => readMuted(muteKey(childId));
+
 /**
  * Whether 🔇 is on for the Playing Child (or the device), and its toggle. Held for the whole round,
  * so it still holds when the device's storage refuses to remember it.

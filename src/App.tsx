@@ -19,6 +19,7 @@ import SpellingGame from "./pages/SpellingGame";
 import MockTest from "./pages/MockTest";
 import Join from "./pages/Join";
 import Progress from "./pages/Progress";
+import Guide from "./guide/Guide";
 
 const NotFound = () => (
   <div className="p-10 text-center font-display text-2xl">
@@ -75,6 +76,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
               <Route path="/join" element={<Join />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            <Guide />
           </div>
         </BrowserRouter>
       </DifficultyProvider>

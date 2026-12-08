@@ -11,8 +11,9 @@ import { MOTION, SIZE } from "./style";
  * The one full-screen moment where a round ends: Pandi cheers and says his line. The round's unseen Stickers are revealed
  * inside it, Pandi beside each, so a round never ends in two full-screen moments. Mount it where the round ends; it closes itself.
  * With `withoutSticker="peek"`, a round that earned no Sticker gets only Pandi's silent cheering peek (lifted above a result's button).
+ * `onClose` runs once the full-screen moment is gone.
  */
-export default function RoundEndMoment({ muted = false, withoutSticker = "moment" }: { muted?: boolean; withoutSticker?: "moment" | "peek" }) {
+export default function RoundEndMoment({ muted = false, withoutSticker = "moment", onClose }: { muted?: boolean; withoutSticker?: "moment" | "peek"; onClose?: () => void }) {
   const { stickers } = useFamily();
   const unseen = !!stickers?.unseen.length;
   // Fixed when the moment opens: pasting the last Sticker closes it rather than turning it into the plain moment.
@@ -23,8 +24,12 @@ export default function RoundEndMoment({ muted = false, withoutSticker = "moment
   useEffect(() => {
     if (!muted && !peekOnly) sayLine(earned ? "round-end-sticker" : "round-end");
   }, []); // said once, when the moment opens
+  const closed = peekOnly || !open || (earned && !unseen);
+  useEffect(() => {
+    if (closed) onClose?.();
+  }, [closed]);
   if (peekOnly) return <Peek count={1} cheer lifted />;
-  if (!open || (earned && !unseen)) return null;
+  if (closed) return null;
 
   if (earned) {
     return (

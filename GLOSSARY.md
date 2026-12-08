@@ -155,3 +155,9 @@ _Avoid_: reward, badge, prize, coin
 **Album**:
 A themed book a Child's Stickers fill in order, in pages of 8: Animals, Knights & Princesses, Food, Space, Ocean, Vehicles. Each holds every Sticker of its theme once, in an order of the Child's own; a full Album opens the next, and the earlier ones stay viewable. Opened from the 📒 card on the Subject picker, English Home and the Math hub, which also shows how many correct answers are left to the next Sticker.
 _Avoid_: collection, book, sticker book
+
+## Guide
+
+**Guide**:
+Pandi (פנדי), the panda who helps the Child in English and Math. He sits in the screen's start-side bottom corner on the hubs (Subject picker, English Home, Math hub, Progress) and shrinks to a small tab during a round. His bubble holds one fixed line for the screen. On a hub and at the Mock Test end it opens by itself on the first visit in a session. After that, and always during a round, it opens on a tap. He speaks only when 🔊 is tapped, and in Math only while Math isn't muted. He is hidden during a Mock Test and appears at its end, and has no off setting.
+_Avoid_: mascot, helper, assistant, character
