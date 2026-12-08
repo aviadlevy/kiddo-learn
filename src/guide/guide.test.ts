@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LINES, greetingPrefix, screenLineId } from "./lines";
 import { MOTION } from "./style";
+import { firstPlace, loadPlace, nearestPlace, placeStyle } from "./place";
 import manifest from "./voice/manifest.json";
 
 const VOICE_FILES = Object.keys(import.meta.glob("./voice/*.m4a", { query: "?url" }));
@@ -42,5 +43,36 @@ describe("Pandi's voice", () => {
 describe("Pandi's motion", () => {
   it.each(Object.entries(MOTION))("%s stands still under reduced motion", (_, classes) => {
     expect(classes).toMatch(/motion-reduce:(animate|transition)-none/);
+  });
+});
+
+describe("Pandi's place", () => {
+  // A 360×740 phone whose nav bar ends at 69px; Pandi is 80px.
+  const at = (left: number, top: number) => nearestPlace({ left, top, width: 80, height: 80 }, 360, 740, 69);
+
+  it("snaps to the nearer side edge, keeping his height", () => {
+    expect(at(20, 81 + 0.5 * (740 - 69 - 24 - 80))).toEqual({ x: 0, y: 0.5 });
+    expect(at(250, 81)).toEqual({ x: 1, y: 0 });
+  });
+
+  it("stays under the nav bar and above the screen's bottom", () => {
+    expect(at(250, 0).y).toBe(0);
+    expect(at(20, 900).y).toBe(1);
+  });
+
+  it("lifted, stands 6.25rem higher, never above the nav bar", () => {
+    expect(placeStyle({ x: 1, y: 0.5 }, 69, false).top).toBe("calc(81px + 0.5 * (100% - 93px))");
+    expect(placeStyle({ x: 1, y: 0.5 }, 69, true).top).toBe("max(81px + 0.5 * (100% - 93px) - 6.25rem, 81px + 0.5 * 10rem)");
+  });
+
+  it("starts a quarter up the start (right) side on phones, in the bottom start corner on wider screens", () => {
+    expect(firstPlace(360)).toEqual({ x: 1, y: 0.75 });
+    expect(firstPlace(1024)).toEqual({ x: 1, y: 1 });
+  });
+
+  it.each(['{"x":0.5,"y":0.2}', '{"x":0,"y":2}', "nonsense", '{"x":1}'])("ignores a saved place that isn't one: %s", (saved) => {
+    localStorage.setItem("guide-place", saved);
+    expect(loadPlace()).toEqual(firstPlace(window.innerWidth));
+    localStorage.clear();
   });
 });
