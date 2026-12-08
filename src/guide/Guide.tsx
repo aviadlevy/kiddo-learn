@@ -12,10 +12,12 @@ import Emoji from "@/components/Emoji";
 export type GuideMode = "corner" | "tab";
 
 const HUBS = /^\/(english|math|progress)?$/;
+/** A hub: the Subject picker, English Home, the Math hub or Progress. */
+export const isHub = (pathname: string) => HUBS.test(pathname);
 const ROUNDS = /^\/(match|spelling|memory|letters|reading|vocabulary|math\/[^/]+)$/;
 
 /** How Pandi shows on a screen: in the corner on hubs, a tab during a round, absent elsewhere (a Mock Test shows him itself, at its end). */
-export const guideMode = (pathname: string): GuideMode | null => (HUBS.test(pathname) ? "corner" : ROUNDS.test(pathname) ? "tab" : null);
+export const guideMode = (pathname: string): GuideMode | null => (isHub(pathname) ? "corner" : ROUNDS.test(pathname) ? "tab" : null);
 
 const BUBBLE_MS = 5000;
 /** A finger that moves this far (px) before the hold is a scroll, not a pick-up. */

@@ -21,6 +21,7 @@ import MockTest from "./pages/MockTest";
 import Join from "./pages/Join";
 import Progress from "./pages/Progress";
 import Guide from "./guide/Guide";
+import NewVersionReload from "./components/NewVersionReload";
 import Emoji from "@/components/Emoji";
 
 const NotFound = () => (
@@ -80,6 +81,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
               <Route path="*" element={<NotFound />} />
             </Routes>
             <Guide />
+            <NewVersionReload />
           </div>
         </BrowserRouter>
       </DifficultyProvider>
