@@ -1,7 +1,47 @@
 import { useEffect, useState } from "react";
 
+const WAIT_STEP_MS = 100;
+// A browser can leave `speaking` stuck on; past this he speaks anyway rather than never.
+const WAIT_MAX_MS = 10_000;
+let pandi: HTMLAudioElement | null = null;
+let waiting: number | undefined;
+
+/** Device speech in progress, or queued to start. */
+const deviceTalking = () => "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+
+/**
+ * Plays Pandi's rendered voice (only sayLine calls it) as the one voice talking: his earlier line stops, and so does
+ * device speech. With `waitForSpeech` (a line he says by himself) it first waits for device speech to finish instead.
+ */
+export function playPandi(audio: HTMLAudioElement, { waitForSpeech = false } = {}) {
+  stopPandi();
+  const started = Date.now();
+  const play = () => {
+    if (waitForSpeech && deviceTalking() && Date.now() - started < WAIT_MAX_MS) {
+      waiting = window.setTimeout(play, WAIT_STEP_MS);
+      return;
+    }
+    waiting = undefined;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    pandi = audio;
+    audio.currentTime = 0;
+    // An iPhone refuses audio not started by a tap: he stays silent then, with no fallback to the device voice.
+    audio.play()?.catch(() => {});
+  };
+  play();
+}
+
+/** Stops Pandi's voice, or his line still waiting to start: a Word is never said over him, and leaving a round silences him. */
+export function stopPandi() {
+  window.clearTimeout(waiting);
+  waiting = undefined;
+  pandi?.pause();
+  pandi = null;
+}
+
 export function speak(text: string, rate = 0.85) {
   if (!("speechSynthesis" in window)) return;
+  stopPandi();
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "en-US";
@@ -18,6 +58,7 @@ export function speak(text: string, rate = 0.85) {
 /** Speak a letter and then its example word, with a clear pause between them */
 export function speakLetterAndWord(letter: string, word: string, rate = 0.8) {
   if (!("speechSynthesis" in window)) return;
+  stopPandi();
   window.speechSynthesis.cancel();
 
   const voices = window.speechSynthesis.getVoices();
@@ -59,6 +100,7 @@ export function hebrewVoice(): SpeechSynthesisVoice | undefined {
 export function speakHebrew(text: string, { queue = false } = {}) {
   const voice = hebrewVoice();
   if (!voice) return;
+  stopPandi();
   if (!queue) window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "he-IL";

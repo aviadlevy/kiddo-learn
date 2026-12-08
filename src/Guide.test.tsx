@@ -69,13 +69,24 @@ describe("Pandi, the Guide", () => {
     expect(await screen.findByText(`${greetingPrefix("Noa")} ${LINES.greeting.text}`)).toBeTruthy();
   });
 
-  it("speaks the line on 🔊 only, and has no 🔊 without a Hebrew voice", () => {
+  it("plays his line's file on 🔊 only, also on a device without a Hebrew voice, cutting device speech", () => {
     openDevice(memoryKV(), "/english");
-    expect(listen()).toBeNull();
-    speech.load([APPLE_HEBREW]);
-    expect(speech.spoken).toEqual([]);
+    expect(speech.played).toEqual([]);
+    const cancels = speech.cancels;
     fireEvent.click(listen()!);
-    expect(speech.texts()).toEqual([LINES.english.text]);
+    expect(speech.played).toEqual(["english"]);
+    expect(speech.cancels).toBe(cancels + 1);
+    expect(speech.spoken).toEqual([]);
+  });
+
+  it("stays silent, without the device voice, when the phone refuses his audio", async () => {
+    speech.voices = [APPLE_HEBREW];
+    speech.playResult = () => Promise.reject(new DOMException("not allowed", "NotAllowedError"));
+    openDevice(memoryKV(), "/english");
+    fireEvent.click(listen()!);
+    await Promise.resolve();
+    expect(speech.played).toEqual(["english"]);
+    expect(speech.spoken).toEqual([]);
   });
 
   it("follows Math's mute in Math", () => {

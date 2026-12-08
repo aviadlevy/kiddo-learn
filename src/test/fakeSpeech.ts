@@ -21,6 +21,14 @@ export class FakeSpeech extends EventTarget {
   getVoices = () => this.voices;
   cancels = 0;
   cancel = () => { this.cancels++; };
+  /** Device speech in progress: an automatic line of Pandi's waits while it's true. */
+  speaking = false;
+  pending = false;
+  /** Pandi's lines played from his files, by line id, in order; and how often his audio was stopped. */
+  played: string[] = [];
+  pauses = 0;
+  /** What his audio's play() returns: an iPhone refusing audio outside a tap rejects it. */
+  playResult = (): Promise<void> => Promise.resolve();
   speak = (u: SpeechSynthesisUtterance) => { this.spoken.push({ text: u.text, lang: u.lang, voice: u.voice }); };
   /** Voices arriving after the page loaded, as browsers announce them. */
   load(voices: SpeechSynthesisVoice[]) {
@@ -39,13 +47,22 @@ class FakeUtterance {
   constructor(public text: string) {}
 }
 
-/** Puts a fresh fake speech API on `window`; call in beforeEach, with `removeFakeSpeech` in afterEach. */
+const media = HTMLMediaElement.prototype;
+const { play, pause } = media;
+
+/** Puts a fresh fake speech API on `window`, and records Pandi's audio; call in beforeEach, with `removeFakeSpeech` in afterEach. */
 export function installFakeSpeech(): FakeSpeech {
   const speech = new FakeSpeech();
   Object.assign(window, { speechSynthesis: speech, SpeechSynthesisUtterance: FakeUtterance });
+  media.play = function (this: HTMLMediaElement) {
+    speech.played.push(this.src.split("/").pop()!.replace(/\.m4a.*$/, ""));
+    return speech.playResult();
+  };
+  media.pause = () => { speech.pauses++; };
   return speech;
 }
 
 export function removeFakeSpeech() {
   delete (window as { speechSynthesis?: unknown }).speechSynthesis;
+  Object.assign(media, { play, pause });
 }

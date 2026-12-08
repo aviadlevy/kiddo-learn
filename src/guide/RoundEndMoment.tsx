@@ -4,7 +4,7 @@ import { FullScreen, StickerCard, usePreloadNextSticker } from "@/stickers/Stick
 import { LINES } from "./lines";
 import Pandi from "./Pandi";
 import Peek from "./Peek";
-import { sayLine } from "./sayLine";
+import { sayLine, stopLine } from "./sayLine";
 import { MOTION, SIZE } from "./style";
 
 /**
@@ -22,7 +22,8 @@ export default function RoundEndMoment({ muted = false, withoutSticker = "moment
   usePreloadNextSticker();
   const peekOnly = !earned && withoutSticker === "peek";
   useEffect(() => {
-    if (!muted && !peekOnly) sayLine(earned ? "round-end-sticker" : "round-end");
+    if (!muted && !peekOnly) sayLine(earned ? "round-end-sticker" : "round-end", { waitForSpeech: true });
+    return stopLine; // leaving the round silences him, as it silences the round's speech
   }, []); // said once, when the moment opens
   const closed = peekOnly || !open || (earned && !unseen);
   useEffect(() => {

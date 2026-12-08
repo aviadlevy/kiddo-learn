@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFamily } from "@/family/FamilyStore";
 import { useDifficulty } from "@/context/DifficultyContext";
@@ -9,6 +9,7 @@ import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import RoundEndMoment from "@/guide/RoundEndMoment";
 import Guide from "@/guide/Guide";
+import { preloadRoundEnd } from "@/guide/sayLine";
 
 /** One pass over every Word in the Active List, shuffled and with no help, ending in a score. */
 export default function MockTest() {
@@ -36,6 +37,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
   const [wrong, setWrong] = useState<string[]>([]);
   const [finished, setFinished] = useState(false);
   const [momentDone, setMomentDone] = useState(false);
+  useEffect(preloadRoundEnd, []);
 
   const word = words[index];
   const isLast = index === words.length - 1;
