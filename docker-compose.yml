@@ -6,6 +6,21 @@ services:
     volumes: ["kiddo_config:/data"]
     restart: unless-stopped
 
+  # Beta: the checked-out branch, built locally, at http://kiddo-beta.internal (Caddy in ~/code/media-stack).
+  # Only with the beta profile, so the real deploy (`docker compose pull && docker compose up -d`) skips it:
+  #   docker compose --profile beta up -d --build kiddo-beta
+  kiddo-beta:
+    profiles: [beta]
+    build: .
+    image: kiddo-learn:beta
+    pull_policy: build
+    container_name: kiddo-beta
+    ports: ["8790:8788"]
+    volumes: ["kiddo_beta:/data"]
+    restart: unless-stopped
+
 volumes:
   # external so `docker compose down -v` never deletes Family data
   kiddo_config: { name: kiddo_config, external: true }
+  # beta test data only
+  kiddo_beta: { name: kiddo_beta }
