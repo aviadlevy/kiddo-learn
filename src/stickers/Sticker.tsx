@@ -1,10 +1,7 @@
 import type { CSSProperties } from "react";
 import { seedOf } from "@/lib/seededRandom";
+import { artOf } from "./art";
 import type { PlacedSticker } from "./stickers";
-
-// Shipped with the app under assets/, so once loaded a picture stays cached and shows offline.
-const ART = import.meta.glob<string>("./art/*.webp", { eager: true, query: "?url", import: "default" });
-const artOf = (id: string) => ART[`./art/${id}.webp`];
 
 /** Loads a sticker's picture ahead, so it shows even if the device is offline when the sticker is earned. */
 export const preloadSticker = (id: string) => { new Image().src = artOf(id); };

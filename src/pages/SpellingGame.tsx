@@ -12,6 +12,7 @@ import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import RoundEndMoment from "@/guide/RoundEndMoment";
 import { tilt } from "@/guide/reaction";
+import Emoji from "@/components/Emoji";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();
@@ -124,7 +125,7 @@ function SpellingBoard() {
           ניקוד: <span className="font-bold text-primary">{score}/{total}</span>
         </p>
         <p className="font-body text-sm text-muted-foreground" dir="rtl">
-          רצף: <span className="font-bold text-primary">{streak} 🔥</span>
+          רצף: <span className="font-bold text-primary">{streak} <Emoji char="🔥" /></span>
         </p>
         <button
           onClick={handleRestart}

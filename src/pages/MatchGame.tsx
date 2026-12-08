@@ -15,6 +15,7 @@ import { PAGE_TITLES } from "@/data/pageTitles";
 import type { Level } from "@/family/rules";
 import RoundEndMoment from "@/guide/RoundEndMoment";
 import { tilt } from "@/guide/reaction";
+import { emojify } from "@/components/Emoji";
 
 const MIN_WORDS = 2;
 /** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
@@ -160,7 +161,7 @@ function MatchBoard() {
         {trickyPractice && <ActiveListBanner />}
         <p className="font-body text-lg text-muted-foreground" dir="rtl">
           {trickyPractice
-            ? `במשחק ההתאמה צריך לפחות ${MIN_WORDS} מילים מאתגרות. לחצו על 🔁 כדי לשחק בכל המילים.`
+            ? emojify(`במשחק ההתאמה צריך לפחות ${MIN_WORDS} מילים מאתגרות. לחצו על 🔁 כדי לשחק בכל המילים.`)
             : `צריך לפחות ${MIN_WORDS} מילים כדי לשחק. בחרו קטגוריה אחרת, או הוסיפו מילים לרשימה הפעילה ב״רשימות מילים״ שבהגדרות.`}
         </p>
       </div>

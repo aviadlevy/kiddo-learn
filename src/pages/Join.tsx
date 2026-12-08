@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
 import { canonicalCode } from "@/family/codes";
+import Emoji from "@/components/Emoji";
 
 /** The code in a /join#<code> fragment, canonical; browsers and share targets may percent-encode it. */
 function codeOf(hash: string) {
@@ -43,7 +44,7 @@ export default function Join() {
       ) : (
         <>
           <p role="alert" className="mb-4 font-bold text-destructive">{message}</p>
-          <Link to="/settings" className="inline-flex min-h-11 items-center px-2 text-primary underline">⚙️ להגדרות</Link>
+          <Link to="/settings" className="inline-flex min-h-11 items-center px-2 text-primary underline"><Emoji char="⚙️" /> להגדרות</Link>
         </>
       )}
     </div>

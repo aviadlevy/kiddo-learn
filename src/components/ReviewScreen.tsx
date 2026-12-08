@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { getCategoryLabel } from "@/data/learningData";
 import type { ReviewRow, ShownRow } from "@/lib/reviewRows";
+import Emoji from "@/components/Emoji";
 
 const ALL = "All";
 const fieldClass = "w-full rounded-xl border border-input bg-background px-4 py-3 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
@@ -19,14 +20,14 @@ function Row({ row, onChange }: { row: ShownRow; onChange(changes: RowChanges): 
         <label className="-m-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center">
           <input type="checkbox" checked={row.ticked} onChange={() => onChange({ ticked: !row.ticked })} aria-label={label} className="h-6 w-6 accent-primary" />
         </label>
-        {!open && <span className="text-2xl">{row.emoji}</span>}
+        {!open && <span className="text-2xl"><Emoji char={row.emoji} /></span>}
         <span className="min-w-0 flex-1">
           <span className="block font-display font-bold text-foreground" dir="ltr">{row.english || "?"}</span>
           {!open && <span className="block text-sm text-muted-foreground">{row.hebrew}</span>}
         </span>
         <span className="text-xs font-bold text-muted-foreground">{row.inBank ? "✓" : "חדשה · לבדוק"}</span>
         {!open && (
-          <button type="button" onClick={() => onChange({ open: true })} aria-label={`עריכת ${label}`} className="min-h-11 min-w-11 rounded-lg px-2 py-1 text-sm">✏️</button>
+          <button type="button" onClick={() => onChange({ open: true })} aria-label={`עריכת ${label}`} className="min-h-11 min-w-11 rounded-lg px-2 py-1 text-sm"><Emoji char="✏️" /></button>
         )}
       </div>
       {open && (

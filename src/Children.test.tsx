@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import { childRow, createFamily, createList, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
+import { textOf, withEmoji } from "./test/textOf";
 
 const childrenSection = () => screen.getByRole("region", { name: "ילדים" });
 
@@ -28,7 +29,7 @@ describe("Parent manages Children", () => {
     const { childCode } = await createFamily(kv);
 
     await addChild("Tom", "🦊");
-    expect(within(childrenSection()).getAllByRole("group").map((g) => g.textContent)).toEqual([
+    expect(within(childrenSection()).getAllByRole("group").map(textOf)).toEqual([
       expect.stringContaining("🧒 Noa"),
       expect.stringContaining("🦊 Tom"),
     ]);
@@ -37,7 +38,7 @@ describe("Parent manages Children", () => {
     const form = within(childrenSection()).getByRole("form", { name: "Tom" });
     fillChild(form, "Tommy", "🐯");
     fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
-    expect((await within(childrenSection()).findByRole("group", { name: "Tommy" })).textContent).toContain("🐯 Tommy");
+    expect(textOf(await within(childrenSection()).findByRole("group", { name: "Tommy" }))).toContain("🐯 Tommy");
 
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
     fireEvent.click(within(childRow("Tommy")).getByRole("button", { name: "הסרה" }));
@@ -108,7 +109,7 @@ describe("Parent manages Children", () => {
     fillChild(form, "Noa", "🐼");
     fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-    expect((await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" })).textContent).toContain("🐼 Noa");
+    expect(textOf(await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" }))).toContain("🐼 Noa");
   });
 
   it("a Play Device has no Children section", async () => {
@@ -160,7 +161,7 @@ describe("Each Child's Active List", () => {
 
     // A Play Device that joins plays as the first Child until another is picked.
     await joinedDevice(kv, childCode, "/english");
-    expect((await screen.findByRole("status", { name: "רשימה פעילה" })).textContent).toBe("📝 מתרגלים: Test (2 מילים)");
+    expect(textOf(await screen.findByRole("status", { name: "רשימה פעילה" }))).toBe("📝 מתרגלים: Test (2 מילים)");
   });
 
   it("refuses a list with too few Words as a Child's Active List, showing why", async () => {
@@ -183,7 +184,7 @@ describe("Each Child's Active List", () => {
     await callApi(kv)("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ childId: children[1].child.id, listId: lists[0].id, score: 1, total: 2, wrong: ["dog"] }) });
 
     reopenApp(kv, "/settings");
-    await waitFor(() => expect(within(childRow("Tom")).getByText(/📊/).textContent).toMatch(/^📊 1\/2 · \d{4}-\d{2}-\d{2} · ❌ Dog$/));
-    expect(within(childRow("Noa")).queryByText(/📊/)).toBeNull();
+    await waitFor(() => expect(textOf(within(childRow("Tom")).getByText(withEmoji(/📊/)))).toMatch(/^📊 1\/2 · \d{4}-\d{2}-\d{2} · ❌ Dog$/));
+    expect(within(childRow("Noa")).queryByText(withEmoji(/📊/))).toBeNull();
   });
 });

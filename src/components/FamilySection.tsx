@@ -4,6 +4,7 @@ import { useFamily } from "@/family/FamilyStore";
 import { familyErrorOf } from "@/family/transport";
 import { ChildFields, newChildDraft } from "./ChildrenSection";
 import GradePicker from "./GradePicker";
+import Emoji, { emojify } from "@/components/Emoji";
 
 const inputClass = "w-full rounded-xl border border-input bg-background px-4 py-2.5 font-body text-foreground outline-none focus:ring-2 focus:ring-ring";
 const buttonClass = "rounded-xl bg-primary px-5 py-2.5 font-body font-bold text-primary-foreground shadow-md disabled:opacity-50";
@@ -62,7 +63,7 @@ function CodeCard({ name, label, code, warning }: { name: "קוד הורה" | "�
 
   return (
     <figure aria-label={name} className="flex flex-col items-center gap-2 rounded-xl bg-accent/50 p-4">
-      <figcaption className="font-display font-bold text-foreground" dir="rtl">{label}</figcaption>
+      <figcaption className="font-display font-bold text-foreground" dir="rtl">{emojify(label)}</figcaption>
       {qr ? <img src={qr} alt={`QR של ${name}`} className="h-44 w-44 rounded-lg bg-white" /> : <div role="img" aria-label={`QR של ${name}`} className="h-44 w-44" />}
       <code dir="ltr" className="select-all break-all text-center font-mono text-sm text-foreground">{code}</code>
       <button
@@ -100,7 +101,7 @@ export default function FamilySection() {
 
   return (
     <section aria-label="משפחה" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
-      <h2 className="mb-3 font-display text-xl font-bold text-foreground">👪 משפחה</h2>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="👪" /> משפחה</h2>
 
       {error && <p role="alert" className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
 
@@ -121,12 +122,12 @@ export default function FamilySection() {
 
       {family.role === "parent" && (
         <>
-          <p className="mb-3 text-muted-foreground">📱 מכשיר הורה · המשפחה של <b className="text-foreground">{family.childNickname}</b></p>
+          <p className="mb-3 text-muted-foreground"><Emoji char="📱" /> מכשיר הורה · המשפחה של <b className="text-foreground">{family.childNickname}</b></p>
           <p className="mb-3 text-sm text-muted-foreground">סרקו את הקוד במצלמה של הטלפון השני, או הקלידו אותו בהגדרות שם.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {family.shareCodes.child
               ? <CodeCard key={family.shareCodes.child} name="קוד משחק" label="🧒 קוד משחק" code={family.shareCodes.child} />
-              : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground">🧒 קוד המשחק מוצג רק במכשיר שיצר את המשפחה</p>}
+              : <p className="rounded-xl bg-accent/50 p-4 text-sm text-muted-foreground"><Emoji char="🧒" /> קוד המשחק מוצג רק במכשיר שיצר את המשפחה</p>}
             {family.shareCodes.parent && <CodeCard key={family.shareCodes.parent} name="קוד הורה" label="👩 קוד הורה" code={family.shareCodes.parent} warning="כל מי שיקבל את הקישור הזה יוכל לשנות את רשימות המילים. לשתף?" />}
           </div>
           <button
@@ -142,7 +143,7 @@ export default function FamilySection() {
       )}
 
       {family.role === "child" && (
-        <p className="text-muted-foreground">📱 המכשיר של {family.childNickname} · אפשר לשחק, ההורים מכינים את המילים</p>
+        <p className="text-muted-foreground"><Emoji char="📱" /> המכשיר של {family.childNickname} · אפשר לשחק, ההורים מכינים את המילים</p>
       )}
 
       {/* A Child playing on a Parent Device can't make it leave the Family. */}

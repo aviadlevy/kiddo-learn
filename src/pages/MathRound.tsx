@@ -12,6 +12,7 @@ import ClockFace, { ROUND_CLOCK } from "@/math/ClockFace";
 import RoundEndMoment from "@/guide/RoundEndMoment";
 import { cheer, tilt } from "@/guide/reaction";
 import { stopLine } from "@/guide/sayLine";
+import Emoji, { emojify } from "@/components/Emoji";
 
 const ROUND_LENGTH = 10;
 /** Wrong tries after which the right answer shows. */
@@ -82,14 +83,14 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
       <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-3 text-center low:py-2 short:max-w-3xl short:flex-row short:gap-6">
         <div className="flex w-full flex-col items-center gap-3 short:flex-1">
           <div className="flex flex-wrap items-baseline justify-center gap-x-3">
-            <h1 className="font-display text-2xl font-bold text-foreground">{topic.emoji} {topic.name}</h1>
+            <h1 className="font-display text-2xl font-bold text-foreground"><Emoji char={topic.emoji} /> {topic.name}</h1>
             <p role="status" aria-label="מספר תרגיל" dir="ltr" className="font-body text-lg text-muted-foreground">{index + 1} / {ROUND_LENGTH}</p>
           </div>
           {exercise.prompt && <p className="font-display text-2xl font-bold text-foreground">{exercise.prompt}</p>}
           {exercise.clock !== undefined && <ClockFace time={exercise.clock} className={ROUND_CLOCK} />}
           <ExerciseDisplay exercise={exercise} />
           <ExerciseSpeech key={index} spoken={exercise.spoken} muted={muted} onToggleMute={toggleMute} />
-          {retrying && <p role="status" aria-label="תשובה שגויה" className="font-display text-2xl font-bold text-destructive">❌ נסו שוב</p>}
+          {retrying && <p role="status" aria-label="תשובה שגויה" className="font-display text-2xl font-bold text-destructive"><Emoji char="❌" /> נסו שוב</p>}
           {revealed && <p className="font-display text-2xl font-bold text-primary">התשובה הנכונה:</p>}
         </div>
         <div className="flex w-full flex-col items-center gap-3 short:flex-1">
@@ -114,12 +115,12 @@ function Summary({ topic, right, muted, onAgain }: { topic: Topic; right: number
   return (
     <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-12 text-center">
       <div role="status" aria-label="סיכום סיבוב" className="flex flex-col items-center gap-2">
-        <p className="text-7xl">{"⭐".repeat(starsFor(right))}</p>
+        <p className="text-7xl">{emojify("⭐".repeat(starsFor(right)))}</p>
         <p className="font-display text-3xl font-bold text-foreground"><span dir="ltr">{right} / {ROUND_LENGTH}</span> נכון בפעם הראשונה</p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={onAgain} className="rounded-2xl bg-primary px-6 py-3 font-display text-xl font-bold text-primary-foreground shadow">🔄 שוב</button>
-        <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow">🏠 חזרה לחשבון</Link>
+        <button type="button" onClick={onAgain} className="rounded-2xl bg-primary px-6 py-3 font-display text-xl font-bold text-primary-foreground shadow"><Emoji char="🔄" /> שוב</button>
+        <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow"><Emoji char="🏠" /> חזרה לחשבון</Link>
       </div>
       <RoundEndMoment muted={muted} />
     </section>

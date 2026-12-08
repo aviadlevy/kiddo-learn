@@ -10,6 +10,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import { useFamily } from "@/family/FamilyStore";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import Emoji from "@/components/Emoji";
 
 const funColors = [
   "bg-fun-pink", "bg-fun-blue", "bg-fun-orange", "bg-fun-green",
@@ -123,7 +124,7 @@ export default function Letters() {
           >
             {letter.upper}
             {showEmojiOnCard && (
-              <span className="text-lg sm:text-xl">{letter.emoji}</span>
+              <span className="text-lg sm:text-xl"><Emoji char={letter.emoji} /></span>
             )}
             {showWordOnCard && (
               <span className="font-body text-[10px] leading-tight sm:text-xs">{letter.word}</span>
@@ -161,7 +162,7 @@ export default function Letters() {
                   {selected.lower}
                 </span>
               </div>
-              {showEmojiInModal && <span className="text-7xl short:text-5xl">{selected.emoji}</span>}
+              {showEmojiInModal && <span className="text-7xl short:text-5xl"><Emoji char={selected.emoji} /></span>}
               {showWordInModal && (
                 <p className="font-display text-3xl font-bold text-foreground">
                   {selected.word}
@@ -173,7 +174,7 @@ export default function Letters() {
                 className="flex items-center gap-2 rounded-full bg-fun-blue px-5 py-2.5 font-body font-bold text-card shadow-md transition-transform hover:scale-105"
               >
                 <Volume2 className="h-5 w-5" />
-                השמעה 🔊
+                השמעה <Emoji char="🔊" />
               </button>
 
               {/* Left to right like the alphabet: ◀ goes back towards A, ▶ on towards Z. */}

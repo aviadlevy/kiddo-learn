@@ -6,6 +6,7 @@ import { isPlainObject } from "@/lib/isPlainObject";
 import { photoRows } from "@/lib/photoRows";
 import { addRows, changeRow, ReviewRow, reviewSave, shownRows, startRows } from "@/lib/reviewRows";
 import ReviewScreen from "./ReviewScreen";
+import Emoji, { emojify } from "@/components/Emoji";
 
 /** A list being made or edited, kept on the device so it survives a phone reloading the page in the background. */
 interface Draft {
@@ -109,7 +110,7 @@ function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draf
 
   return (
     <div className="flex flex-col gap-4">
-      <h3 className="font-display text-lg font-bold text-foreground">{list ? "✏️ עריכת רשימה" : "➕ רשימה חדשה"}</h3>
+      <h3 className="font-display text-lg font-bold text-foreground">{emojify(list ? "✏️ עריכת רשימה" : "➕ רשימה חדשה")}</h3>
       {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
@@ -130,11 +131,11 @@ function WordListEditor({ list, draft, onDone }: { list?: WordList; draft?: Draf
         <button onClick={addTyped} disabled={!typed.trim()} className={smallButton}>הוספה לרשימה</button>
         {/* Photos are read on this device and never uploaded. */}
         <label className={`cursor-pointer ${smallButton} ${reading ? "pointer-events-none opacity-50" : ""}`}>
-          📷 צילום
+          <Emoji char="📷" /> צילום
           <input type="file" accept="image/*" capture="environment" disabled={reading} onChange={(e) => readPhotoFiles(e.target)} className="sr-only" />
         </label>
         <label className={`cursor-pointer ${smallButton} ${reading ? "pointer-events-none opacity-50" : ""}`}>
-          🖼️ מהגלריה
+          <Emoji char="🖼️" /> מהגלריה
           <input type="file" accept="image/*" multiple disabled={reading} onChange={(e) => readPhotoFiles(e.target)} className="sr-only" />
         </label>
         {reading && <span role="status" className="text-sm font-semibold text-muted-foreground">קוראים את התמונה…</span>}
@@ -155,7 +156,7 @@ function ListRow({ name, detail, busy, onEdit, onDelete }: { name: string; detai
     <div role="group" aria-label={name} className="flex flex-wrap items-center gap-2 rounded-xl bg-accent/50 px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-display font-bold text-foreground">{name}</p>
-        <p className="text-sm text-muted-foreground">{detail}</p>
+        <p className="text-sm text-muted-foreground">{emojify(detail)}</p>
       </div>
       <button onClick={onEdit} disabled={busy} className={smallButton}>עריכה</button>
       <button onClick={onDelete} disabled={busy} className={`${smallButton} text-destructive`}>מחיקה</button>
@@ -204,7 +205,7 @@ export default function WordListsSection() {
 
   return (
     <section aria-label="רשימות מילים" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
-      <h2 className="mb-3 font-display text-xl font-bold text-foreground">📝 רשימות מילים</h2>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="📝" /> רשימות מילים</h2>
 
       {family.role === "guest" && <p className="text-muted-foreground">צרו משפחה או הצטרפו עם קוד כדי להכין רשימות מילים למבחן.</p>}
 
@@ -222,7 +223,7 @@ export default function WordListsSection() {
               onEdit={() => setEditing(list)} onDelete={() => remove(list)} />
           ))}
           <button onClick={() => { setError(null); setEditing("new"); }}
-            className="mt-2 rounded-2xl border-2 border-dashed border-primary/30 p-4 font-bold text-primary">➕ רשימה חדשה</button>
+            className="mt-2 rounded-2xl border-2 border-dashed border-primary/30 p-4 font-bold text-primary"><Emoji char="➕" /> רשימה חדשה</button>
         </div>
       )}
     </section>

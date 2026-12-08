@@ -4,6 +4,7 @@ import App from "@/App";
 import { createDeviceTransport } from "@/family/transport";
 import { fakeFetch, memoryKV } from "../server/testServer";
 import { openDevice, reopenApp } from "./test/familyApp";
+import { textOf } from "./test/textOf";
 
 const tile = (upper: string) => screen.getByRole("button", { name: new RegExp(`^${upper}`) });
 const popup = () => screen.queryByRole("dialog");
@@ -21,7 +22,7 @@ describe("The Letters pop-up is a dialog", () => {
     openDevice(memoryKV(), "/letters");
     const dialog = openLetter("B");
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(within(dialog).getAllByRole("button").map((b) => b.textContent!.trim())).toEqual(["השמעה 🔊", "◀ הקודם", "✕ סגירה", "הבא ▶"]);
+    expect(within(dialog).getAllByRole("button").map((b) => textOf(b).trim())).toEqual(["השמעה 🔊", "◀ הקודם", "✕ סגירה", "הבא ▶"]);
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "✕ סגירה" }));
   });
 

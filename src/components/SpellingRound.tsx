@@ -5,6 +5,7 @@ import type { VocabWord } from "@/data/learningData";
 import { speak } from "@/lib/speech";
 import Clue from "./Clue";
 import { shuffleArray } from "@/lib/shuffle";
+import Emoji, { emojify } from "@/components/Emoji";
 
 /** A phrase's space is a fixed gap; every other slot starts empty. */
 const GAP = " ";
@@ -298,7 +299,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
                 : "bg-destructive/20 border-2 border-destructive"
             }`}
           >
-            {showResult === "wrong" && <p className="mb-1 font-display text-3xl">😕</p>}
+            {showResult === "wrong" && <p className="mb-1 font-display text-3xl"><Emoji char="😕" /></p>}
             <p
               className={`mb-1 font-display text-xl font-bold ${
                 showResult === "correct" ? "text-fun-green" : "text-destructive"
@@ -316,7 +317,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
               onClick={onNext}
               className="rounded-xl bg-primary px-6 py-3 font-body font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
             >
-              <span dir="rtl">{nextLabel}</span>
+              <span dir="rtl">{emojify(nextLabel)}</span>
             </button>
           </motion.div>
         )}

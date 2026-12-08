@@ -3,6 +3,7 @@ import { act, cleanup, screen, fireEvent, within, waitFor } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { afterDelay, createFamily, joinedDevice, pickList, reopenApp } from "./test/familyApp";
+import { textOf, withEmoji } from "./test/textOf";
 
 type Read = { children: { child: { id: string }; progress: Record<string, number>; activity: Record<string, unknown> }[]; lists: { id: string; name: string }[] };
 
@@ -48,7 +49,7 @@ describe("A Child plays on a Parent Device", () => {
     expect(screen.queryByText(/שלום Noa/)).toBeNull();
 
     await playAs("Noa");
-    expect(await screen.findByText(/שלום Noa 🧒!/)).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
 
     reopenApp(kv, "/match");
     await wrongPair("Dog", "חתול");
@@ -178,7 +179,7 @@ describe("A Child plays on a Parent Device", () => {
 
     await playAs("Noa");
     await pickList("Space");
-    await waitFor(() => expect(screen.getByRole("status", { name: "רשימה פעילה" }).textContent).toBe("📝 מתרגלים: Space (2 מילים)"));
+    await waitFor(() => expect(textOf(screen.getByRole("status", { name: "רשימה פעילה" }))).toBe("📝 מתרגלים: Space (2 מילים)"));
     reopenApp(kv, "/vocabulary");
     expect(screen.getByText("Sun")).toBeTruthy();
     expect(screen.queryByText("Dog")).toBeNull();
@@ -197,7 +198,7 @@ describe("A Child plays on a Parent Device", () => {
     await callApi(kv)("DELETE", `/api/family/children/${tomId}`, { code: parentCode });
     reopenApp(kv, "/settings");
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
-    expect(within(asked).getAllByRole("button").map((b) => b.textContent)).toEqual(["🧒 Noa", expect.stringContaining("הורה")]);
+    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Noa", expect.stringContaining("הורה")]);
     expect(parentChoice().getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("region", { name: "ילדים" })).toBeNull();
 

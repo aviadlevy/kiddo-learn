@@ -8,6 +8,7 @@ import { Trend, daysUntil, lastDays, nextTestList, playedOn, problemWords, summa
 import { topicById } from "@/math/catalogue";
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
 import type { VocabWord } from "@/data/learningData";
+import Emoji, { emojify } from "@/components/Emoji";
 
 const card = "mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-5 shadow-md";
 const TREND: Record<Trend, { arrow: string; label: string }> = {
@@ -40,7 +41,7 @@ function ActivitySection({ activity, today }: { activity: Record<string, DailyAc
   const week = summaryOf(activity, days.slice(-7));
   return (
     <section aria-label="פעילות" className={card}>
-      <h2 className="mb-3 font-display text-xl font-bold text-foreground">📅 פעילות</h2>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="📅" /> פעילות</h2>
       {!days.some((d) => playedOn(activity[d])) ? (
         <p className="text-muted-foreground">עוד לא שיחקו ב-14 הימים האחרונים.</p>
       ) : (
@@ -61,14 +62,14 @@ function ActivitySection({ activity, today }: { activity: Record<string, DailyAc
             {week.answers > 0 ? `השבוע: ${week.answers} תשובות · ${percent(week.correct, week.answers)} נכונות` : "השבוע: אין תשובות באנגלית"}
           </p>
           {week.topGames.length > 0 && (
-            <p className="text-foreground">{`משחקים מובילים: ${week.topGames.map(([game, n]) => `${GAME_NAMES[game]} ×${n}`).join(" · ")}`}</p>
+            <p className="text-foreground">{emojify(`משחקים מובילים: ${week.topGames.map(([game, n]) => `${GAME_NAMES[game]} ×${n}`).join(" · ")}`)}</p>
           )}
-          {week.mainLevel && <p className="text-foreground">{`רמה עיקרית: ${levelName(week.mainLevel)}`}</p>}
+          {week.mainLevel && <p className="text-foreground">{emojify(`רמה עיקרית: ${levelName(week.mainLevel)}`)}</p>}
           {week.levels.length > 0 && (
             <ul aria-label="דיוק לפי רמה" className="mt-1 flex flex-wrap gap-2">
               {week.levels.map(([level, l]) => (
                 <li key={level} className="rounded-full bg-accent px-3 py-1 text-sm font-semibold">
-                  {`${levelName(level)}: ${percent(l.correct, l.answers)} (${l.correct}/${l.answers})`}
+                  {emojify(`${levelName(level)}: ${percent(l.correct, l.answers)} (${l.correct}/${l.answers})`)}
                 </li>
               ))}
             </ul>
@@ -89,9 +90,9 @@ function ProblemWordsSection({ activity, today, byKey, isTricky }: {
   const problems = problemWords(activity, lastDays(today, 30));
   return (
     <section aria-label="מילים בעייתיות" className={card}>
-      <h2 className="mb-3 font-display text-xl font-bold text-foreground">⚠️ מילים בעייתיות</h2>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="⚠️" /> מילים בעייתיות</h2>
       {problems.length === 0 ? (
-        <p className="text-muted-foreground">אין טעויות ב-30 הימים האחרונים 🎉</p>
+        <p className="text-muted-foreground">אין טעויות ב-30 הימים האחרונים <Emoji char="🎉" /></p>
       ) : (
         <ol className="flex flex-col gap-2">
           {problems.map(([key, mistakes]) => {
@@ -101,7 +102,7 @@ function ProblemWordsSection({ activity, today, byKey, isTricky }: {
               <li key={key} className="flex items-center gap-3 rounded-xl bg-accent/50 px-4 py-2">
                 <span className="min-w-0 flex-1 font-semibold" dir="ltr">{word ? `${word.english} · ${word.hebrew}` : key}</span>
                 <span className="font-semibold" dir="ltr" title="טעויות">{`×${mistakes}`}</span>
-                {isTricky(key) && <span role="img" aria-label="מאתגרת עכשיו" title="מאתגרת עכשיו">🔁</span>}
+                {isTricky(key) && <span role="img" aria-label="מאתגרת עכשיו" title="מאתגרת עכשיו"><Emoji char="🔁" /></span>}
               </li>
             );
           })}
@@ -116,7 +117,7 @@ function MathSection({ activity, today }: { activity: Record<string, DailyActivi
   const topics = topicSummaries(activity, lastDays(today, 30));
   return (
     <section aria-label="חשבון" className={card}>
-      <h2 className="mb-3 font-display text-xl font-bold text-foreground">🔢 חשבון</h2>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="🔢" /> חשבון</h2>
       {topics.length === 0 ? (
         <p className="text-muted-foreground">עוד לא תרגלו חשבון ב-30 הימים האחרונים.</p>
       ) : (
@@ -125,7 +126,7 @@ function MathSection({ activity, today }: { activity: Record<string, DailyActivi
             const topic = topicById(id);
             return (
               <li key={id} className="rounded-xl bg-accent/50 px-4 py-2 font-semibold">
-                {`${topic ? `${topic.emoji} ${topic.name}` : id}: ${t.answers} תשובות · ${percent(t.correct, t.answers)} נכונות · ${t.rounds} סיבובים`}
+                {emojify(`${topic ? `${topic.emoji} ${topic.name}` : id}: ${t.answers} תשובות · ${percent(t.correct, t.answers)} נכונות · ${t.rounds} סיבובים`)}
               </li>
             );
           })}
@@ -183,7 +184,7 @@ export default function Progress() {
 
   return (
     <div className="container mx-auto px-4 py-8" dir="rtl">
-      <h1 className="mb-6 text-center font-display text-4xl font-bold text-foreground">📈 התקדמות</h1>
+      <h1 className="mb-6 text-center font-display text-4xl font-bold text-foreground"><Emoji char="📈" /> התקדמות</h1>
 
       {childStates.length > 1 && (
         <div role="radiogroup" aria-label="ילד/ה" className="mx-auto mb-6 flex max-w-2xl flex-wrap justify-center gap-2">
@@ -191,7 +192,7 @@ export default function Progress() {
             <button key={child.id} type="button" role="radio" aria-checked={child.id === shown.child.id}
               onClick={() => setChosenId(child.id)}
               className={`min-h-11 rounded-full px-4 py-2 font-display font-bold ${child.id === shown.child.id ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-sm hover:bg-muted"}`}>
-              {`${child.emoji} ${child.nickname}`}
+              <Emoji char={child.emoji} />{` ${child.nickname}`}
             </button>
           ))}
         </div>
@@ -200,25 +201,25 @@ export default function Progress() {
       <section aria-label="אנגלית">
       {empty && (
         <p className={`${card} text-center text-muted-foreground`}>
-          עוד אין נתונים. הכינו רשימת מילים בהגדרות, וכאן תופיע ההתקדמות של {shown.child.nickname}. 🌱
+          עוד אין נתונים. הכינו רשימת מילים בהגדרות, וכאן תופיע ההתקדמות של {shown.child.nickname}. <Emoji char="🌱" />
         </p>
       )}
 
       {next && (
         <section aria-label="המבחן הבא" className={card}>
-          <h2 className="font-display text-xl font-bold text-foreground">🎯 המבחן הבא: {next.name}</h2>
+          <h2 className="font-display text-xl font-bold text-foreground"><Emoji char="🎯" /> המבחן הבא: {next.name}</h2>
           <p className="mb-3 font-bold text-primary">{daysLeft(daysUntil(next.testDate!, today))}</p>
           {nextHistory.length > 0 ? <ScoreChart history={nextHistory} /> : <p className="text-muted-foreground">{NO_MOCK_TEST}</p>}
-          <h3 className="mt-3 font-display font-bold text-foreground">🔁 מילים מאתגרות</h3>
+          <h3 className="mt-3 font-display font-bold text-foreground"><Emoji char="🔁" /> מילים מאתגרות</h3>
           {nextTricky.length > 0
             ? <ul className="flex flex-wrap gap-2" dir="ltr">{nextTricky.map((w) => <li key={w} className="rounded-full bg-accent px-3 py-1 font-semibold">{w}</li>)}</ul>
-            : <p className="text-muted-foreground">אין מילים מאתגרות 🎉</p>}
+            : <p className="text-muted-foreground">אין מילים מאתגרות <Emoji char="🎉" /></p>}
         </section>
       )}
 
       {wordLists.length > 0 && (
         <section aria-label="כל רשימות המילים" className={card}>
-          <h2 className="mb-3 font-display text-xl font-bold text-foreground">📝 כל הרשימות</h2>
+          <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="📝" /> כל הרשימות</h2>
           <div className="flex flex-col gap-2">
             {wordLists.map((list) => {
               const history = historyOf(list);
@@ -227,10 +228,10 @@ export default function Progress() {
                 <div key={list.id} role="group" aria-label={list.name} className="flex flex-wrap items-center gap-3 rounded-xl bg-accent/50 px-4 py-3">
                   <p className="min-w-0 flex-1 font-display font-bold text-foreground">{list.name}</p>
                   {history.length > 0
-                    ? <span className="font-semibold" dir="ltr">{`📊 ${scoreOf(history[history.length - 1])}`}</span>
+                    ? <span className="font-semibold" dir="ltr"><Emoji char="📊" />{` ${scoreOf(history[history.length - 1])}`}</span>
                     : <span className="text-sm text-muted-foreground">{NO_MOCK_TEST}</span>}
-                  {trend && <span role="img" aria-label={TREND[trend].label}>{TREND[trend].arrow}</span>}
-                  <span className="font-semibold" dir="ltr">{`🔁 ${trickyIn(list).length}`}</span>
+                  {trend && <span role="img" aria-label={TREND[trend].label}><Emoji char={TREND[trend].arrow} /></span>}
+                  <span className="font-semibold" dir="ltr"><Emoji char="🔁" />{` ${trickyIn(list).length}`}</span>
                 </div>
               );
             })}

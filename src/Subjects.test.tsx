@@ -2,10 +2,11 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen, fireEvent, within } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import { createFamily, joinedDevice, openDevice, reopenApp } from "./test/familyApp";
+import { textOf, withEmoji } from "./test/textOf";
 
 const subjectCard = (name: RegExp) => screen.getByRole("link", { name });
-const navLinks = () => within(screen.getByRole("navigation")).queryAllByRole("link").map((l) => l.textContent);
-const navButtons = () => within(screen.getByRole("navigation")).queryAllByRole("button").map((b) => b.textContent);
+const navLinks = () => within(screen.getByRole("navigation")).queryAllByRole("link").map(textOf);
+const navButtons = () => within(screen.getByRole("navigation")).queryAllByRole("button").map(textOf);
 /** Opens a nav bar dropdown and returns its activities. */
 function dropdown(label: string) {
   fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: label }));
@@ -24,7 +25,7 @@ describe("Subjects", () => {
     fireEvent.click(within(await screen.findByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Noa/ }));
 
     reopenApp(kv, "/");
-    expect(await screen.findByText(/שלום Noa 🧒!/)).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
     expect(subjectCard(/English/)).toBeTruthy();
     expect(subjectCard(/Math/)).toBeTruthy();
     // The picker has no English activities of its own.
@@ -32,14 +33,14 @@ describe("Subjects", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "לא את/ה?" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Tom/ }));
-    expect(await screen.findByText(/שלום Tom 🦊!/)).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Tom 🦊!/))).toBeTruthy();
   });
 
   it("the English card opens the English hub, and the logo leads back to the picker", async () => {
     openDevice(memoryKV(), "/");
     fireEvent.click(subjectCard(/English/));
     expect(window.location.pathname).toBe("/english");
-    expect(await screen.findByText("📘 למידה", { selector: "h2" })).toBeTruthy();
+    expect(await screen.findByText(withEmoji("📘 למידה"), { selector: "h2" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Memory Game/ })).toBeTruthy();
 
     fireEvent.click(logo());

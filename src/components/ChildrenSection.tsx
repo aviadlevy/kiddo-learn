@@ -5,6 +5,7 @@ import { childById } from "@/family/children";
 import { MAX_CHILDREN } from "@/family/rules";
 import { mockTestLine } from "./WordListsSection";
 import GradePicker, { gradeLabel } from "./GradePicker";
+import Emoji, { emojify } from "@/components/Emoji";
 
 /** The emoji a Parent picks from for a Child; the first is the default. */
 const CHILD_EMOJI = [DEFAULT_CHILD_EMOJI, "🦊", "🐼", "🐯", "🦁", "🐨", "🐸", "🐵", "🐰", "🐻", "🦄", "🐙", "🐬", "🦖", "🐢", "🐝"];
@@ -27,7 +28,7 @@ export function ChildFields({ id, label, draft, onChange }: { id: string; label:
           <button key={emoji} type="button" role="radio" aria-checked={draft.emoji === emoji} aria-label={emoji}
             onClick={() => onChange({ ...draft, emoji })}
             className={`min-h-11 min-w-11 shrink-0 rounded-lg p-1.5 text-2xl ${draft.emoji === emoji ? "bg-primary/20 ring-2 ring-primary" : "hover:bg-muted"}`}>
-            {emoji}
+            <Emoji char={emoji} />
           </button>
         ))}
       </div>
@@ -88,7 +89,7 @@ export default function ChildrenSection() {
 
   return (
     <section aria-label="ילדים" className="mx-auto mb-8 max-w-2xl rounded-2xl bg-card p-5 shadow-md" dir="rtl">
-      <h2 className="mb-3 font-display text-xl font-bold text-foreground">🧒 ילדים</h2>
+      <h2 className="mb-3 font-display text-xl font-bold text-foreground"><Emoji char="🧒" /> ילדים</h2>
       {error && <p role="alert" className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm font-bold text-destructive">{error}</p>}
       <div className="flex flex-col gap-2">
         {children.map((child) => editing === child.id
@@ -96,7 +97,7 @@ export default function ChildrenSection() {
               onSave={(draft) => run(() => updateChild(child.id, draft))} />
           : (
             <div key={child.id} role="group" aria-label={child.nickname} className="flex flex-wrap items-center gap-2 rounded-xl bg-accent/50 px-4 py-3">
-              <p className="min-w-0 flex-1 font-display text-lg font-bold text-foreground">{child.emoji} {child.nickname}{child.grade && <span className="ms-2 text-sm text-muted-foreground">{gradeLabel(child.grade)}</span>}</p>
+              <p className="min-w-0 flex-1 font-display text-lg font-bold text-foreground"><Emoji char={child.emoji} /> {child.nickname}{child.grade && <span className="ms-2 text-sm text-muted-foreground">{gradeLabel(child.grade)}</span>}</p>
               <button onClick={() => { setError(null); setEditing(child.id); }} disabled={busy} className={smallButton}>עריכה</button>
               {/* A Family always has a Child to play. */}
               {children.length > 1 && <button onClick={() => remove(child)} disabled={busy} className={`${smallButton} text-destructive`}>הסרה</button>}
@@ -110,10 +111,10 @@ export default function ChildrenSection() {
                 <label className="flex min-h-11 items-center gap-2 text-sm font-bold text-foreground">
                   <input type="checkbox" checked={child.listLocked} disabled={busy} className="h-6 w-6"
                     onChange={(e) => run(() => setActiveList(child.id, child.activeListId, e.target.checked))} />
-                  🔒 נעילת הרשימה הפעילה
+                  <Emoji char="🔒" /> נעילת הרשימה הפעילה
                 </label>
               </div>
-              {latestMockTest(child) && <p className="w-full text-sm font-semibold text-foreground" dir="ltr">{latestMockTest(child)}</p>}
+              {latestMockTest(child) && <p className="w-full text-sm font-semibold text-foreground" dir="ltr">{emojify(latestMockTest(child)!)}</p>}
             </div>
           ))}
         {editing === "new" && (
@@ -121,7 +122,7 @@ export default function ChildrenSection() {
         )}
         {editing !== "new" && children.length < MAX_CHILDREN && (
           <button onClick={() => { setError(null); setEditing("new"); }}
-            className="mt-2 rounded-2xl border-2 border-dashed border-primary/30 p-4 font-bold text-primary">➕ הוספת ילד/ה</button>
+            className="mt-2 rounded-2xl border-2 border-dashed border-primary/30 p-4 font-bold text-primary"><Emoji char="➕" /> הוספת ילד/ה</button>
         )}
       </div>
     </section>

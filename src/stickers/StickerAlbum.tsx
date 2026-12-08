@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import Sticker from "./Sticker";
 import { ALBUMS, CORRECT_PER_STICKER, PAGE_SIZE, TOTAL_STICKERS, albumStart, stickerAt, stickersFor } from "./stickers";
+import Emoji from "@/components/Emoji";
 
 /** The 📒 card on the Subject picker, English Home and the Math hub: the Playing Child's progress to their next Sticker, opening their album; nothing where no Child is playing. */
 export default function StickerAlbum() {
@@ -14,7 +15,7 @@ export default function StickerAlbum() {
     <>
       <button type="button" onClick={() => setOpen(true)} dir="rtl"
         className="mx-auto mb-10 flex w-full max-w-md items-center gap-4 rounded-3xl bg-fun-orange p-5 text-start shadow-lg transition-transform hover:scale-105">
-        <span className="text-6xl" aria-hidden>📒</span>
+        <span className="text-6xl" aria-hidden><Emoji char="📒" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-2xl font-bold">האלבום שלי</span>
           <span className="block font-body text-lg">{count === 1 ? "מדבקה אחת" : `${count} מדבקות`}</span>
@@ -60,12 +61,12 @@ function AlbumPages({ childId, count, onClose }: { childId: string; count: numbe
             {ALBUMS.slice(0, opened).map((a, i) => (
               <button key={a.id} type="button" aria-pressed={i === album} onClick={() => showAlbum(i)}
                 className={`min-h-11 rounded-full px-3 font-body font-semibold ${i === album ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                {a.cover} {a.name}
+                <Emoji char={a.cover} /> {a.name}
               </button>
             ))}
           </div>
         )}
-        <h2 className="mb-1 font-display text-3xl font-bold text-foreground">{ALBUMS[album].cover} אלבום ה{ALBUMS[album].name}</h2>
+        <h2 className="mb-1 font-display text-3xl font-bold text-foreground"><Emoji char={ALBUMS[album].cover} /> אלבום ה{ALBUMS[album].name}</h2>
         <p className="mb-4 font-body text-muted-foreground">{have} מתוך {size} · עמוד {page + 1} מתוך {pages}</p>
         <div role="list" aria-label="עמוד באלבום" className="grid grid-cols-4 gap-3">
           {slots.map((slot) => (

@@ -9,6 +9,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import { useFamily } from "@/family/FamilyStore";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import Emoji, { emojify } from "@/components/Emoji";
 
 // Distractors come only from the sentence's own authored options, so none of them fits it.
 function getOptions(sentence: typeof readingSentences[0], count: number): string[] {
@@ -91,12 +92,12 @@ export default function Reading() {
           animate={{ scale: 1 }}
           className="flex flex-col items-center gap-6 rounded-3xl bg-card p-12 shadow-xl"
         >
-          <span className="text-8xl">🎉</span>
+          <span className="text-8xl"><Emoji char="🎉" /></span>
           <h2 className="font-display text-4xl font-bold text-foreground">
             !כל הכבוד
           </h2>
           <p className="font-body text-2xl text-muted-foreground" dir="rtl">
-            ניקוד: <span dir="ltr">{score} / {shuffledSentences.length}</span> ⭐
+            ניקוד: <span dir="ltr">{score} / {shuffledSentences.length}</span> <Emoji char="⭐" />
           </p>
           <div className="flex gap-2">
             {Array.from({ length: score }).map((_, i) => (
@@ -107,7 +108,7 @@ export default function Reading() {
                 transition={{ delay: i * 0.1 }}
                 className="text-3xl"
               >
-                ⭐
+                <Emoji char="⭐" />
               </motion.span>
             ))}
           </div>
@@ -115,7 +116,7 @@ export default function Reading() {
             onClick={handleRestart}
             className="rounded-xl bg-primary px-8 py-3 font-display text-xl font-bold text-primary-foreground shadow-md transition-transform hover:scale-105"
           >
-            🔄 נסו שוב
+            <Emoji char="🔄" /> נסו שוב
           </button>
         </motion.div>
       </div>
@@ -132,7 +133,7 @@ export default function Reading() {
       <DifficultySelector />
 
       <div className="mb-4 text-center font-body text-sm text-muted-foreground">
-        {current + 1} / {shuffledSentences.length} &nbsp; | &nbsp; ⭐ {score}
+        {current + 1} / {shuffledSentences.length} &nbsp; | &nbsp; <Emoji char="⭐" /> {score}
       </div>
 
       <AnimatePresence mode="wait">
@@ -228,7 +229,7 @@ export default function Reading() {
                 className="mt-6 flex flex-col items-center gap-3"
               >
                 <p className={`font-display text-xl font-bold ${isCorrect ? "text-fun-green" : "text-destructive"}`}>
-                  {isCorrect ? "!🎉 מצוין" : `❌ התשובה הנכונה: ${sentence.missingWord}`}
+                  {emojify(isCorrect ? "!🎉 מצוין" : `❌ התשובה הנכונה: ${sentence.missingWord}`)}
                 </p>
                 <button
                   onClick={handleNext}

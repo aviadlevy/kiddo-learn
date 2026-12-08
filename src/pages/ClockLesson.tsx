@@ -8,6 +8,7 @@ import { CLOCK_LESSON_ID, hasClockLesson } from "@/math/catalogue";
 import { useMathGrade } from "@/math/useMathGrade";
 import { BackToMathHub } from "@/math/backToMathHub";
 import { useFamily } from "@/family/FamilyStore";
+import Emoji from "@/components/Emoji";
 
 /** The Clock Lesson at /math/clock: the Child moves the hands and sees and hears the time. No right or wrong answers. Back to the hub when the playing Grade has none. */
 export default function ClockLesson() {
@@ -42,12 +43,12 @@ function Lesson() {
 
   return (
     <section aria-label="שיעור השעון" dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-8 text-center">
-      <h1 className="font-display text-3xl font-bold text-foreground">🕰️ השעון</h1>
+      <h1 className="font-display text-3xl font-bold text-foreground"><Emoji char="🕰️" /> השעון</h1>
       <p className="font-body text-lg text-muted-foreground">הזיזו את המחוגים</p>
       {hasVoice && <MuteSwitch muted={muted} onToggle={() => { window.clearTimeout(saying.current); toggleMute(); }} />}
       <ClockFace time={time} onChange={move} />
       <p role="status" aria-label="שעה" dir="ltr" className="font-display text-6xl font-bold text-primary">{formatTime(time)}</p>
-      <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow">🏠 חזרה לחשבון</Link>
+      <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow"><Emoji char="🏠" /> חזרה לחשבון</Link>
     </section>
   );
 }

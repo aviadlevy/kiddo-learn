@@ -6,6 +6,7 @@ import { callApi, fakeFetch, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
 import { afterDelay, createFamily, familyWithList, joinedDevice, level, openDevice, reopenApp, setLevel } from "./test/familyApp";
+import { textOf } from "./test/textOf";
 
 const rocket = { english: "Rocket", hebrew: "חללית", emoji: "🚀", category: "Custom" };
 const above = (level: "easy" | "medium") =>
@@ -137,7 +138,7 @@ describe("Spelling at Expert", () => {
 });
 
 const cards = () => within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button");
-const faceDown = (c: HTMLElement) => c.textContent === "❓";
+const faceDown = (c: HTMLElement) => textOf(c) === "❓";
 const pickers = () => screen.getAllByRole("button", { name: /זוגות$/ }).map((b) => b.textContent);
 const lettersOf = (text: string) => text.replace(/[^A-Za-z ]/g, "").trim();
 /** Turns over cards `i` and `j`, as a Child would, and returns what they showed; a pair stays face up, any other two turn back. */
@@ -146,7 +147,7 @@ function turn(i: number, j: number) {
   afterDelay(1000, () => {
     fireEvent.click(cards()[i]);
     fireEvent.click(cards()[j]);
-    shown = [cards()[i].textContent!, cards()[j].textContent!];
+    shown = [textOf(cards()[i]), textOf(cards()[j])];
   });
   return shown;
 }
@@ -343,7 +344,7 @@ describe("Vocabulary at Expert", () => {
     const dog = screen.getByRole("button", { name: "Dog" });
     expect(dog.textContent).toBe("Dog");
     fireEvent.click(dog);
-    expect(dog.textContent).toContain("🐕");
+    expect(textOf(dog)).toContain("🐕");
     expect(dog.textContent).toContain("כלב");
   });
 

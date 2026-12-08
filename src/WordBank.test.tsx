@@ -5,6 +5,7 @@ import { VocabWord, getCategoryLabel, vocabularyWords } from "./data/learningDat
 import type { FamilyTransport } from "./family/transport";
 import type { WordBankDelta } from "./family/wordBank";
 import { ENGLISH_ONLY } from "./lib/reviewRows";
+import { textOf } from "./test/textOf";
 
 // jsdom has no scrollIntoView; Settings calls it on a timer that can outlive a test.
 Element.prototype.scrollIntoView = () => {};
@@ -90,7 +91,7 @@ describe("Spelling a Parent-added Word", () => {
     // Restart picks from the chosen category; the category button alone still deals from the previous one.
     await act(() => new Promise((r) => setTimeout(r, 0)));
     fireEvent.click(screen.getByRole("button", { name: /התחל מחדש/ }));
-    await waitFor(() => expect(screen.getByRole("img", { name: "רמז" }).textContent).toBe(word.emoji || word.hebrew));
+    await waitFor(() => expect(textOf(screen.getByRole("img", { name: "רמז" }))).toBe(word.emoji || word.hebrew));
   }
 
   const letterTiles = () => within(screen.getByRole("group", { name: "אותיות" })).getAllByRole("button");
@@ -133,7 +134,7 @@ describe("Word Bank editing in Settings", () => {
     await editWord("Dog", { hebrew: "כלבלב", emoji: "🐶" });
 
     expect(within(row("Dog")).getByText("כלבלב")).toBeTruthy();
-    expect(within(row("Dog")).getByText("🐶")).toBeTruthy();
+    expect(within(row("Dog")).getByRole("img", { name: "🐶" })).toBeTruthy();
     expect(server.saved().edits.Dog).toMatchObject({ english: "Dog", hebrew: "כלבלב", emoji: "🐶" });
   });
 
@@ -160,7 +161,7 @@ describe("Word Bank editing in Settings", () => {
 
     expect(hasRow("Rocket")).toBe(false);
     expect(within(row("Dog")).getByText(dog.hebrew)).toBeTruthy();
-    expect(within(row("Dog")).getByText(dog.emoji)).toBeTruthy();
+    expect(within(row("Dog")).getByRole("img", { name: dog.emoji })).toBeTruthy();
     expect(screen.getByText(String(vocabularyWords.length))).toBeTruthy();
     expect(server.saved().added).toEqual([]);
   });

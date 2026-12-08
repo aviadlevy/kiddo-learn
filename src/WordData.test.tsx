@@ -4,6 +4,7 @@ import { vocabularyWords } from "./data/learningData";
 import { createDeviceTransport } from "./family/transport";
 import { fakeFetch, memoryKV } from "../server/testServer";
 import { familyWithList, joinedDevice } from "./test/familyApp";
+import { textOf } from "./test/textOf";
 
 const word = (english: string) => vocabularyWords.find((w) => w.english === english)!;
 
@@ -25,7 +26,7 @@ describe("Corrected built-in Words", () => {
 
     await joinedDevice(kv, childCode, "/match");
     const tricky = await screen.findByRole("button", { name: /^🔁 מילים מאתגרות/ });
-    expect(tricky.textContent).toBe("🔁 מילים מאתגרות (2)");
+    expect(textOf(tricky)).toBe("🔁 מילים מאתגרות (2)");
     fireEvent.click(tricky);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Dog" })).toBeNull());
     expect(screen.getByRole("button", { name: "Cap" })).toBeTruthy();
