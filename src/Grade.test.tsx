@@ -116,7 +116,8 @@ describe("The Math hub's Grade", () => {
     openDevice(memoryKV(), "/math/add-subtract-10");
     pickGrade(screen.getByRole("region", { name: "חשבון" }), "ד׳");
     expect((await shownGrade()).textContent).toBe("כיתה ד׳");
-    expect(window.location.pathname).toBe("/math");
+    // The hub shows the Grade, then goes to the Topic, which sends the device back: a busy test run can catch it on the Topic.
+    await waitFor(() => expect(window.location.pathname).toBe("/math"));
   });
 
   it("a Guest Device whose storage refuses writes still plays the Grade it picked", async () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import Sticker from "./Sticker";
 import { ALBUMS, CORRECT_PER_STICKER, PAGE_SIZE, TOTAL_STICKERS, albumStart, stickerAt, stickersFor } from "./stickers";
@@ -50,7 +50,6 @@ function AlbumPages({ childId, count, onClose }: { childId: string; count: numbe
     setAlbum(a);
     setPage(0);
   };
-  const slots = Array.from({ length: Math.min(PAGE_SIZE, size - page * PAGE_SIZE) }, (_, i) => page * PAGE_SIZE + i);
   return (
     <div onClick={onClose} className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4" dir="rtl">
       <div role="dialog" aria-modal="true" aria-label="האלבום שלי" onClick={(e) => e.stopPropagation()}
@@ -68,20 +67,34 @@ function AlbumPages({ childId, count, onClose }: { childId: string; count: numbe
         )}
         <h2 className="mb-1 font-display text-3xl font-bold text-foreground"><Emoji char={ALBUMS[album].cover} /> אלבום ה{ALBUMS[album].name}</h2>
         <p className="mb-4 font-body text-muted-foreground">{have} מתוך {size} · עמוד {page + 1} מתוך {pages}</p>
-        <div role="list" aria-label="עמוד באלבום" className="grid grid-cols-4 gap-3">
-          {slots.map((slot) => (
-            <div role="listitem" key={slot} className="flex aspect-square items-center justify-center">
-              {slot < have
-                ? <Sticker sticker={stickerAt(childId, albumStart(album) + slot)} size={80} />
-                : <span className="flex h-full w-full items-center justify-center rounded-2xl border-4 border-dashed border-muted font-display text-3xl text-muted-foreground">?</span>}
-            </div>
-          ))}
-        </div>
+        <AlbumSlots childId={childId} album={album} page={page} have={have} />
         <div className="mt-4 flex justify-between">
           <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="min-h-11 rounded-xl bg-muted px-4 font-body disabled:opacity-30">→ הקודם</button>
           <button type="button" disabled={page === pages - 1} onClick={() => setPage(page + 1)} className="min-h-11 rounded-xl bg-muted px-4 font-body disabled:opacity-30">הבא ←</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * One page of an album: the Child's first `have` Stickers of it in their slots, "?" in the empty ones.
+ * `pasted` stands in the slot of the Sticker being pasted, in place of the plain Sticker.
+ */
+export function AlbumSlots({ childId, album, page, have, size = 80, pasted }: { childId: string; album: number; page: number; have: number; size?: number; pasted?: { slot: number; sticker: ReactNode } }) {
+  const length = Math.min(PAGE_SIZE, ALBUMS[album].stickers.length - page * PAGE_SIZE);
+  const slots = Array.from({ length }, (_, i) => page * PAGE_SIZE + i);
+  return (
+    <div role="list" aria-label="עמוד באלבום" className="grid grid-cols-4 gap-3">
+      {slots.map((slot) => (
+        <div role="listitem" key={slot} className="flex aspect-square items-center justify-center">
+          {slot === pasted?.slot
+            ? pasted.sticker
+            : slot < have
+              ? <Sticker sticker={stickerAt(childId, albumStart(album) + slot)} size={size} />
+              : <span className="flex h-full w-full items-center justify-center rounded-2xl border-4 border-dashed border-muted font-display text-3xl text-muted-foreground">?</span>}
+        </div>
+      ))}
     </div>
   );
 }
