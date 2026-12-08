@@ -13,7 +13,8 @@ import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import type { Level } from "@/family/rules";
-import StickerReveal from "@/stickers/StickerReveal";
+import RoundEndMoment from "@/guide/RoundEndMoment";
+import WrongPeek from "@/guide/WrongPeek";
 
 const MIN_WORDS = 2;
 /** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
@@ -72,6 +73,8 @@ function MatchBoard() {
   const [score, setScore] = useState(0);
   const [totalRounds, setTotalRounds] = useState(0);
   const [moves, setMoves] = useState(0);
+  // Wrong pairs this game: each one peeks Pandi.
+  const [wrongPairs, setWrongPairs] = useState(0);
   // The pending wrong-pair check, cancelled when a new round starts so it can't clear a selection made there.
   const pendingCheck = useRef<ReturnType<typeof setTimeout>>();
 
@@ -133,6 +136,7 @@ function MatchBoard() {
     } else {
       // A wrong pairing is a Mistake on the English Word, even when its answer gets shown.
       recordAnswer(selectedEnglish, false, difficulty);
+      setWrongPairs((n) => n + 1);
       clearTimeout(pendingCheck.current); // a wrong pair while an answer shows restarts its time
       const help = WRONG_PAIR_HELP[difficulty];
       if (help.saysWord) speak(selectedEnglish);
@@ -231,7 +235,7 @@ function MatchBoard() {
           >
             <Trophy className="mx-auto mb-3 h-12 w-12 text-secondary" />
             <h2 className="mb-2 font-display text-2xl font-bold text-primary-foreground" dir="rtl">
-              כל הכבוד! 🎉
+              כל הכבוד!
             </h2>
             <p className="mb-4 font-body text-primary-foreground/80" dir="rtl">
               התאמתם את כל הזוגות!
@@ -242,10 +246,11 @@ function MatchBoard() {
             >
               <span dir="rtl">סיבוב הבא ◀</span>
             </button>
-            <StickerReveal />
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Outside the card: AnimatePresence would bring an exiting card's moment back, already closed, at the next round's end. */}
+      {isRoundComplete && <RoundEndMoment />}
 
       {/* Game board */}
       <div className="mx-auto max-w-2xl grid grid-cols-2 gap-6">
@@ -312,6 +317,7 @@ function MatchBoard() {
           })}
         </div>
       </div>
+      <WrongPeek mistakes={wrongPairs} />
     </div>
   );
 }

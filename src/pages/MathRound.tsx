@@ -10,7 +10,8 @@ import ExerciseDisplay from "@/math/ExerciseDisplay";
 import ExerciseSpeech, { useMathMute } from "@/math/ExerciseSpeech";
 import ClockFace, { ROUND_CLOCK } from "@/math/ClockFace";
 import { speakHebrew } from "@/lib/speech";
-import StickerReveal from "@/stickers/StickerReveal";
+import RoundEndMoment from "@/guide/RoundEndMoment";
+import WrongPeek from "@/guide/WrongPeek";
 
 const ROUND_LENGTH = 10;
 /** Said and shown for a right answer. */
@@ -38,6 +39,8 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
   const [wrong, setWrong] = useState(0);
   /** Right answers so far: each new one replays the ✓ flash, which hides when it has faded. */
   const [rightAnswers, setRightAnswers] = useState(0);
+  /** Wrong tries this round: each one peeks Pandi. */
+  const [wrongTries, setWrongTries] = useState(0);
   const [flashing, setFlashing] = useState(false);
   // Daily Activity: each Exercise's first try is an answer; the 10th Exercise done is a round.
   const { recordMathAnswer, recordMathRound } = useFamily();
@@ -67,7 +70,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     </div>
   );
 
-  if (index === ROUND_LENGTH) return <>{flash}<Summary topic={topic} right={ROUND_LENGTH - wrong} onAgain={again} /></>;
+  if (index === ROUND_LENGTH) return <>{flash}<Summary topic={topic} right={ROUND_LENGTH - wrong} muted={muted} onAgain={again} /></>;
 
   const exercise = exercises[index];
   const revealed = misses >= TRIES;
@@ -84,6 +87,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
     }
     if (misses === 0) setWrong((w) => w + 1);
     setMisses((m) => m + 1);
+    setWrongTries((n) => n + 1);
   };
 
   return (
@@ -115,13 +119,14 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
           )}
         </div>
       </section>
+      <WrongPeek mistakes={wrongTries} />
     </>
   );
 }
 
 const starsFor = (right: number) => (right >= 9 ? 3 : right >= 6 ? 2 : 1);
 
-function Summary({ topic, right, onAgain }: { topic: Topic; right: number; onAgain(): void }) {
+function Summary({ topic, right, muted, onAgain }: { topic: Topic; right: number; muted: boolean; onAgain(): void }) {
   return (
     <section aria-label={topic.name} dir="rtl" className="container mx-auto flex max-w-md flex-col items-center gap-6 px-4 py-12 text-center">
       <div role="status" aria-label="סיכום סיבוב" className="flex flex-col items-center gap-2">
@@ -132,7 +137,7 @@ function Summary({ topic, right, onAgain }: { topic: Topic; right: number; onAga
         <button type="button" onClick={onAgain} className="rounded-2xl bg-primary px-6 py-3 font-display text-xl font-bold text-primary-foreground shadow">🔄 שוב</button>
         <Link to="/math" className="rounded-2xl bg-muted px-6 py-3 font-display text-xl font-bold text-foreground shadow">🏠 חזרה לחשבון</Link>
       </div>
-      <StickerReveal />
+      <RoundEndMoment muted={muted} />
     </section>
   );
 }
