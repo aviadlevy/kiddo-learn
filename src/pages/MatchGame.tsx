@@ -12,8 +12,18 @@ import CollapsibleSection from "@/components/CollapsibleSection";
 import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
+import type { Level } from "@/family/rules";
 
 const MIN_WORDS = 2;
+/** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
+const WRONG_PAIR_HELP: Record<Level, { saysWord: boolean; showAnswerAfter: number }> = {
+  easy: { saysWord: true, showAnswerAfter: 1 },
+  medium: { saysWord: true, showAnswerAfter: 2 },
+  hard: { saysWord: true, showAnswerAfter: Infinity },
+  expert: { saysWord: false, showAnswerAfter: Infinity },
+};
+const WRONG_FLASH_MS = 800;
+const ANSWER_SHOWN_MS = 1500;
 
 export default function MatchGame() {
   const { trickyPractice } = useFamily();
@@ -55,6 +65,9 @@ function MatchBoard() {
   const [selectedEnglish, setSelectedEnglish] = useState<string | null>(null);
   const [matched, setMatched] = useState<Set<string>>(new Set());
   const [wrongPair, setWrongPair] = useState<{ english: string; hebrew: string } | null>(null);
+  // Mistakes per English Word this round, and the Word whose correct Hebrew is highlighted.
+  const [mistakes, setMistakes] = useState<Record<string, number>>({});
+  const [shownAnswer, setShownAnswer] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [totalRounds, setTotalRounds] = useState(0);
   const [moves, setMoves] = useState(0);
@@ -69,6 +82,8 @@ function MatchBoard() {
     setSelectedEnglish(null);
     setMatched(new Set());
     setWrongPair(null);
+    setMistakes({});
+    setShownAnswer(null);
     setHint(false);
   };
 
@@ -86,7 +101,13 @@ function MatchBoard() {
 
   const handleEnglishClick = (english: string) => {
     if (matched.has(english) || wrongPair) return;
+    // Tapping the Word whose answer shows says it again; it stays picked.
+    if (english === shownAnswer) {
+      speak(english);
+      return;
+    }
     setHint(false);
+    setShownAnswer(null);
     setSelectedEnglish(english === selectedEnglish ? null : english);
     speak(english);
   };
@@ -107,14 +128,24 @@ function MatchBoard() {
       setMatched((prev) => new Set([...prev, correctEnglish]));
       setScore((s) => s + 1);
       setSelectedEnglish(null);
+      setShownAnswer(null);
     } else {
-      // A wrong pairing is a Mistake on the English Word.
+      // A wrong pairing is a Mistake on the English Word, even when its answer gets shown.
       recordAnswer(selectedEnglish, false, difficulty);
+      clearTimeout(pendingCheck.current); // a wrong pair while an answer shows restarts its time
+      const help = WRONG_PAIR_HELP[difficulty];
+      if (help.saysWord) speak(selectedEnglish);
+      const english = selectedEnglish;
+      setMistakes((prev) => ({ ...prev, [english]: (prev[english] ?? 0) + 1 }));
+      const showAnswer = (mistakes[english] ?? 0) + 1 >= help.showAnswerAfter;
       setWrongPair({ english: selectedEnglish, hebrew });
+      if (showAnswer) setShownAnswer(selectedEnglish);
+      // The English stays selected while its answer shows, so the Child makes the match.
       pendingCheck.current = setTimeout(() => {
         setWrongPair(null);
-        setSelectedEnglish(null);
-      }, 800);
+        if (!showAnswer) return setSelectedEnglish(null);
+        pendingCheck.current = setTimeout(() => setShownAnswer(null), ANSWER_SHOWN_MS - WRONG_FLASH_MS);
+      }, WRONG_FLASH_MS);
     }
   };
 
@@ -253,17 +284,21 @@ function MatchBoard() {
           {round.shuffledHebrew.map((item) => {
             const isMatched = matched.has(item.english);
             const isWrong = wrongPair?.hebrew === item.hebrew && !isMatched;
+            const isShownAnswer = shownAnswer === item.english && !isMatched;
 
             return (
               <motion.button
                 key={item.english}
                 onClick={() => handleHebrewClick(item.hebrew, item.english)}
+                data-answer={isShownAnswer ? "shown" : undefined}
                 whileTap={!isMatched ? { scale: 0.95 } : {}}
                 className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 font-body text-lg font-bold shadow-sm transition-all ${
                   isMatched
                     ? "bg-fun-green/20 border-2 border-fun-green text-fun-green"
                     : isWrong
                     ? "bg-destructive/20 border-2 border-destructive text-destructive"
+                    : isShownAnswer
+                    ? "bg-card border-2 border-fun-green text-foreground ring-4 ring-fun-green/40 animate-pulse motion-reduce:animate-none cursor-pointer"
                     : "bg-card border-2 border-border text-foreground hover:border-accent/50 hover:shadow-md cursor-pointer"
                 }`}
                 dir="rtl"
