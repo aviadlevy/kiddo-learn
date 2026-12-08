@@ -7,7 +7,7 @@ import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
-import StickerReveal from "@/stickers/StickerReveal";
+import RoundEndMoment from "@/guide/RoundEndMoment";
 
 /** One pass over every Word in the Active List, shuffled and with no help, ending in a score. */
 export default function MockTest() {
@@ -68,13 +68,13 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
               </ul>
             </>
           ) : (
-            <p className="mt-4 font-body font-semibold text-fun-green">🎉 הכל נכון!</p>
+            <p className="mt-4 font-body font-semibold text-fun-green">הכל נכון!</p>
           )}
           <div className="mt-6 flex justify-center gap-3">
             <button onClick={onRestart} className="rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground shadow-md">🔄 שוב</button>
             <Link to="/english" className="rounded-xl bg-muted px-5 py-3 font-bold text-muted-foreground">🏠 בית</Link>
           </div>
-          <StickerReveal />
+          <RoundEndMoment />
         </div>
       ) : (
         <>

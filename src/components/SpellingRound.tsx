@@ -19,6 +19,8 @@ interface SpellingRoundProps {
   canHear?: boolean;
   /** The first wrong letter placed in this round. */
   onWrongLetter?(): void;
+  /** Every wrong letter placed with help, unlike onWrongLetter's first only: its feedback already shows it wrong, so reacting to it gives nothing away. */
+  onEachWrongLetter?(): void;
   /** Every slot is filled; `clean` means no wrong letter was ever placed. */
   onComplete(correct: boolean, clean: boolean): void;
   nextLabel: string;
@@ -26,7 +28,7 @@ interface SpellingRoundProps {
 }
 
 /** One Word spelled with letter tiles or the keyboard: the Clue and Hebrew, answer slots, and scrambled letters or a text input. Key it by round so each Word starts fresh. */
-export default function SpellingRound({ word, help, keyboard = false, canHear = true, onWrongLetter, onComplete, nextLabel, onNext }: SpellingRoundProps) {
+export default function SpellingRound({ word, help, keyboard = false, canHear = true, onWrongLetter, onEachWrongLetter, onComplete, nextLabel, onNext }: SpellingRoundProps) {
   const [answer] = useState(() => word.english.toUpperCase().split(""));
   const [scrambled] = useState(() => shuffleArray(answer.filter((l) => l !== GAP)));
   const [placed, setPlaced] = useState<(string | null)[]>(() => answer.map((l) => (l === GAP ? GAP : null)));
@@ -117,6 +119,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
       setSlotFeedback(newFeedback);
 
       if (!isCorrectLetter) {
+        onEachWrongLetter?.();
         // Auto-remove wrong letter after a short delay
         takingBack.current = { slot: nextEmptySlot, timer: window.setTimeout(() => {
           takingBack.current = null;
@@ -295,9 +298,7 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
                 : "bg-destructive/20 border-2 border-destructive"
             }`}
           >
-            <p className="mb-1 font-display text-3xl">
-              {showResult === "correct" ? "🎉" : "😕"}
-            </p>
+            {showResult === "wrong" && <p className="mb-1 font-display text-3xl">😕</p>}
             <p
               className={`mb-1 font-display text-xl font-bold ${
                 showResult === "correct" ? "text-fun-green" : "text-destructive"

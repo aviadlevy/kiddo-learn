@@ -9,7 +9,8 @@ const artOf = (id: string) => ART[`./art/${id}.webp`];
 /** Loads a sticker's picture ahead, so it shows even if the device is offline when the sticker is earned. */
 export const preloadSticker = (id: string) => { new Image().src = artOf(id); };
 
-const OUTLINE = "drop-shadow(3px 0 0 white) drop-shadow(-3px 0 0 white) drop-shadow(0 3px 0 white) drop-shadow(0 -3px 0 white) drop-shadow(0 4px 5px rgb(0 0 0 / 0.3))";
+/** The die-cut look: a white outline and a soft shadow around the picture. */
+export const OUTLINE = "drop-shadow(3px 0 0 white) drop-shadow(-3px 0 0 white) drop-shadow(0 3px 0 white) drop-shadow(0 -3px 0 white) drop-shadow(0 4px 5px rgb(0 0 0 / 0.3))";
 
 /** A die-cut sticker: the picture with a white outline and a soft shadow, at a slight tilt of its own; a shiny one glints. */
 export default function Sticker({ sticker, size = 88 }: { sticker: PlacedSticker; size?: number }) {

@@ -5,6 +5,7 @@ import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
 import { countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, settled } from "./test/familyApp";
 import { stickerAt } from "./stickers/stickers";
+import { LINES } from "./guide/lines";
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -27,7 +28,7 @@ function matchRound() {
 }
 
 describe("Stickers", () => {
-  it("25 correct Match answers earn the Child's first Sticker, revealed on the round-complete card, then kept in the album", async () => {
+  it("25 correct Match answers earn the Child's first Sticker, revealed in the end-of-round moment, then kept in the album", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(countingFetch(kv));
     await joinedDevice(countingFetch(kv), childCode, "/match");
@@ -40,6 +41,9 @@ describe("Stickers", () => {
 
     const first = stickerAt(await noaId(kv, childCode), 0);
     expect(within(reveal()!).getByRole("img", { name: first.word })).toBeTruthy();
+    // One moment: the round's end holds the reveal, with Pandi's line.
+    expect(screen.getAllByRole("dialog")).toEqual([reveal()]);
+    expect(reveal()!.textContent).toContain(LINES["round-end-sticker"].text);
     fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
     expect(reveal()).toBeNull();
 

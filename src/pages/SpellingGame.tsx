@@ -10,7 +10,8 @@ import SpellingRound from "@/components/SpellingRound";
 import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
-import StickerReveal from "@/stickers/StickerReveal";
+import RoundEndMoment from "@/guide/RoundEndMoment";
+import Peek from "@/guide/Peek";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();
@@ -33,8 +34,10 @@ function SpellingBoard() {
   const [current, setCurrent] = useState(() => pickWord(filteredWords));
   // Counts rounds, so the same Word twice in a row still starts a fresh round.
   const [round, setRound] = useState(0);
-  // The round whose Word was just finished: a Sticker shows after the Word, never during it.
-  const [doneRound, setDoneRound] = useState(-1);
+  // The round whose Word was just spelled right: its cheer (and any Sticker) shows after the Word, never during it.
+  const [wonRound, setWonRound] = useState(-1);
+  // Wrong letters (with help) and wrongly spelled Words this game: each one peeks Pandi. Not Mistakes, which count once per Word.
+  const [wrongTries, setWrongTries] = useState(0);
   const [score, setScore] = useState(0);
   const [total, setTotal] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -63,13 +66,15 @@ function SpellingBoard() {
 
   const handleComplete = (correct: boolean, clean: boolean) => {
     recordRound("spelling");
-    setDoneRound(round);
     setTotal((t) => t + 1);
     if (correct) {
+      setWonRound(round);
+      setWrongTries(0); // hides a wrong-letter peek still up, so it never stacks on the cheer
       if (clean) recordAnswer(current!.english, true, difficulty);
       setScore((s) => s + 1);
       setStreak((s) => s + 1);
     } else {
+      setWrongTries((n) => n + 1);
       setStreak(0);
     }
   };
@@ -139,11 +144,14 @@ function SpellingBoard() {
         help={isEasyMode}
         keyboard={difficulty === "expert"}
         onWrongLetter={() => recordAnswer(current.english, false, difficulty)}
+        onEachWrongLetter={() => setWrongTries((n) => n + 1)}
         onComplete={handleComplete}
         nextLabel="מילה הבאה ◀"
         onNext={() => nextWord()}
       />
-      {doneRound === round && <StickerReveal />}
+      {/* A right Word ends its round with Pandi's cheering peek; the full moment shows only to reveal a Sticker. */}
+      {wonRound === round && <RoundEndMoment withoutSticker="peek" />}
+      <Peek count={wrongTries} lifted />
     </div>
   );
 }
