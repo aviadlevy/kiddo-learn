@@ -44,7 +44,7 @@ describe("Stickers", () => {
     expect(reveal()).toBeNull();
 
     reopenApp(countingFetch(kv), "/english");
-    expect(albumCard()!.textContent).toContain("1 מדבקות");
+    expect(albumCard()!.textContent).toContain("מדבקה אחת");
     expect(albumCard()!.textContent).toContain("עוד 25 תשובות נכונות למדבקה הבאה");
     expect(reveal()).toBeNull();
     fireEvent.click(albumCard()!);
@@ -140,7 +140,6 @@ describe("Stickers", () => {
     playMathRound(3);
     reopenApp(countingFetch(kv), "/math");
     expect(albumCard()!.textContent).toContain("0 מדבקות");
-    expect(screen.getByRole("progressbar", { name: "עד המדבקה הבאה" }).getAttribute("aria-valuenow")).toBe("7");
     expect(albumCard()!.textContent).toContain("עוד 18 תשובות נכונות למדבקה הבאה");
     reopenApp(countingFetch(kv), "/");
     expect(albumCard()!.textContent).toContain("עוד 18 תשובות נכונות למדבקה הבאה");

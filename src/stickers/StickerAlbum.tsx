@@ -3,7 +3,7 @@ import { useFamily } from "@/family/FamilyStore";
 import Sticker from "./Sticker";
 import { ALBUMS, CORRECT_PER_STICKER, PAGE_SIZE, TOTAL_STICKERS, albumStart, stickerAt, stickersFor } from "./stickers";
 
-/** The 📒 card on English Home and the Math hub: the Playing Child's progress to their next Sticker, opening their album; nothing where no Child is playing. */
+/** The 📒 card on the Subject picker, English Home and the Math hub: the Playing Child's progress to their next Sticker, opening their album; nothing where no Child is playing. */
 export default function StickerAlbum() {
   const { stickers } = useFamily();
   const [open, setOpen] = useState(false);
@@ -17,14 +17,16 @@ export default function StickerAlbum() {
         <span className="text-6xl" aria-hidden>📒</span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-2xl font-bold">האלבום שלי</span>
-          <span className="block font-body text-lg">{count} מדבקות</span>
+          <span className="block font-body text-lg">{count === 1 ? "מדבקה אחת" : `${count} מדבקות`}</span>
           {count < TOTAL_STICKERS && (
             <>
-              <span role="progressbar" aria-label="עד המדבקה הבאה" aria-valuemin={0} aria-valuemax={CORRECT_PER_STICKER} aria-valuenow={toward}
-                className="mt-2 block h-3 w-full overflow-hidden rounded-full bg-card/60">
+              {/* Inside a button screen readers drop the bar's role; the line below says the same. */}
+              <span aria-hidden className="mt-2 block h-3 w-full overflow-hidden rounded-full bg-card/60">
                 <span className="block h-full rounded-full bg-secondary" style={{ width: `${(toward / CORRECT_PER_STICKER) * 100}%` }} />
               </span>
-              <span className="mt-1 block font-body text-sm">עוד {CORRECT_PER_STICKER - toward} תשובות נכונות למדבקה הבאה</span>
+              <span className="mt-1 block font-body text-sm">
+                {CORRECT_PER_STICKER - toward === 1 ? "עוד תשובה נכונה אחת" : `עוד ${CORRECT_PER_STICKER - toward} תשובות נכונות`} למדבקה הבאה
+              </span>
             </>
           )}
         </span>
