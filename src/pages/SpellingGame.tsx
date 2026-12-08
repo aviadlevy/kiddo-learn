@@ -11,7 +11,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import RoundEndMoment from "@/guide/RoundEndMoment";
-import WrongPeek from "@/guide/WrongPeek";
+import Peek from "@/guide/Peek";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();
@@ -34,7 +34,7 @@ function SpellingBoard() {
   const [current, setCurrent] = useState(() => pickWord(filteredWords));
   // Counts rounds, so the same Word twice in a row still starts a fresh round.
   const [round, setRound] = useState(0);
-  // The round whose Word was just spelled right: its end-of-round moment (and any Sticker) shows after the Word, never during it.
+  // The round whose Word was just spelled right: its cheer (and any Sticker) shows after the Word, never during it.
   const [wonRound, setWonRound] = useState(-1);
   // Wrong letters and wrongly spelled Words this game: each one peeks Pandi.
   const [mistakes, setMistakes] = useState(0);
@@ -148,8 +148,9 @@ function SpellingBoard() {
         nextLabel="מילה הבאה ◀"
         onNext={() => nextWord()}
       />
-      {wonRound === round && <RoundEndMoment />}
-      <WrongPeek mistakes={mistakes} />
+      {/* A right Word is no round's end: Pandi cheers in a peek, and the full moment shows only to reveal a Sticker. */}
+      {wonRound === round && <RoundEndMoment withoutSticker="peek" />}
+      <Peek count={mistakes} lifted />
     </div>
   );
 }

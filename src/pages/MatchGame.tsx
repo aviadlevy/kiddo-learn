@@ -14,7 +14,7 @@ import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import type { Level } from "@/family/rules";
 import RoundEndMoment from "@/guide/RoundEndMoment";
-import WrongPeek from "@/guide/WrongPeek";
+import Peek from "@/guide/Peek";
 
 const MIN_WORDS = 2;
 /** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
@@ -317,7 +317,7 @@ function MatchBoard() {
           })}
         </div>
       </div>
-      <WrongPeek mistakes={wrongPairs} />
+      <Peek count={wrongPairs} />
     </div>
   );
 }

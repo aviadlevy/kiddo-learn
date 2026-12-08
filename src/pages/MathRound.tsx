@@ -11,7 +11,7 @@ import ExerciseSpeech, { useMathMute } from "@/math/ExerciseSpeech";
 import ClockFace, { ROUND_CLOCK } from "@/math/ClockFace";
 import { speakHebrew } from "@/lib/speech";
 import RoundEndMoment from "@/guide/RoundEndMoment";
-import WrongPeek from "@/guide/WrongPeek";
+import Peek from "@/guide/Peek";
 
 const ROUND_LENGTH = 10;
 /** Said and shown for a right answer. */
@@ -119,7 +119,7 @@ function Round({ topic, random }: { topic: Topic; random: Random }) {
           )}
         </div>
       </section>
-      <WrongPeek mistakes={wrongTries} />
+      <Peek count={wrongTries} />
     </>
   );
 }

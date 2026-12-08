@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { memoryKV } from "../server/testServer";
+import { callApi, memoryKV } from "../server/testServer";
 import { vocabularyWords } from "./data/learningData";
 import { LINES } from "./guide/lines";
-import { PEEK_MS } from "./guide/WrongPeek";
+import { PEEK_MS } from "./guide/Peek";
 import { afterDelay, countingFetch, familyWithList, joinedDevice, mathAnswer, openDevice, playMathRound, rightMathAnswer, setLevel, takeMockTest, tile } from "./test/familyApp";
 import { APPLE_ENGLISH, APPLE_HEBREW, installFakeSpeech, removeFakeSpeech, type FakeSpeech } from "./test/fakeSpeech";
 
@@ -66,14 +66,20 @@ describe("The end-of-round moment", () => {
     expect(screen.getByRole("status", { name: "תוצאת מבחן תרגול" }).textContent).toContain("1/2");
   });
 
-  it("ends a correctly spelled Word; a wrongly spelled one keeps its answer, and Pandi peeks instead", async () => {
+  it("in Spelling, a right Word gets Pandi's silent cheering peek; a wrong one keeps its answer, and Pandi peeks", async () => {
     const kv = memoryKV();
     const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
     await joinedDevice(countingFetch(kv), childCode, "/spelling");
     setLevel("hard");
-    for (const letter of askedWord()) fireEvent.click(tile(letter));
-    expect(moment()).toBeTruthy();
-    fireEvent.click(within(moment()!).getByRole("button", { name: /המשך/ }));
+    const spoken = speech.texts().length;
+    afterDelay(PEEK_MS, () => {
+      for (const letter of askedWord()) fireEvent.click(tile(letter));
+      expect(moment()).toBeNull();
+      expect(screen.getByRole("status", { name: "כל הכבוד" })).toBeTruthy();
+    });
+    expect(screen.queryByRole("status", { name: "כל הכבוד" })).toBeNull();
+    // Only the Word itself is said.
+    expect(speech.texts().slice(spoken)).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: /מילה הבאה/ }));
 
     const word = askedWord();
@@ -81,6 +87,17 @@ describe("The end-of-round moment", () => {
     expect(moment()).toBeNull();
     expect(screen.getByText(word)).toBeTruthy();
     expect(screen.getByText(LINES.wrong.text)).toBeTruthy();
+  });
+
+  it("in Spelling, a right Word that earns a Sticker gets the full moment holding the reveal", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat"]);
+    await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: 24 }) });
+    await joinedDevice(countingFetch(kv), childCode, "/spelling");
+    setLevel("hard");
+    for (const letter of askedWord()) fireEvent.click(tile(letter));
+    expect(screen.getAllByRole("dialog").map((d) => d.getAttribute("aria-label"))).toEqual(["מדבקה חדשה"]);
+    expect(speech.texts()).toContain(LINES["round-end-sticker"].text);
   });
 });
 
