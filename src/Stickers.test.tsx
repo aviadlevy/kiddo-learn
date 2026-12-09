@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { readingSentences, vocabularyWords } from "./data/learningData";
-import { afterDelay, countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, setLevel, settled, tile } from "./test/familyApp";
+import { afterDelay, countingFetch, createFamily, familyWithList, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 import { PAGE_SIZE, albumStart, pointsFor, stickerAt } from "./stickers/stickers";
 import { LINES } from "./guide/lines";
 
@@ -201,6 +201,27 @@ describe("Stickers", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "עברית" })).getByRole("button", { name: vocabularyWords.find((w) => w.english === next)!.hebrew }));
     reopenApp(countingFetch(kv), "/english");
     expect(albumCard()!.textContent).toContain("עוד 17 נקודות למדבקה הבאה");
+  });
+
+  it("a Mock Test pays its correct Words (2 each on hard) only on the day's first finished run of its Word List, on any device", async () => {
+    const kv = memoryKV();
+    const { childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"]);
+    await joinedDevice(countingFetch(kv), childCode, "/spelling");
+    setLevel("hard");
+    reopenApp(countingFetch(kv), "/english");
+    await takeMockTest(kv, ["Dog"]);
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()!.textContent).toContain("עוד 21 נקודות למדבקה הבאה");
+    await takeMockTest(kv);
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()!.textContent).toContain("עוד 21 נקודות למדבקה הבאה");
+    await settled(kv);
+
+    // Another phone sees today's run on the list as synced, so its run pays nothing either.
+    await joinedDevice(countingFetch(kv), childCode, "/english");
+    await takeMockTest(kv);
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()!.textContent).toContain("עוד 21 נקודות למדבקה הבאה");
   });
 
   it("a clean Spelling Word pays 3/4/5 Points by Difficulty, and a right Reading sentence 1, or 2 on hard", async () => {

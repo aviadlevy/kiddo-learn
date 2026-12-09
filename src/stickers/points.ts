@@ -1,5 +1,6 @@
 /** How many Sticker Points each game pays: pure rules (#145). Expert pays as hard. */
 import type { Level } from "@/family/rules";
+import { localDate } from "@/family/dates";
 
 const hard = (level: Level) => level === "hard" || level === "expert";
 
@@ -14,3 +15,9 @@ export const answerPoints = (level: Level) => (hard(level) ? 2 : 1);
 
 /** A finished Match round of `pairs` pairs, made in `moves` pairings (right or wrong). */
 export const matchPoints = (level: Level, pairs: number, moves: number) => Math.round(((hard(level) ? 10 : 5) * pairs) / moves);
+
+/**
+ * Whether a finished Mock Test on a Word List pays, given that list's latest Result as last synced: only the local day's first finished run does.
+ * shortcut: a run finished on another device since the last Family read isn't seen yet, so it can pay twice that day; good enough unless it shows in the data.
+ */
+export const mockTestPays = (latest: { date: string } | undefined, today: string) => !latest || localDate(new Date(latest.date)) !== today;

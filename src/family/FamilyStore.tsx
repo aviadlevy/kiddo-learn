@@ -6,7 +6,7 @@ import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWord
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
 import { afterRead, answered, earnedPoints, isTricky as isTrickyIn, pointsTotal, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
 import { localDate } from "./dates";
-import { MATH_POINTS } from "@/stickers/points";
+import { MATH_POINTS, answerPoints, mockTestPays } from "@/stickers/points";
 import { canonicalCode } from "./codes";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
@@ -94,8 +94,11 @@ interface FamilyStore {
   mockTests: Record<string, MockTestResult>;
   /** Every Child's record and progress, the first Child first; on a Parent Device also their Mock Test history and Daily Activity. Empty on a Guest Device. */
   childStates: ChildState[];
-  /** Saves the Mock Test Result of the Word List `listId`, as its latest, and counts a Mock Test round. Kept for a Playing Child only. */
-  saveMockTestResult(listId: string, total: number, wrong: string[]): void;
+  /**
+   * Saves the Mock Test Result of the Word List `listId`, taken at `level`, as its latest, and counts a Mock Test round. Kept for a Playing Child only.
+   * Pays Sticker Points for its correct Words only if it is the local day's first finished run on that list.
+   */
+  saveMockTestResult(listId: string, total: number, wrong: string[], level: Level): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
   /**
@@ -338,12 +341,13 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct), correct ? MATH_POINTS : 0);
   const recordMathRound = (id: string) => recordTally((tally, date) => tallyMathRound(tally, date, id));
 
-  const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
+  const saveMockTestResult = (listId: string, total: number, wrong: string[], level: Level) => {
     const device = playing();
     if (!device) return;
     const childId = device.child.child.id;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
-    const [counted, tallyWrite] = tallied(device.current, childId, (tally, date) => tallyRound(tally, date, "mockTest"));
+    const points = mockTestPays(device.child.mockTests[listId], localDate()) ? result.score * answerPoints(level) : 0;
+    const [counted, tallyWrite] = tallied(earnedPoints(device.current, childId, points), childId, (tally, date) => tallyRound(tally, date, "mockTest"));
     const latest = { ...result, date: new Date().toISOString() };
     enqueue(
       { ...counted, state: withChild(counted.state, childId, (c) => ({ ...c, mockTests: { ...c.mockTests, [listId]: latest } })) },
