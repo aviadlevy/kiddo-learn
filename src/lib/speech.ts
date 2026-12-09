@@ -118,6 +118,14 @@ export function hebrewVoice(): SpeechSynthesisVoice | undefined {
   return window.speechSynthesis.getVoices().find((v) => /^(he|iw)([-_]|$)/i.test(v.lang));
 }
 
+const SHEVA = "\u05B0";
+const HIRIQ = "\u05B4";
+
+/** "ל-3" is read as the letter name "lamed": a vowel mark and no hyphen make the voice join it to the number ("לְ3" = "le-3", "מִ8" = "mi-8"). */
+export function joinPrefixToNumber(text: string): string {
+  return text.replace(/(^|\s)([למ])-(?=\d)/g, (_, space: string, prefix: string) => space + prefix + (prefix === "ל" ? SHEVA : HIRIQ));
+}
+
 /**
  * Speaks `text` in Hebrew; silent when the device has no Hebrew voice.
  * `queue` waits for what is already being said, by the device or by Pandi (e.g. his "כל הכבוד!"), instead of cutting it off.
@@ -125,7 +133,7 @@ export function hebrewVoice(): SpeechSynthesisVoice | undefined {
 export function speakHebrew(text: string, { queue = false } = {}) {
   const voice = hebrewVoice();
   if (!voice) return;
-  const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(joinPrefixToNumber(text));
   utterance.lang = "he-IL";
   utterance.voice = voice;
   utterance.rate = 0.9;
