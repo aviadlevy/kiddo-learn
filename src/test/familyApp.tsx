@@ -189,6 +189,7 @@ const HEBREW: Record<string, string> = { Dog: "כלב", Cat: "חתול", Sun: "�
 export const mockTestTile = () => screen.queryByRole("link", { name: /Mock Test/ });
 /** A letter tile still waiting to be placed (the answer slots come first and can show the same letter). */
 export const tile = (letter: string) => screen.getAllByRole("button", { name: letter }).filter((b) => !(b as HTMLButtonElement).disabled).pop()!;
+/** The Word the Spelling board asks, found by its Hebrew: it knows only Dog, Cat and Sun (the Mock Test Word List in tests), so use it only where those are the Words. */
 export const askedWord = () => Object.keys(HEBREW).find((english) => screen.queryByText(HEBREW[english]))!;
 
 /**
