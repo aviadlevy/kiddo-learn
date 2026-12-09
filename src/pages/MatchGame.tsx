@@ -276,7 +276,7 @@ function MatchBoard() {
                     : "bg-card border-2 border-border text-foreground hover:border-primary/50 hover:shadow-md cursor-pointer"
                 }`}
               >
-                <span>{word.english}</span>
+                <span lang="en" className="min-w-0 long-word">{word.english}</span>
                 {isMatched && <Check className="h-5 w-5" />}
               </motion.button>
             );

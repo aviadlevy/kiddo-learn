@@ -76,8 +76,9 @@ export function PlayingChild() {
   const shown = playingChild ?? { emoji: "👤", nickname: "הורה" };
   return (
     <>
-      <button aria-label={`משחק/ת עכשיו: ${shown.nickname}`} onClick={() => canSwitch && setOpen(true)} disabled={!canSwitch}
-        className="min-h-11 rounded-full bg-muted px-3 py-1.5 font-display text-base font-bold text-foreground enabled:hover:bg-muted/70">
+      {/* dir="auto": a long name truncates at its own end, Hebrew or English. */}
+      <button dir="auto" aria-label={`משחק/ת עכשיו: ${shown.nickname}`} onClick={() => canSwitch && setOpen(true)} disabled={!canSwitch}
+        className="min-h-11 min-w-0 truncate whitespace-nowrap rounded-full bg-muted px-3 py-1.5 font-display text-base font-bold text-foreground enabled:hover:bg-muted/70">
         <Emoji char={shown.emoji} /> {shown.nickname}
       </button>
       {open && <WhosPlayingPicker onClose={() => setOpen(false)} />}
@@ -92,7 +93,8 @@ export function NotYou() {
   if (family.role === "guest" || !(family.parentDevice || children.length > 1)) return null;
   return (
     <>
-      <button onClick={() => setOpen(true)} className="min-h-11 px-2 font-body text-base text-primary underline">לא את/ה?</button>
+      {/* dir="rtl" keeps the "?" at the end of the Hebrew. */}
+      <button onClick={() => setOpen(true)} dir="rtl" className="min-h-11 px-2 font-body text-base text-primary underline">לא את/ה?</button>
       {open && <WhosPlayingPicker onClose={() => setOpen(false)} />}
     </>
   );

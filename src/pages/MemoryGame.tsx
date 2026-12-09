@@ -230,7 +230,7 @@ function MemoryBoard() {
                     {card.type === "english" ? (
                       <>
                         {showEmoji && card.emoji && <span className="text-2xl sm:text-3xl"><Emoji char={card.emoji} /></span>}
-                        <span className="font-display text-sm sm:text-lg text-primary leading-tight text-center">
+                        <span lang="en" className="max-w-full font-display text-sm sm:text-lg text-primary leading-tight text-center long-word">
                           {card.display}
                         </span>
                       </>

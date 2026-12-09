@@ -33,6 +33,12 @@ interface SpellingRoundProps {
 export default function SpellingRound({ word, help, keyboard = false, canHear = true, onWrongLetter, onEachWrongLetter, onComplete, nextLabel, onNext }: SpellingRoundProps) {
   const [muted] = useMute();
   const [answer] = useState(() => word.english.toUpperCase().split(""));
+  // The slot indices of each word of a phrase.
+  const [words] = useState(() => answer.reduce<number[][]>((ws, l, i) => {
+    if (l === GAP) ws.push([]);
+    else ws[ws.length - 1].push(i);
+    return ws;
+  }, [[]]).filter((w) => w.length > 0));
   const [scrambled] = useState(() => shuffleArray(answer.filter((l) => l !== GAP)));
   const [placed, setPlaced] = useState<(string | null)[]>(() => answer.map((l) => (l === GAP ? GAP : null)));
   // The keyboard input keeps exactly what was typed; the slots are derived from it.
@@ -50,6 +56,9 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
   useEffect(() => () => window.clearTimeout(takingBack.current?.timer), []);
   // Just under the result panel. Layout ignores the panel's grow-in scale, so this is where its full size ends.
   const resultEnd = useRef<HTMLDivElement>(null);
+  // Each Word starts at the top, so its Clue isn't left above the fold by the last Word's result.
+  // Braces: newer Chrome's scrollTo returns a Promise, which React would take for a cleanup.
+  useEffect(() => { window.scrollTo({ top: 0 }); }, []);
   // On a phone the result and its next button can sit below the fold.
   useEffect(() => {
     if (showResult) resultEnd.current?.scrollIntoView({ block: "nearest" });
@@ -215,9 +224,12 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
       </motion.div>
 
       {/* Answer slots */}
-      <div role="group" aria-label="תשובה" className="mb-8 flex justify-center gap-2 flex-wrap">
-        {placed.map((letter, idx) => {
-          if (answer[idx] === GAP) return <span key={idx} aria-hidden className="w-6" />;
+      {/* Each word of a phrase wraps as one block, so the gap between words never lands mid-row. */}
+      <div role="group" aria-label="תשובה" className="mb-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
+        {words.map((slots) => (
+        <div key={slots[0]} className="flex flex-wrap justify-center gap-2">
+        {slots.map((idx) => {
+          const letter = placed[idx];
           // Counted over letters only: a phrase's space is no slot.
           const position = answer.slice(0, idx + 1).filter((l) => l !== GAP).length;
           const feedback = slotFeedback[idx];
@@ -245,6 +257,8 @@ export default function SpellingRound({ word, help, keyboard = false, canHear = 
             </motion.button>
           );
         })}
+        </div>
+        ))}
       </div>
 
       {keyboard ? (

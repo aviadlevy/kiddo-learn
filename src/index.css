@@ -67,3 +67,11 @@ All colors MUST be HSL.
     @apply bg-background text-foreground;
   }
 }
+
+@layer utilities {
+  /* An English Word too long for its card breaks, at a syllable where the browser can (with lang="en"), else anywhere. */
+  .long-word {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+}

@@ -22,7 +22,7 @@ function Row({ row, onChange }: { row: ShownRow; onChange(changes: RowChanges): 
         </label>
         {!open && <span className="text-2xl"><Emoji char={row.emoji} /></span>}
         <span className="min-w-0 flex-1">
-          <span className="block font-display font-bold text-foreground" dir="ltr">{row.english || "?"}</span>
+          <span lang="en" className="long-word block font-display font-bold text-foreground" dir="ltr">{row.english || "?"}</span>
           {!open && <span className="block text-sm text-muted-foreground">{row.hebrew}</span>}
         </span>
         <span className="text-xs font-bold text-muted-foreground">{row.inBank ? "✓" : "חדשה · לבדוק"}</span>
@@ -31,9 +31,10 @@ function Row({ row, onChange }: { row: ShownRow; onChange(changes: RowChanges): 
         )}
       </div>
       {open && (
-        <div className="grid grid-cols-[1fr_1fr_5rem] gap-2">
+        // On a phone the English gets its own row, so each field fits its placeholder.
+        <div className="grid grid-cols-[1fr_5rem] gap-2 sm:grid-cols-[1fr_1fr_5rem]">
           <input value={row.english} onChange={(e) => onChange({ english: e.target.value, open: true })} aria-label={`אנגלית ל-${label}`}
-            placeholder="באנגלית (חובה)" maxLength={60} dir="ltr" className={fieldClass} />
+            placeholder="באנגלית (חובה)" maxLength={60} dir="ltr" className={`${fieldClass} col-span-2 sm:col-span-1`} />
           <input value={row.hebrew} onChange={(e) => onChange({ hebrew: e.target.value, open: true })} aria-label={`עברית ל-${label}`}
             placeholder="עברית (חובה)" maxLength={60} dir="rtl" className={fieldClass} />
           <input value={row.emoji} onChange={(e) => onChange({ emoji: e.target.value, open: true })} aria-label={`אימוג׳י ל-${label}`}

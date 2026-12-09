@@ -146,8 +146,8 @@ export default function NavBar() {
   return (
     <nav className="sticky top-0 z-50 border-b border-border bg-card/90 shadow-sm backdrop-blur-md">
       <div className="container mx-auto flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-3">
-        <Link to="/" className="flex min-h-11 items-center gap-2" onClick={() => setMobileOpen(false)}>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2" onClick={() => setMobileOpen(false)}>
           <motion.span
             className="text-3xl"
             animate={{ rotate: [0, 10, -10, 0] }}
@@ -155,7 +155,7 @@ export default function NavBar() {
           >
             <Emoji char="⭐" />
           </motion.span>
-          <span className="font-display text-2xl font-bold text-primary">Kiddo Learn</span>
+          <span className="whitespace-nowrap font-display text-xl font-bold text-primary sm:text-2xl">Kiddo Learn</span>
         </Link>
         <PlayingChild />
         </div>
@@ -193,7 +193,7 @@ export default function NavBar() {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
         <MuteSwitch />
         {/* Mobile hamburger */}
         <button

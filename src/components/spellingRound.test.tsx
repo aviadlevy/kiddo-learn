@@ -49,6 +49,21 @@ describe("A Spelling round with help (Easy)", () => {
     expect(slots()[3].getAttribute("aria-label")).toBe("אות 4 מתוך 8, ריקה");
   });
 
+  it("keeps each word of a phrase together, so the gap between words never lands mid-row", () => {
+    render(<SpellingRound word={{ english: "Ice cream", hebrew: "גלידה", emoji: "🍦", category: "Food" }} help onComplete={() => {}} nextLabel="next" onNext={() => {}} />);
+    const answer = screen.getByRole("group", { name: "תשובה" });
+    expect([...answer.children].map((word) => word.querySelectorAll("button").length)).toEqual([3, 5]);
+  });
+
+  it("starts each Word at the top of the page, so its Clue isn't left above the fold", () => {
+    // Newer Chrome's scrollTo returns a Promise: leaving the round must not take it for a cleanup.
+    const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue(Promise.resolve() as never);
+    const { unmount } = render(<SpellingRound word={BLUE} help onComplete={() => {}} nextLabel="next" onNext={() => {}} />);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    unmount();
+    scrollTo.mockRestore();
+  });
+
   it("brings the result and its next button into view when the Word is done", () => {
     scrollIntoView.mockClear();
     render(<SpellingRound word={BLUE} help onComplete={() => {}} nextLabel="next" onNext={() => {}} />);
