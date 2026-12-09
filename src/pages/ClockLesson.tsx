@@ -9,6 +9,7 @@ import { useMathGrade } from "@/math/useMathGrade";
 import { BackToMathHub } from "@/math/backToMathHub";
 import { useFamily } from "@/family/FamilyStore";
 import Emoji from "@/components/Emoji";
+import { CLOCK_LESSON_POINTS } from "@/stickers/points";
 
 /** The Clock Lesson at /math/clock: the Child moves the hands and sees and hears the time. No right or wrong answers. Back to the hub when the playing Grade has none. */
 export default function ClockLesson() {
@@ -28,7 +29,7 @@ function Lesson() {
   useEffect(() => {
     if (counted.current) return;
     counted.current = true;
-    recordMathRound(CLOCK_LESSON_ID);
+    recordMathRound(CLOCK_LESSON_ID, CLOCK_LESSON_POINTS);
   }, [recordMathRound]);
   const [muted] = useMute();
   // Read when the time is said, so 🔇 tapped in the nav bar meanwhile still holds.

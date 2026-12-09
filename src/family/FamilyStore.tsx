@@ -4,8 +4,9 @@ import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, Fami
 import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
-import { afterRead, answered, correctTotal, countedCorrect, isTricky as isTrickyIn, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
+import { afterRead, answered, earnedPoints, isTricky as isTrickyIn, pointsTotal, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
 import { localDate } from "./dates";
+import { MATH_POINTS, answerPoints, mockTestPays } from "@/stickers/points";
 import { canonicalCode } from "./codes";
 import { activeListIdOf, canPickList, relisted, tooFewToActivate, wordsOf } from "./wordLists";
 
@@ -78,27 +79,36 @@ interface FamilyStore {
   /** Whether Match and Spelling play only the Tricky Words; ends by itself when none are left. */
   trickyPractice: boolean;
   setTrickyPractice(on: boolean): void;
-  /** Reports a Word Game answer about one Word, played at `level`: a Mistake, or a correct answer. Recorded for a Playing Child or on a Guest Device only; for a Playing Child also counted in Daily Activity. */
-  recordAnswer(english: string, correct: boolean, level: Level): void;
-  /** Reports a finished round of `game`, counted in the Playing Child's Daily Activity. */
-  recordRound(game: Game): void;
-  /** Reports a Math answer on the Topic `topicId` (its first try at an Exercise), counted in the Playing Child's Daily Activity. */
+  /**
+   * Reports a Word Game answer about one Word, played at `level`: a Mistake, or a correct answer, earning `points` Sticker Points.
+   * Recorded for a Playing Child or on a Guest Device only; for a Playing Child also counted in Daily Activity.
+   */
+  recordAnswer(english: string, correct: boolean, level: Level, points?: number): void;
+  /** Reports a finished round of `game` (or a step of one), counted in the Playing Child's Daily Activity, earning `points` Sticker Points. */
+  recordRound(game: Game, points?: number): void;
+  /** Reports a Math answer on the Topic `topicId` (its first try at an Exercise), counted in the Playing Child's Daily Activity; a right one earns MATH_POINTS Sticker Points. */
   recordMathAnswer(topicId: string, correct: boolean): void;
-  /** Reports a finished Math round of a Topic, or a Clock Lesson visit, by its id; counted in the Playing Child's Daily Activity. */
-  recordMathRound(id: string): void;
+  /**
+   * Reports a finished Math round of a Topic, or a Clock Lesson visit, by its id; counted in the Playing Child's Daily Activity.
+   * The local day's first one of `id` on this device earns `firstOfDayPoints` Sticker Points.
+   */
+  recordMathRound(id: string, firstOfDayPoints?: number): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
   /** Every Child's record and progress, the first Child first; on a Parent Device also their Mock Test history and Daily Activity. Empty on a Guest Device. */
   childStates: ChildState[];
-  /** Saves the Mock Test Result of the Word List `listId`, as its latest, and counts a Mock Test round. Kept for a Playing Child only. */
-  saveMockTestResult(listId: string, total: number, wrong: string[]): void;
+  /**
+   * Saves the Mock Test Result of the Word List `listId`, taken at `level`, as its latest, and counts a Mock Test round. Kept for a Playing Child only.
+   * Pays Sticker Points for its correct Words only if it is the local day's first finished run on that list.
+   */
+  saveMockTestResult(listId: string, total: number, wrong: string[], level: Level): void;
   /** Whether the server can't be reached right now; the device plays on from the last synced state and sends its progress later. */
   offline: boolean;
   /**
-   * The Playing Child's Stickers: their correct answers over every device, and the Stickers they earned on this device and haven't seen yet,
+   * The Playing Child's Stickers: their Sticker Points over every device, and the Stickers they earned on this device and haven't seen yet,
    * by their place in the Child's count. Null where nothing is recorded (a Guest Device, or a Parent Device with no Child playing).
    */
-  stickers: { childId: string; correct: number; unseen: number[] } | null;
+  stickers: { childId: string; points: number; unseen: number[] } | null;
   /** The Playing Child saw their first unseen Sticker. */
   stickerSeen(): void;
 }
@@ -299,15 +309,15 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     return current && child ? { current, child } : null;
   };
 
-  /** Counts `count` in the Playing Child's tally of today, and a correct answer toward Stickers; nothing where no Child is playing. */
-  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally, correct = false) => {
+  /** Counts `count` in the Playing Child's tally of today, and `points` toward Stickers; nothing where no Child is playing. */
+  const recordTally = (count: (tally: DayTally | undefined, date: string) => DayTally, points = 0) => {
     const device = playing();
     if (!device) return;
     const childId = device.child.child.id;
-    enqueue(...tallied(correct ? countedCorrect(device.current, childId) : device.current, childId, count));
+    enqueue(...tallied(earnedPoints(device.current, childId, points), childId, count));
   };
 
-  const recordAnswer = (english: string, correct: boolean, level: Level) => {
+  const recordAnswer = (english: string, correct: boolean, level: Level, points = 0) => {
     if (!transport.loadMembership()) {
       const next = answered(transport.loadGuestProgress(), english, correct);
       return next && saveGuestProgress(next);
@@ -316,7 +326,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     if (!device) return;
     const { child } = device;
     const childId = child.child.id;
-    const current = correct ? countedCorrect(device.current, childId) : device.current;
+    const current = earnedPoints(device.current, childId, points);
     const next = answered(child.progress, english, correct);
     // Every answer counts in Daily Activity, even a correct one that leaves the Word's progress as it was.
     const [counted, tallyWrite] = tallied(current, childId, (tally, date) => tallyAnswer(tally, date, level, english, correct));
@@ -329,17 +339,24 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     );
   };
 
-  const recordRound = (game: Game) => recordTally((tally, date) => tallyRound(tally, date, game));
+  const recordRound = (game: Game, points = 0) => recordTally((tally, date) => tallyRound(tally, date, game), points);
 
-  const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct), correct);
-  const recordMathRound = (id: string) => recordTally((tally, date) => tallyMathRound(tally, date, id));
+  const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct), correct ? MATH_POINTS : 0);
+  const recordMathRound = (id: string, firstOfDayPoints = 0) => {
+    const device = playing();
+    const today = device?.current.tallies?.[device.child.child.id];
+    // shortcut: a Play Device reads no summed Daily Activity, so "first of the day" is per device; read the Family's if a Child often plays on several devices.
+    const first = !(today?.date === localDate() && today.math?.rounds[id]);
+    recordTally((tally, date) => tallyMathRound(tally, date, id), first ? firstOfDayPoints : 0);
+  };
 
-  const saveMockTestResult = (listId: string, total: number, wrong: string[]) => {
+  const saveMockTestResult = (listId: string, total: number, wrong: string[], level: Level) => {
     const device = playing();
     if (!device) return;
     const childId = device.child.child.id;
     const result = { score: total - wrong.length, total, wrong: wrong.map(wordKey) };
-    const [counted, tallyWrite] = tallied(device.current, childId, (tally, date) => tallyRound(tally, date, "mockTest"));
+    const points = mockTestPays(device.child.mockTests[listId], localDate()) ? result.score * answerPoints(level) : 0;
+    const [counted, tallyWrite] = tallied(earnedPoints(device.current, childId, points), childId, (tally, date) => tallyRound(tally, date, "mockTest"));
     const latest = { ...result, date: new Date().toISOString() };
     enqueue(
       { ...counted, state: withChild(counted.state, childId, (c) => ({ ...c, mockTests: { ...c.mockTests, [listId]: latest } })) },
@@ -469,7 +486,7 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
     childStates: membership?.state.children ?? [],
     saveMockTestResult,
     offline,
-    stickers: membership && playingId ? { childId: playingId, correct: correctTotal(membership, playingId), unseen: membership.unseenStickers?.[playingId] ?? [] } : null,
+    stickers: membership && playingId ? { childId: playingId, points: pointsTotal(membership, playingId), unseen: membership.unseenStickers?.[playingId] ?? [] } : null,
     stickerSeen: () => {
       const current = transport.loadMembership();
       const id = current && playingChild(current)?.child.id;

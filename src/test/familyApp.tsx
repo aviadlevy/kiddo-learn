@@ -4,6 +4,7 @@ import App from "@/App";
 import { createDeviceTransport, type Level } from "@/family/transport";
 import { callApi, fakeFetch } from "../../server/testServer";
 import type { KV } from "../../server/family";
+import { textOf } from "./textOf";
 
 /** The Family as the server returns it to `code`'s read. */
 export const readFamily = async <T,>(kv: KV, code: string) => (await (await callApi(kv)("GET", "/api/family", { code })).json()) as T;
@@ -220,3 +221,22 @@ function levelButtons() {
 export const setLevel = (level: Level) => fireEvent.click(levelButtons().find((b) => b.textContent!.endsWith(LEVEL_NAMES[level]))!);
 /** The Hebrew name of the chosen Difficulty. */
 export const level = () => Object.values(LEVEL_NAMES).find((name) => levelButtons().find((b) => b.getAttribute("aria-pressed") === "true")!.textContent!.endsWith(name));
+
+/** Lets the app's own short delays pass in real time (where only Date is faked). */
+export const pause = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+/** Plays a whole Memory game by turning pairs of cards until every card is matched. */
+export async function playMemory() {
+  const cards = () => within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button");
+  const hidden = () => cards().filter((c) => textOf(c) === "❓");
+  for (let tries = 0; hidden().length > 0; tries++) {
+    if (tries > 10) throw new Error(cards().map((c) => c.textContent).join("|"));
+    const [first, ...rest] = hidden();
+    for (const second of rest) {
+      fireEvent.click(first);
+      fireEvent.click(second);
+      await pause(950);
+      if (textOf(first) !== "❓") break;
+    }
+  }
+  await screen.findByText("!כל הכבוד");
+}

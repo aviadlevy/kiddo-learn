@@ -48,7 +48,7 @@ function MockTestRun({ listId, onRestart }: { listId: string; onRestart(): void 
     const nextWrong = correct ? wrong : [...wrong, word.english];
     setWrong(nextWrong);
     // Saved as soon as the last Word is answered, so leaving from the feedback screen still keeps it.
-    if (isLast) saveMockTestResult(listId, words.length, nextWrong);
+    if (isLast) saveMockTestResult(listId, words.length, nextWrong, difficulty);
   };
 
   const handleNext = () => (isLast ? setFinished(true) : setIndex((i) => i + 1));

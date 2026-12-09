@@ -402,7 +402,7 @@ export async function saveMockTestResult(request: Request, env: Env) {
 /**
  * PUT /api/family/activity {deviceId?, childId?, date, levels, rounds, mistakes, correctTotal?}: either code (ADR 0001: a Parent Device records for a Child playing on it).
  * Sets the device's whole tally for that local day, so a resend can't double-count; the Parent reads the devices' sum.
- * `correctTotal`, the device's running total of the Child's correct answers, is kept apart and never pruned: it earns Stickers.
+ * `correctTotal`, the device's running total of the Child's Sticker Points (named from when they were correct answers), is kept apart and never pruned: it earns Stickers.
  */
 export async function saveActivity(request: Request, env: Env) {
   const caller = await authenticate(request, env);
