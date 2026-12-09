@@ -104,7 +104,7 @@ export default function Vocabulary() {
                       <Clue word={word} emojiClass="text-5xl" hebrewClass="font-body text-2xl font-bold" />
                     )}
 
-                    <span className="font-display text-xl font-bold">
+                    <span lang="en" className="max-w-full font-display text-xl font-bold long-word">
                       {word.english}
                     </span>
 

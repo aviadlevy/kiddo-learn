@@ -3,6 +3,7 @@ import { useFamily } from "@/family/FamilyStore";
 import Sticker from "./Sticker";
 import { ALBUMS, CORRECT_PER_STICKER, PAGE_SIZE, TOTAL_STICKERS, albumStart, stickerAt, stickersFor } from "./stickers";
 import Emoji from "@/components/Emoji";
+import { howMany } from "@/lib/howMany";
 
 /** The 📒 card on the Subject picker, English Home and the Math hub: the Playing Child's progress to their next Sticker, opening their album; nothing where no Child is playing. */
 export default function StickerAlbum() {
@@ -18,7 +19,7 @@ export default function StickerAlbum() {
         <span className="text-6xl" aria-hidden><Emoji char="📒" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-2xl font-bold">האלבום שלי</span>
-          <span className="block font-body text-lg">{count === 1 ? "מדבקה אחת" : `${count} מדבקות`}</span>
+          <span className="block font-body text-lg">{howMany(count, "מדבקה אחת", "מדבקות")}</span>
           {count < TOTAL_STICKERS && (
             <>
               {/* Inside a button screen readers drop the bar's role; the line below says the same. */}
@@ -26,7 +27,7 @@ export default function StickerAlbum() {
                 <span className="block h-full rounded-full bg-secondary" style={{ width: `${(toward / CORRECT_PER_STICKER) * 100}%` }} />
               </span>
               <span className="mt-1 block font-body text-sm">
-                {CORRECT_PER_STICKER - toward === 1 ? "עוד תשובה נכונה אחת" : `עוד ${CORRECT_PER_STICKER - toward} תשובות נכונות`} למדבקה הבאה
+                עוד {howMany(CORRECT_PER_STICKER - toward, "תשובה נכונה אחת", "תשובות נכונות")} למדבקה הבאה
               </span>
             </>
           )}

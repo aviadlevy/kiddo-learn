@@ -187,8 +187,11 @@ export default function Guide({ mode: forced }: { mode?: GuideMode }) {
       {bubble && (
         <div role="status" style={bubbleStyle} className={`${bubbleClass} flex items-center gap-1 py-1 ps-3 pe-1 ${MOTION.pop}`}>
           <span className="py-2">{text}</span>
-          <button type="button" aria-label="השמעה" onClick={() => sayLine(bubble)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl"><Emoji char="🔊" /></button>
-          <button type="button" aria-label="סגירה" onClick={() => setBubble(null)} className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs shadow ring-1 ring-border">✕</button>
+          <button type="button" aria-label="השמעה" onClick={() => sayLine(bubble)} className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl"><Emoji char="🔊" /></button>
+          {/* A 44px tap target around the small ✕, offset so the ✕ stays where it was (-8px + (44-24)/2). */}
+          <button type="button" aria-label="סגירה" onClick={() => setBubble(null)} className="absolute -top-[18px] -end-[18px] flex h-11 w-11 items-center justify-center">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs shadow ring-1 ring-border">✕</span>
+          </button>
         </div>
       )}
     </div>

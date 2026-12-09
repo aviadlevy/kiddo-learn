@@ -104,7 +104,7 @@ export default function ChildrenSection() {
               <div className="flex w-full flex-wrap items-center gap-3">
                 <select aria-label="רשימה פעילה" value={child.activeListId ?? ""} disabled={busy}
                   onChange={(e) => run(() => setActiveList(child.id, e.target.value || null))}
-                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground">
+                  className="min-h-11 min-w-48 flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground">
                   <option value="">🌍 כל המילים</option>
                   {wordLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
                 </select>

@@ -9,6 +9,7 @@ import { topicById } from "@/math/catalogue";
 import type { DailyActivity, Game, Level, MockTestResult, WordList } from "@/family/transport";
 import type { VocabWord } from "@/data/learningData";
 import Emoji, { emojify } from "@/components/Emoji";
+import { howMany } from "@/lib/howMany";
 
 const card = "mx-auto mb-6 max-w-2xl rounded-2xl bg-card p-5 shadow-md";
 const TREND: Record<Trend, { arrow: string; label: string }> = {
@@ -59,7 +60,7 @@ function ActivitySection({ activity, today }: { activity: Record<string, DailyAc
             })}
           </ol>
           <p className="font-semibold text-foreground">
-            {week.answers > 0 ? `השבוע: ${week.answers} תשובות · ${percent(week.correct, week.answers)} נכונות` : "השבוע: אין תשובות באנגלית"}
+            {week.answers > 0 ? `השבוע: ${howMany(week.answers, "תשובה אחת", "תשובות")} · ${percent(week.correct, week.answers)} נכונות` : "השבוע: אין תשובות באנגלית"}
           </p>
           {week.topGames.length > 0 && (
             <p className="text-foreground">{emojify(`משחקים מובילים: ${week.topGames.map(([game, n]) => `${GAME_NAMES[game]} ×${n}`).join(" · ")}`)}</p>
@@ -126,7 +127,7 @@ function MathSection({ activity, today }: { activity: Record<string, DailyActivi
             const topic = topicById(id);
             return (
               <li key={id} className="rounded-xl bg-accent/50 px-4 py-2 font-semibold">
-                {emojify(`${topic ? `${topic.emoji} ${topic.name}` : id}: ${t.answers} תשובות · ${percent(t.correct, t.answers)} נכונות · ${t.rounds} סיבובים`)}
+                {emojify(`${topic ? `${topic.emoji} ${topic.name}` : id}: ${howMany(t.answers, "תשובה אחת", "תשובות")} · ${percent(t.correct, t.answers)} נכונות · ${howMany(t.rounds, "סיבוב אחד", "סיבובים")}`)}
               </li>
             );
           })}
