@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useFamily } from "@/family/FamilyStore";
 import Sticker from "./Sticker";
-import { ALBUMS, CORRECT_PER_STICKER, PAGE_SIZE, TOTAL_STICKERS, albumStart, stickerAt, stickersFor } from "./stickers";
+import { ALBUMS, PAGE_SIZE, TOTAL_STICKERS, albumStart, pointsFor, pointsToNext, stickerAt, stickersFor } from "./stickers";
 import Emoji from "@/components/Emoji";
 import { howMany } from "@/lib/howMany";
 
@@ -10,8 +10,9 @@ export default function StickerAlbum() {
   const { stickers } = useFamily();
   const [open, setOpen] = useState(false);
   if (!stickers) return null;
-  const count = stickersFor(stickers.correct);
-  const toward = stickers.correct % CORRECT_PER_STICKER;
+  const count = stickersFor(stickers.points);
+  const left = pointsToNext(stickers.points);
+  const price = pointsFor(count + 1) - pointsFor(count);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} dir="rtl"
@@ -24,10 +25,10 @@ export default function StickerAlbum() {
             <>
               {/* Inside a button screen readers drop the bar's role; the line below says the same. */}
               <span aria-hidden className="mt-2 block h-3 w-full overflow-hidden rounded-full bg-card/60">
-                <span className="block h-full rounded-full bg-secondary" style={{ width: `${(toward / CORRECT_PER_STICKER) * 100}%` }} />
+                <span className="block h-full rounded-full bg-secondary" style={{ width: `${((price - left) / price) * 100}%` }} />
               </span>
               <span className="mt-1 block font-body text-sm">
-                עוד {howMany(CORRECT_PER_STICKER - toward, "תשובה נכונה אחת", "תשובות נכונות")} למדבקה הבאה
+                עוד {howMany(left, "נקודה אחת", "נקודות")} למדבקה הבאה
               </span>
             </>
           )}

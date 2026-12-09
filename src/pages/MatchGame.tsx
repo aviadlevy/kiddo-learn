@@ -128,7 +128,7 @@ function MatchBoard() {
     setMoves((m) => m + 1);
 
     if (selectedEnglish === correctEnglish) {
-      recordAnswer(correctEnglish, true, difficulty);
+      recordAnswer(correctEnglish, true, difficulty, 1);
       if (matched.size + 1 === round.words.length) recordRound("match");
       setMatched((prev) => new Set([...prev, correctEnglish]));
       setScore((s) => s + 1);

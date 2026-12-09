@@ -32,7 +32,7 @@ export const MAX_PROGRESS_WORDS = 400;
 export const MAX_MOCK_TEST_HISTORY = 20;
 /** Days of Daily Activity kept, all in one KV item, so a Family read costs one more operation. */
 export const MAX_ACTIVITY_DAYS = 90;
-/** Devices whose running totals of correct answers a Child keeps: far past a real Family's, only there so the item is bounded. */
+/** Devices whose running totals of Sticker Points a Child keeps: far past a real Family's, only there so the item is bounded. */
 export const MAX_CORRECT_TOTAL_DEVICES = 50;
 const DEVICE_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -175,7 +175,7 @@ export function readDailyActivity(body: Record<string, unknown>): { deviceId?: s
     const math = readKeyed(body.math, ["topics", "rounds"], "math");
     activity.math = { topics: readTallies(math.topics, TOPIC_IDS, "math.topics"), rounds: readCounts(math.rounds, MATH_ROUND_IDS, "math.rounds") };
   }
-  // The device's running total of the Child's correct answers, for Stickers; an app from before them sends none.
+  // The device's running total of the Child's Sticker Points; an app from before them sends none.
   const correctTotal = body.correctTotal === undefined ? undefined : readInt(body.correctTotal, 0, MAX_CORRECT_TOTAL, "correctTotal");
   return { deviceId, date, activity, correctTotal };
 }

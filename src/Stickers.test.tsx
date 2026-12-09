@@ -2,9 +2,9 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
-import { vocabularyWords } from "./data/learningData";
-import { countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, settled } from "./test/familyApp";
-import { PAGE_SIZE, albumStart, stickerAt } from "./stickers/stickers";
+import { readingSentences, vocabularyWords } from "./data/learningData";
+import { countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, setLevel, settled, tile } from "./test/familyApp";
+import { PAGE_SIZE, albumStart, pointsFor, stickerAt } from "./stickers/stickers";
 import { LINES } from "./guide/lines";
 
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -58,7 +58,7 @@ describe("Stickers", () => {
 
     reopenApp(countingFetch(kv), "/english");
     expect(albumCard()!.textContent).toContain("מדבקה אחת");
-    expect(albumCard()!.textContent).toContain("עוד 25 תשובות נכונות למדבקה הבאה");
+    expect(albumCard()!.textContent).toContain("עוד 25 נקודות למדבקה הבאה");
     expect(reveal()).toBeNull();
     fireEvent.click(albumCard()!);
     const page = within(screen.getByRole("dialog", { name: "האלבום שלי" })).getByRole("list", { name: "עמוד באלבום" });
@@ -119,7 +119,7 @@ describe("Stickers", () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(countingFetch(kv));
     // Another phone's 51 Stickers, as the server keeps them.
-    await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: 51 * 25 }) });
+    await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: pointsFor(51) }) });
     await joinedDevice(countingFetch(kv), childCode, "/english");
     expect(albumCard()!.textContent).toContain("51 מדבקות");
     fireEvent.click(albumCard()!);
@@ -136,7 +136,7 @@ describe("Stickers", () => {
       const kv = memoryKV();
       const { childCode } = await createFamily(countingFetch(kv));
       // Another phone's count, one Exercise short of the next Sticker once this phone's round ends.
-      await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: (before + 1) * 25 - 10 }) });
+      await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: pointsFor(before + 1) - 10 }) });
       await joinedDevice(countingFetch(kv), childCode, TOPIC);
       answerRight(10);
       const childId = await noaId(kv, childCode);
@@ -176,9 +176,34 @@ describe("Stickers", () => {
     playMathRound(3);
     reopenApp(countingFetch(kv), "/math");
     expect(albumCard()!.textContent).toContain("0 מדבקות");
-    expect(albumCard()!.textContent).toContain("עוד 18 תשובות נכונות למדבקה הבאה");
+    expect(albumCard()!.textContent).toContain("עוד 18 נקודות למדבקה הבאה");
     reopenApp(countingFetch(kv), "/");
-    expect(albumCard()!.textContent).toContain("עוד 18 תשובות נכונות למדבקה הבאה");
+    expect(albumCard()!.textContent).toContain("עוד 18 נקודות למדבקה הבאה");
+  });
+
+  it("a clean Spelling Word pays 3/4/5 Points by Difficulty, and a right Reading sentence 1, or 2 on hard", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, "/spelling");
+    setLevel("medium");
+    const asked = vocabularyWords.find((w) => screen.queryByText(w.hebrew))!.english;
+    const letters = asked.toUpperCase().split("");
+    for (const letter of letters) fireEvent.click(tile(letter));
+    reopenApp(countingFetch(kv), "/reading");
+    setLevel("hard");
+    const sentence = screen.getByText(/______/).textContent!;
+    fireEvent.click(screen.getByRole("button", { name: readingSentences.find((s) => s.sentence.replace("___", "______") === sentence)!.missingWord }));
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()!.textContent).toContain("עוד 19 נקודות למדבקה הבאה");
+  });
+
+  it("a Sticker's price grows 5 Points with each Album page", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: pointsFor(8) + 1 }) });
+    await joinedDevice(countingFetch(kv), childCode, "/english");
+    expect(albumCard()!.textContent).toContain("8 מדבקות");
+    expect(albumCard()!.textContent).toContain("עוד 29 נקודות למדבקה הבאה");
   });
 
   it("a Guest Device and a Parent Device with no Playing Child show no album", async () => {

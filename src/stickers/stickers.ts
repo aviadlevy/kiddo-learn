@@ -1,9 +1,11 @@
-/** Which Sticker a Child earns when: pure rules. Only the Child's count of correct answers is stored; the rest follows from their id. */
+/** Which Sticker a Child earns when: pure rules. Only the Child's running total of Sticker Points is stored; the rest follows from their id. */
 import albums from "./albums.json";
 import { seededRandom, seedOf } from "@/lib/seededRandom";
 import { shuffleArray } from "@/lib/shuffle";
 
-export const CORRECT_PER_STICKER = 25;
+/** A Sticker on an Album's first page costs this many Points; each later page of that Album costs PAGE_STEP more. */
+const FIRST_PAGE_PRICE = 25;
+const PAGE_STEP = 5;
 export const PAGE_SIZE = 8;
 
 export interface Album {
@@ -21,8 +23,21 @@ export const TOTAL_STICKERS = ALBUMS.reduce((n, a) => n + a.stickers.length, 0);
 /** Where each album's stickers start in the Child's count of stickers. */
 const STARTS = ALBUMS.map((_, a) => ALBUMS.slice(0, a).reduce((n, b) => n + b.stickers.length, 0));
 
-/** The stickers earned with `correct` correct answers; none past the last album. */
-export const stickersFor = (correct: number) => Math.min(Math.floor(correct / CORRECT_PER_STICKER), TOTAL_STICKERS);
+/** `TOTALS[n]`: the Points that earn the first `n` Stickers. */
+const TOTALS = ALBUMS.flatMap((a) => a.stickers.map((_, slot) => FIRST_PAGE_PRICE + PAGE_STEP * Math.floor(slot / PAGE_SIZE)))
+  .reduce((totals, price) => [...totals, totals[totals.length - 1] + price], [0]);
+
+/** The Points that earn the first `n` Stickers. */
+export const pointsFor = (n: number) => TOTALS[n];
+
+/** The Stickers earned with `points`; none past the last album. */
+export const stickersFor = (points: number) => TOTALS.filter((total) => total <= points).length - 1;
+
+/** The Points still needed for the next Sticker; 0 once every album is full. */
+export const pointsToNext = (points: number) => {
+  const next = stickersFor(points) + 1;
+  return next > TOTAL_STICKERS ? 0 : TOTALS[next] - points;
+};
 
 export interface PlacedSticker {
   /** Index into ALBUMS. */

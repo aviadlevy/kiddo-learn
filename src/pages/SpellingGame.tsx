@@ -13,6 +13,7 @@ import { PAGE_TITLES } from "@/data/pageTitles";
 import RoundEndMoment from "@/guide/RoundEndMoment";
 import { tilt } from "@/guide/reaction";
 import Emoji from "@/components/Emoji";
+import { SPELLING_POINTS } from "@/stickers/points";
 
 export default function SpellingGame() {
   const { trickyPractice } = useFamily();
@@ -68,7 +69,7 @@ function SpellingBoard() {
     setTotal((t) => t + 1);
     if (correct) {
       setWonRound(round);
-      if (clean) recordAnswer(current!.english, true, difficulty);
+      if (clean) recordAnswer(current!.english, true, difficulty, SPELLING_POINTS[difficulty]);
       setScore((s) => s + 1);
       setStreak((s) => s + 1);
     } else {

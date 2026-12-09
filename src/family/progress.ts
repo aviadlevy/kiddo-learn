@@ -89,17 +89,20 @@ export function queued(queue: ProgressWrite[], write: ProgressWrite): ProgressWr
   return at < 0 ? [...queue, write] : queue.map((w, i) => (i === at ? write : w));
 }
 
-/** The Child's correct answers over every device: the other devices' totals as last read, and this device's own. */
-export function correctTotal({ state, deviceId, ownCorrectTotals }: Membership, childId: string): number {
+/** The Child's Sticker Points over every device: the other devices' totals as last read, and this device's own. Stored under the old "correct" names. */
+export function pointsTotal({ state, deviceId, ownCorrectTotals }: Membership, childId: string): number {
   const others = Object.entries(childById(state.children, childId)?.correctTotals ?? {}).filter(([id]) => id !== deviceId);
   return others.reduce((sum, [, total]) => sum + total, ownCorrectTotals?.[childId] ?? 0);
 }
 
-/** The membership after a correct answer of the Child `childId`: one more on this device, and a new Sticker to show if it earns one. */
-export function countedCorrect(membership: Membership, childId: string): Membership {
+/** The membership after the Child `childId` earns `points` Sticker Points on this device, with each new Sticker it earns queued to show. */
+export function earnedPoints(membership: Membership, childId: string, points: number): Membership {
+  if (points <= 0) return membership;
   const { ownCorrectTotals = {}, unseenStickers = {} } = membership;
-  const before = stickersFor(correctTotal(membership, childId));
-  const next = { ...membership, ownCorrectTotals: { ...ownCorrectTotals, [childId]: (ownCorrectTotals[childId] ?? 0) + 1 } };
-  if (stickersFor(correctTotal(next, childId)) === before) return next;
-  return { ...next, unseenStickers: { ...unseenStickers, [childId]: [...(unseenStickers[childId] ?? []), before] } };
+  const before = stickersFor(pointsTotal(membership, childId));
+  const next = { ...membership, ownCorrectTotals: { ...ownCorrectTotals, [childId]: (ownCorrectTotals[childId] ?? 0) + points } };
+  const after = stickersFor(pointsTotal(next, childId));
+  if (after === before) return next;
+  const earned = Array.from({ length: after - before }, (_, i) => before + i);
+  return { ...next, unseenStickers: { ...unseenStickers, [childId]: [...(unseenStickers[childId] ?? []), ...earned] } };
 }

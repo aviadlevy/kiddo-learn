@@ -10,6 +10,7 @@ import { useFamily } from "@/family/FamilyStore";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import Emoji, { emojify } from "@/components/Emoji";
+import { answerPoints } from "@/stickers/points";
 
 // Distractors come only from the sentence's own authored options, so none of them fits it.
 function getOptions(sentence: typeof readingSentences[0], count: number): string[] {
@@ -54,16 +55,18 @@ export default function Reading() {
     if (selected) return;
     setSelected(option);
     setShowResult(true);
-    recordRound("reading");
-    if (checkAnswer(option)) setScore((s) => s + 1);
+    const right = checkAnswer(option);
+    recordRound("reading", right ? answerPoints(difficulty) : 0);
+    if (right) setScore((s) => s + 1);
   };
 
   const handleTypedSubmit = () => {
     if (!typed.trim()) return;
     setSelected(typed.trim());
     setShowResult(true);
-    recordRound("reading");
-    if (checkAnswer(typed)) setScore((s) => s + 1);
+    const right = checkAnswer(typed);
+    recordRound("reading", right ? answerPoints(difficulty) : 0);
+    if (right) setScore((s) => s + 1);
   };
 
   const isCorrect = selected ? checkAnswer(selected) : false;

@@ -11,7 +11,7 @@ import Emoji, { emojify } from "@/components/Emoji";
 export function usePreloadNextSticker() {
   const { stickers } = useFamily();
   const childId = stickers?.childId;
-  const coming = stickers ? stickersFor(stickers.correct) : TOTAL_STICKERS;
+  const coming = stickers ? stickersFor(stickers.points) : TOTAL_STICKERS;
   useEffect(() => {
     if (childId && coming < TOTAL_STICKERS) preloadSticker(stickerAt(childId, coming).id);
   }, [childId, coming]);
