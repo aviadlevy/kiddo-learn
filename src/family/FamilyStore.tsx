@@ -88,8 +88,11 @@ interface FamilyStore {
   recordRound(game: Game, points?: number): void;
   /** Reports a Math answer on the Topic `topicId` (its first try at an Exercise), counted in the Playing Child's Daily Activity; a right one earns MATH_POINTS Sticker Points. */
   recordMathAnswer(topicId: string, correct: boolean): void;
-  /** Reports a finished Math round of a Topic, or a Clock Lesson visit, by its id; counted in the Playing Child's Daily Activity. */
-  recordMathRound(id: string): void;
+  /**
+   * Reports a finished Math round of a Topic, or a Clock Lesson visit, by its id; counted in the Playing Child's Daily Activity.
+   * The local day's first one of `id` on this device earns `firstOfDayPoints` Sticker Points.
+   */
+  recordMathRound(id: string, firstOfDayPoints?: number): void;
   /** The latest Mock Test Result of each Word List that has one, keyed by list id. */
   mockTests: Record<string, MockTestResult>;
   /** Every Child's record and progress, the first Child first; on a Parent Device also their Mock Test history and Daily Activity. Empty on a Guest Device. */
@@ -339,7 +342,13 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
   const recordRound = (game: Game, points = 0) => recordTally((tally, date) => tallyRound(tally, date, game), points);
 
   const recordMathAnswer = (topicId: string, correct: boolean) => recordTally((tally, date) => tallyMathAnswer(tally, date, topicId, correct), correct ? MATH_POINTS : 0);
-  const recordMathRound = (id: string) => recordTally((tally, date) => tallyMathRound(tally, date, id));
+  const recordMathRound = (id: string, firstOfDayPoints = 0) => {
+    const device = playing();
+    const today = device?.current.tallies?.[device.child.child.id];
+    // shortcut: a Play Device reads no summed Daily Activity, so "first of the day" is per device; read the Family's if a Child often plays on several devices.
+    const first = !(today?.date === localDate() && today.math?.rounds[id]);
+    recordTally((tally, date) => tallyMathRound(tally, date, id), first ? firstOfDayPoints : 0);
+  };
 
   const saveMockTestResult = (listId: string, total: number, wrong: string[], level: Level) => {
     const device = playing();

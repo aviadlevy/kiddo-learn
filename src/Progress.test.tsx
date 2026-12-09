@@ -3,7 +3,7 @@ import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-libra
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { vocabularyWords } from "./data/learningData";
-import { askedWord, childRow, countingFetch, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, readFamily, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
+import { askedWord, childRow, countingFetch, pause, playMemory, playMathRound, createActiveList, createList, createFamily, familyWithList, joinedDevice, openDevice, progressListRow as listRow, readFamily, reopenApp, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 import { textOf, withEmoji } from "./test/textOf";
 
 const progressLink = () => screen.queryAllByRole("link", { name: "📈 התקדמות" })[0] ?? null;
@@ -98,24 +98,6 @@ function playMatchRound() {
     fireEvent.click(screen.getByRole("button", { name: hebrew }));
   }
   expect(screen.getByText("סיבוב הבא ◀")).toBeTruthy();
-}
-/** Lets the app's own short delays pass in real time (only Date is faked). */
-const pause = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
-/** Plays a whole Memory game by turning pairs of cards until every card is matched. */
-async function playMemory() {
-  const cards = () => within(screen.getByRole("group", { name: "קלפים" })).getAllByRole("button");
-  const hidden = () => cards().filter((c) => textOf(c) === "❓");
-  for (let tries = 0; hidden().length > 0; tries++) {
-    if (tries > 10) throw new Error(cards().map((c) => c.textContent).join("|"));
-    const [first, ...rest] = hidden();
-    for (const second of rest) {
-      fireEvent.click(first);
-      fireEvent.click(second);
-      await pause(950);
-      if (textOf(first) !== "❓") break;
-    }
-  }
-  await screen.findByText("!כל הכבוד");
 }
 /** In the Spelling game, spells the Word asked, backwards when `misspell`, then moves to the next Word. */
 function spell(misspell: boolean) {

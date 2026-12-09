@@ -21,3 +21,8 @@ export const matchPoints = (level: Level, pairs: number, moves: number) => Math.
  * shortcut: a run finished on another device since the last Family read isn't seen yet, so it can pay twice that day; good enough unless it shows in the data.
  */
 export const mockTestPays = (latest: { date: string } | undefined, today: string) => !latest || localDate(new Date(latest.date)) !== today;
+
+/** A finished Memory game. */
+export const MEMORY_POINTS = 1;
+/** The Clock Lesson, on the local day's first visit. */
+export const CLOCK_LESSON_POINTS = 2;

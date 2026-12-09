@@ -12,6 +12,7 @@ import { shuffleArray } from "@/lib/shuffle";
 import PageTitle from "@/components/PageTitle";
 import { PAGE_TITLES } from "@/data/pageTitles";
 import Emoji from "@/components/Emoji";
+import { MEMORY_POINTS } from "@/stickers/points";
 
 interface MemoryCard {
   id: string;
@@ -96,7 +97,7 @@ function MemoryBoard() {
           setMatched(next);
           if (next.size === cards.length) {
             setGameComplete(true);
-            recordRound("memory");
+            recordRound("memory", MEMORY_POINTS);
           }
           setFlipped([]);
           setIsChecking(false);

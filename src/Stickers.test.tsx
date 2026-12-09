@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { readingSentences, vocabularyWords } from "./data/learningData";
-import { afterDelay, countingFetch, createFamily, familyWithList, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
+import { afterDelay, countingFetch, createFamily, familyWithList, joinedDevice, mathAnswer, openDevice, playMathRound, playMemory, readFamily, reopenApp, rightMathAnswer, setLevel, settled, takeMockTest, tile } from "./test/familyApp";
 import { PAGE_SIZE, albumStart, pointsFor, stickerAt } from "./stickers/stickers";
 import { LINES } from "./guide/lines";
 
@@ -222,6 +222,17 @@ describe("Stickers", () => {
     await takeMockTest(kv);
     reopenApp(countingFetch(kv), "/english");
     expect(albumCard()!.textContent).toContain("עוד 21 נקודות למדבקה הבאה");
+  });
+
+  it("a finished Memory game pays 1 Point, and the Clock Lesson 2 on the day's first visit only", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, "/memory");
+    await playMemory();
+    reopenApp(countingFetch(kv), "/math/clock");
+    reopenApp(countingFetch(kv), "/math/clock");
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()!.textContent).toContain("עוד 22 נקודות למדבקה הבאה");
   });
 
   it("a clean Spelling Word pays 3/4/5 Points by Difficulty, and a right Reading sentence 1, or 2 on hard", async () => {
