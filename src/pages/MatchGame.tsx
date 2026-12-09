@@ -17,6 +17,7 @@ import type { Level } from "@/family/rules";
 import RoundEndMoment from "@/guide/RoundEndMoment";
 import { tilt } from "@/guide/reaction";
 import { emojify } from "@/components/Emoji";
+import { matchPoints } from "@/stickers/points";
 
 const MIN_WORDS = 2;
 /** How a wrong pair helps, by Difficulty: whether it says the English Word, and after how many Mistakes on a Word in a round its answer shows. */
@@ -128,8 +129,12 @@ function MatchBoard() {
     setMoves((m) => m + 1);
 
     if (selectedEnglish === correctEnglish) {
-      recordAnswer(correctEnglish, true, difficulty, 1);
-      if (matched.size + 1 === round.words.length) recordRound("match");
+      recordAnswer(correctEnglish, true, difficulty);
+      if (matched.size + 1 === round.words.length) {
+        // This round's pairings: one per pair, plus each wrong one.
+        const roundMoves = round.words.length + Object.values(mistakes).reduce((sum, n) => sum + n, 0);
+        recordRound("match", matchPoints(difficulty, round.words.length, roundMoves));
+      }
       setMatched((prev) => new Set([...prev, correctEnglish]));
       setScore((s) => s + 1);
       setSelectedEnglish(null);

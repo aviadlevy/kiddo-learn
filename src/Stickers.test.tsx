@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { callApi, memoryKV } from "../server/testServer";
 import type { KV } from "../server/family";
 import { readingSentences, vocabularyWords } from "./data/learningData";
-import { countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, setLevel, settled, tile } from "./test/familyApp";
+import { afterDelay, countingFetch, createFamily, joinedDevice, mathAnswer, openDevice, playMathRound, readFamily, reopenApp, rightMathAnswer, setLevel, settled, tile } from "./test/familyApp";
 import { PAGE_SIZE, albumStart, pointsFor, stickerAt } from "./stickers/stickers";
 import { LINES } from "./guide/lines";
 
@@ -37,7 +37,7 @@ function matchRound() {
 }
 
 describe("Stickers", () => {
-  it("25 correct Match answers earn the Child's first Sticker, revealed in the end-of-round moment, then kept in the album", async () => {
+  it("5 perfect easy Match rounds (5 Points each) earn the Child's first Sticker, revealed in the end-of-round moment, then kept in the album", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(countingFetch(kv));
     await joinedDevice(countingFetch(kv), childCode, "/match");
@@ -179,6 +179,28 @@ describe("Stickers", () => {
     expect(albumCard()!.textContent).toContain("עוד 18 נקודות למדבקה הבאה");
     reopenApp(countingFetch(kv), "/");
     expect(albumCard()!.textContent).toContain("עוד 18 נקודות למדבקה הבאה");
+  });
+
+  it("Match pays at the end of a round by its success rate, and nothing for a round the Child left", async () => {
+    const kv = memoryKV();
+    const { childCode } = await createFamily(countingFetch(kv));
+    await joinedDevice(countingFetch(kv), childCode, "/match");
+    setLevel("hard");
+    const english = within(screen.getByRole("group", { name: "אנגלית" })).getAllByRole("button")[0].textContent!;
+    const hebrew = vocabularyWords.find((w) => w.english === english)!.hebrew;
+    afterDelay(1000, () => {
+      fireEvent.click(screen.getByRole("button", { name: english }));
+      fireEvent.click(within(screen.getByRole("group", { name: "עברית" })).getAllByRole("button").find((b) => b.textContent !== hebrew)!);
+    });
+    // 5 pairs in 6 pairings on hard: round(10 × 5 ÷ 6) = 8.
+    matchRound();
+    fireEvent.click(screen.getByRole("button", { name: /סיבוב הבא/ }));
+    // A next round left after one pair pays nothing.
+    const next = within(screen.getByRole("group", { name: "אנגלית" })).getAllByRole("button")[0].textContent!;
+    fireEvent.click(screen.getByRole("button", { name: next }));
+    fireEvent.click(within(screen.getByRole("group", { name: "עברית" })).getByRole("button", { name: vocabularyWords.find((w) => w.english === next)!.hebrew }));
+    reopenApp(countingFetch(kv), "/english");
+    expect(albumCard()!.textContent).toContain("עוד 17 נקודות למדבקה הבאה");
   });
 
   it("a clean Spelling Word pays 3/4/5 Points by Difficulty, and a right Reading sentence 1, or 2 on hard", async () => {

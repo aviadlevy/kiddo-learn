@@ -11,3 +11,6 @@ export const SPELLING_POINTS: Record<Level, number> = { easy: 3, medium: 4, hard
 
 /** A right Reading sentence, or a correct Mock Test Word. */
 export const answerPoints = (level: Level) => (hard(level) ? 2 : 1);
+
+/** A finished Match round of `pairs` pairs, made in `moves` pairings (right or wrong). */
+export const matchPoints = (level: Level, pairs: number, moves: number) => Math.round(((hard(level) ? 10 : 5) * pairs) / moves);
