@@ -95,6 +95,15 @@ export function pointsTotal({ state, deviceId, ownCorrectTotals }: Membership, c
   return others.reduce((sum, [, total]) => sum + total, ownCorrectTotals?.[childId] ?? 0);
 }
 
+/**
+ * The device's own totals after a Family read: never below what the server holds for this device, so a device whose own copy was lost
+ * (e.g. saved over by an app build from before Stickers) gets it back instead of earning from 0 under a server total that never lowers.
+ */
+export function ownTotalsAfterRead({ state, deviceId, ownCorrectTotals = {} }: Membership): Record<string, number> {
+  const synced = state.children.flatMap(({ child, correctTotals }) => (deviceId && correctTotals?.[deviceId] ? [[child.id, correctTotals[deviceId]] as const] : []));
+  return { ...ownCorrectTotals, ...Object.fromEntries(synced.map(([id, total]) => [id, Math.max(total, ownCorrectTotals[id] ?? 0)])) };
+}
+
 /** The membership after the Child `childId` earns `points` Sticker Points on this device, with each new Sticker it earns queued to show. */
 export function earnedPoints(membership: Membership, childId: string, points: number): Membership {
   if (points <= 0) return membership;
