@@ -4,7 +4,7 @@ import { Child, ChildDraft, ChildState, DayTally, FamilyError, FamilyState, Fami
 import { playingChild, shownChild, stillPlaying, withChild } from "./children";
 import { BankWord, WordBankDelta, addWords, deleteWord, editWord, fromFamilyWordBank, wordBank, wordWrites } from "./wordBank";
 import { MIN_ACTIVE_WORDS, wordKey } from "./rules";
-import { afterRead, answered, earnedPoints, isTricky as isTrickyIn, pointsTotal, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
+import { afterRead, answered, earnedPoints, isTricky as isTrickyIn, ownTotalsAfterRead, pointsTotal, queued, renamed, tallyAnswer, tallyMathAnswer, tallyMathRound, tallyRound } from "./progress";
 import { localDate } from "./dates";
 import { MATH_POINTS, answerPoints, mockTestPays } from "@/stickers/points";
 import { canonicalCode } from "./codes";
@@ -243,7 +243,8 @@ export function FamilyProvider({ transport, activityEveryMs = ACTIVITY_EVERY_MS,
           // Ignore a late answer once the app closed, or for a code this device has since replaced.
           if (closed || current?.code !== code) return;
           const unconfirmed = [...sentDuringRead.current.slice(sentBefore), ...transport.loadProgressQueue()];
-          join({ ...current, state: afterRead(state, current.state, unconfirmed) });
+          const read = { ...current, state: afterRead(state, current.state, unconfirmed) };
+          join({ ...read, ownCorrectTotals: ownTotalsAfterRead(read) });
           setOffline(false);
           void sendQueuedProgress();
         },
