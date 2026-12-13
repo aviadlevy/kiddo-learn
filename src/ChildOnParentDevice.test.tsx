@@ -9,7 +9,7 @@ type Read = { children: { child: { id: string }; progress: Record<string, number
 
 const readFamily = async (kv: KV, parentCode: string) => (await (await callApi(kv)("GET", "/api/family", { code: parentCode })).json()) as Read;
 
-/** A Parent Device of Noa's Family, whose Active List has Dog, Cat and Sun; returns its codes. */
+/** A Parent Device of Jane's Family, whose Active List has Dog, Cat and Sun; returns its codes. */
 async function parentDevice(kv: KV) {
   const codes = await createFamily(kv);
   const { parentCode } = codes;
@@ -46,17 +46,17 @@ describe("A Child plays on a Parent Device", () => {
     const { parentCode } = await parentDevice(kv);
     reopenApp(kv, "/english");
     expect(await screen.findByText("Kiddo Learn!")).toBeTruthy();
-    expect(screen.queryByText(/שלום Noa/)).toBeNull();
+    expect(screen.queryByText(/שלום Jane/)).toBeNull();
 
-    await playAs("Noa");
-    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
+    await playAs("Jane");
+    expect(await screen.findByText(withEmoji(/שלום Jane 🧒!/))).toBeTruthy();
 
     reopenApp(kv, "/match");
     await wrongPair("Dog", "חתול");
     await waitFor(async () => {
-      const [noa] = (await readFamily(kv, parentCode)).children;
-      expect(noa.progress).toEqual({ dog: 0 });
-      expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 1 } })]);
+      const [jane] = (await readFamily(kv, parentCode)).children;
+      expect(jane.progress).toEqual({ dog: 0 });
+      expect(Object.values(jane.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 1 } })]);
     });
   });
 
@@ -64,8 +64,8 @@ describe("A Child plays on a Parent Device", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await parentDevice(kv);
     reopenApp(kv, "/english");
-    await playAs("Noa");
-    await screen.findByText(/שלום Noa/);
+    await playAs("Jane");
+    await screen.findByText(/שלום Jane/);
     reopenApp(kv, "/match");
     await wrongPair("Dog", "חתול");
     await waitFor(async () => expect(Object.values((await readFamily(kv, parentCode)).children[0].activity)).toHaveLength(1));
@@ -75,8 +75,8 @@ describe("A Child plays on a Parent Device", () => {
     reopenApp(kv, "/match");
     await wrongPair("Dog", "חתול");
     await waitFor(async () => {
-      const [noa] = (await readFamily(kv, parentCode)).children;
-      expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 3 } })]);
+      const [jane] = (await readFamily(kv, parentCode)).children;
+      expect(Object.values(jane.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 3 } })]);
     });
   });
 
@@ -86,17 +86,17 @@ describe("A Child plays on a Parent Device", () => {
     const { deviceId: _, ...saved } = JSON.parse(localStorage.getItem("family-device")!);
     localStorage.setItem("family-device", JSON.stringify({ ...saved, playingChildId: null }));
     reopenApp(kv, "/english");
-    await playAs("Noa");
-    await screen.findByText(/שלום Noa/);
+    await playAs("Jane");
+    await screen.findByText(/שלום Jane/);
     reopenApp(kv, "/match");
     await wrongPair("Dog", "חתול");
     await waitFor(async () => expect(Object.values((await readFamily(kv, parentCode)).children[0].activity)).toHaveLength(1));
     reopenApp(kv, "/match");
     await wrongPair("Dog", "חתול");
     await waitFor(async () => {
-      const [noa] = (await readFamily(kv, parentCode)).children;
-      expect(noa.progress).toEqual({ dog: 0 });
-      expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 2 } })]);
+      const [jane] = (await readFamily(kv, parentCode)).children;
+      expect(jane.progress).toEqual({ dog: 0 });
+      expect(Object.values(jane.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 2 } })]);
     });
   });
 
@@ -104,7 +104,7 @@ describe("A Child plays on a Parent Device", () => {
     const kv = memoryKV();
     await parentDevice(kv);
     reopenApp(kv, "/english");
-    await playAs("Noa");
+    await playAs("Jane");
     fireEvent.click(playingButton());
     expect(parentChoice().getAttribute("aria-label")).toMatch(/החזיקו 2 שניות/);
 
@@ -117,7 +117,7 @@ describe("A Child plays on a Parent Device", () => {
       fireEvent.click(parentChoice());
       act(() => { vi.advanceTimersByTime(3000); });
       expect(picker()).toBeTruthy();
-      expect(playingButton().textContent).toContain("Noa");
+      expect(playingButton().textContent).toContain("Jane");
 
       fireEvent.pointerDown(parentChoice());
       act(() => { vi.advanceTimersByTime(2000); });
@@ -126,14 +126,14 @@ describe("A Child plays on a Parent Device", () => {
     }
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(playingButton().textContent).toContain("הורה");
-    expect(screen.queryByText(/שלום Noa/)).toBeNull();
+    expect(screen.queryByText(/שלום Jane/)).toBeNull();
   });
 
   it("holding Enter on Parent switches back too, for the keyboard", async () => {
     const kv = memoryKV();
     await parentDevice(kv);
     reopenApp(kv, "/english");
-    await playAs("Noa");
+    await playAs("Jane");
     fireEvent.click(playingButton());
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -142,7 +142,7 @@ describe("A Child plays on a Parent Device", () => {
       act(() => { vi.advanceTimersByTime(1000); });
       fireEvent.keyUp(parentChoice(), { key: "Enter" });
       act(() => { vi.advanceTimersByTime(2000); });
-      expect(playingButton().textContent).toContain("Noa");
+      expect(playingButton().textContent).toContain("Jane");
 
       fireEvent.keyDown(parentChoice(), { key: " " });
       act(() => { vi.advanceTimersByTime(2000); });
@@ -156,7 +156,7 @@ describe("A Child plays on a Parent Device", () => {
     const kv = memoryKV();
     const { parentCode } = await parentDevice(kv);
     reopenApp(kv, "/english");
-    await playAs("Noa");
+    await playAs("Jane");
     fireEvent.click(playingButton());
     afterDelay(2000, () => fireEvent.pointerDown(parentChoice()));
     expect(playingButton().textContent).toContain("הורה");
@@ -164,9 +164,9 @@ describe("A Child plays on a Parent Device", () => {
     reopenApp(kv, "/match");
     await wrongPair("Dog", "חתול");
     await new Promise((r) => setTimeout(r, 50));
-    const [noa] = (await readFamily(kv, parentCode)).children;
-    expect(noa.progress).toEqual({});
-    expect(noa.activity).toEqual({});
+    const [jane] = (await readFamily(kv, parentCode)).children;
+    expect(jane.progress).toEqual({});
+    expect(jane.activity).toEqual({});
   });
 
   it("a Child picks their own Active List while it isn't locked, as on a Play Device; the Parent doesn't", async () => {
@@ -177,7 +177,7 @@ describe("A Child plays on a Parent Device", () => {
     expect(await screen.findByText("Kiddo Learn!")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "בחירת רשימה" })).toBeNull();
 
-    await playAs("Noa");
+    await playAs("Jane");
     await pickList("Space");
     await waitFor(() => expect(textOf(screen.getByRole("status", { name: "רשימה פעילה" }))).toBe("📝 מתרגלים: Space (2 מילים)"));
     reopenApp(kv, "/vocabulary");
@@ -188,17 +188,17 @@ describe("A Child plays on a Parent Device", () => {
   it("when the Playing Child is removed on another device, this one asks who's playing; only the hold returns it to the Parent", async () => {
     const kv = memoryKV();
     const { parentCode } = await parentDevice(kv);
-    const added = await callApi(kv)("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊" }) });
-    const tomId = ((await added.json()) as Read).children[1].child.id;
+    const added = await callApi(kv)("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "John", emoji: "🦊" }) });
+    const johnId = ((await added.json()) as Read).children[1].child.id;
     reopenApp(kv, "/settings");
     fireEvent.click(playingButton());
-    fireEvent.click(await within(picker()).findByRole("button", { name: /Tom/ }));
-    await waitFor(() => expect(playingButton().textContent).toContain("Tom"));
+    fireEvent.click(await within(picker()).findByRole("button", { name: /John/ }));
+    await waitFor(() => expect(playingButton().textContent).toContain("John"));
 
-    await callApi(kv)("DELETE", `/api/family/children/${tomId}`, { code: parentCode });
+    await callApi(kv)("DELETE", `/api/family/children/${johnId}`, { code: parentCode });
     reopenApp(kv, "/settings");
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
-    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Noa", expect.stringContaining("הורה")]);
+    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Jane", expect.stringContaining("הורה")]);
     expect(parentChoice().getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("region", { name: "ילדים" })).toBeNull();
 
@@ -213,9 +213,9 @@ describe("A Child plays on a Parent Device", () => {
     const kv = memoryKV();
     await parentDevice(kv);
     reopenApp(kv, "/english");
-    await playAs("Noa");
+    await playAs("Jane");
     reopenApp(kv, "/settings");
-    expect(await screen.findByText(/המכשיר של Noa/)).toBeTruthy();
+    expect(await screen.findByText(/המכשיר של Jane/)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "רשימות מילים" })).toBeNull();
     expect(screen.queryByRole("region", { name: "ילדים" })).toBeNull();
     expect(screen.queryByRole("figure", { name: "קוד הורה" })).toBeNull();

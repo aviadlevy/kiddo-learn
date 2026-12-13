@@ -66,8 +66,8 @@ export const childRow = (nickname: string) => within(screen.getByRole("region", 
 /** A Word List's row on the Progress page, for the Child it shows. */
 export const progressListRow = (name: string) => within(screen.getByRole("region", { name: "כל רשימות המילים" })).getByRole("group", { name });
 
-/** A Parent Device that created a Family for "Noa" in Grade `grade` (its letter), left on Settings; returns both codes. */
-export async function createFamily(server: Server, nickname = "Noa", grade = "א׳") {
+/** A Parent Device that created a Family for "Jane" in Grade `grade` (its letter), left on Settings; returns both codes. */
+export async function createFamily(server: Server, nickname = "Jane", grade = "א׳") {
   openDevice(server);
   const form = screen.getByRole("form", { name: "יצירת משפחה" });
   fireEvent.change(within(form).getByLabelText("כינוי הילד/ה"), { target: { value: nickname } });
@@ -131,7 +131,7 @@ export async function lockActiveList() {
   await waitFor(() => expect(lock.checked).toBe(true));
 }
 
-/** Opens a device joined with `code` to Noa's Family, on `route`. */
+/** Opens a device joined with `code` to Jane's Family, on `route`. */
 export async function joinedDevice(server: Server, code: string, route: string) {
   openDevice(server, `/join#${code}`);
   // Joined: the nav bar shows who's playing (the Parent, on a Parent Device), or a Play Device asks.

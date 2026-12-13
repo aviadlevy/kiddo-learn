@@ -55,7 +55,7 @@ describe("Pandi, the Guide", () => {
     // Joining passed through / already; a new session on the joined phone starts fresh.
     sessionStorage.clear();
     reopenApp(kv, "/");
-    expect(bubble(`${greetingPrefix("Noa")} ${LINES.greeting.text}`)).not.toBeNull();
+    expect(bubble(`${greetingPrefix("Jane")} ${LINES.greeting.text}`)).not.toBeNull();
     fireEvent.click(pandi()!);
     fireEvent.click(pandi()!);
     expect(bubble(LINES.subjects.text)).not.toBeNull();
@@ -69,8 +69,8 @@ describe("Pandi, the Guide", () => {
     reopenApp(kv, "/");
     expect(bubble(LINES.subjects.text)).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^משחק\/ת עכשיו/ }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Noa/ }));
-    expect(await screen.findByText(`${greetingPrefix("Noa")} ${LINES.greeting.text}`)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Jane/ }));
+    expect(await screen.findByText(`${greetingPrefix("Jane")} ${LINES.greeting.text}`)).toBeTruthy();
   });
 
   it("plays his line's file on 🔊 only, also on a device without a Hebrew voice, cutting device speech", () => {

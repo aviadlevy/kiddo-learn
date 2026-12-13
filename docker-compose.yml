@@ -6,7 +6,7 @@ services:
     volumes: ["kiddo_config:/data"]
     restart: unless-stopped
 
-  # Beta: the checked-out branch, built locally, at http://kiddo-beta.internal (Caddy in ~/code/media-stack).
+  # Beta: the checked-out branch, built locally.
   # Only with the beta profile, so the real deploy (`docker compose pull && docker compose up -d`) skips it:
   #   docker compose --profile beta up -d --build kiddo-beta
   kiddo-beta:

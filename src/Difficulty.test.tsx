@@ -260,20 +260,20 @@ describe("Difficulty per Child", () => {
   it("each Child on a Play Device keeps their own Difficulty, and a new Child plays at Easy", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
-    await addChild(kv, parentCode, "Tom");
-    await joinAs(kv, childCode, "Noa");
+    await addChild(kv, parentCode, "John");
+    await joinAs(kv, childCode, "Jane");
     setLevel("hard");
     expect(level()).toBe("קשה");
 
-    await switchTo("Tom");
+    await switchTo("John");
     expect(level()).toBe("קל");
     setLevel("medium");
-    await switchTo("Noa");
+    await switchTo("Jane");
     expect(level()).toBe("קשה");
 
     reopenApp(kv, "/vocabulary");
     expect(level()).toBe("קשה");
-    await switchTo("Tom");
+    await switchTo("John");
     expect(level()).toBe("בינוני");
   });
 
@@ -290,14 +290,14 @@ describe("Difficulty per Child", () => {
       state: { role: "child", child: { ...family.children[0].child, activeListId: null, listLocked: false }, lists: [], wordBank: { added: {}, edits: {} }, progress: {}, mockTests: {} },
     }));
     localStorage.setItem("difficulty-level", "hard");
-    await addChild(kv, parentCode, "Tom");
+    await addChild(kv, parentCode, "John");
 
     reopenApp(kv, "/vocabulary");
-    await screen.findByRole("button", { name: /^משחק\/ת עכשיו: Noa/ });
+    await screen.findByRole("button", { name: /^משחק\/ת עכשיו: Jane/ });
     expect(level()).toBe("קשה");
-    await switchTo("Tom");
+    await switchTo("John");
     expect(level()).toBe("קל");
-    await switchTo("Noa");
+    await switchTo("Jane");
     expect(level()).toBe("קשה");
   });
 

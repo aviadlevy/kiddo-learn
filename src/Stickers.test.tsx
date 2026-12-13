@@ -12,7 +12,7 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 const TOPIC = "/math/add-subtract-10";
 const reveal = () => screen.queryByRole("dialog", { name: "מדבקה חדשה" });
 const albumCard = () => screen.queryByRole("button", { name: /האלבום שלי/ });
-const noaId = async (kv: KV, code: string) => (await readFamily<{ children: { child: { id: string } }[] }>(kv, code)).children[0].child.id;
+const janeId = async (kv: KV, code: string) => (await readFamily<{ children: { child: { id: string } }[] }>(kv, code)).children[0].child.id;
 
 /** Pastes the shown Sticker: its Album page opens, then המשך marks it seen. */
 function paste() {
@@ -48,7 +48,7 @@ describe("Stickers", () => {
     }
     matchRound();
 
-    const first = stickerAt(await noaId(kv, childCode), 0);
+    const first = stickerAt(await janeId(kv, childCode), 0);
     expect(within(reveal()!).getByRole("img", { name: first.word })).toBeTruthy();
     // One moment: the round's end holds the reveal, with Pandi's line.
     expect(screen.getAllByRole("dialog")).toEqual([reveal()]);
@@ -88,7 +88,7 @@ describe("Stickers", () => {
     answerRight(5);
     expect(reveal()).toBeNull();
     reopenApp(countingFetch(kv), "/english");
-    expect(within(reveal()!).getByRole("img", { name: stickerAt(await noaId(kv, childCode), 1).word })).toBeTruthy();
+    expect(within(reveal()!).getByRole("img", { name: stickerAt(await janeId(kv, childCode), 1).word })).toBeTruthy();
   });
 
   it("Stickers earned in rounds the Child left show on English Home one after another", async () => {
@@ -106,7 +106,7 @@ describe("Stickers", () => {
       answerRight(9);
     }
     reopenApp(countingFetch(kv), "/english");
-    const childId = await noaId(kv, childCode);
+    const childId = await janeId(kv, childCode);
     for (const n of [0, 1]) {
       expect(within(reveal()!).getByRole("img", { name: stickerAt(childId, n).word })).toBeTruthy();
       paste();
@@ -139,7 +139,7 @@ describe("Stickers", () => {
       await callApi(kv)("PUT", "/api/family/activity", { code: childCode, body: JSON.stringify({ deviceId: "other-phone", date: "2026-11-08", levels: {}, rounds: {}, mistakes: {}, correctTotal: pointsFor(before + 1) - 10 }) });
       await joinedDevice(countingFetch(kv), childCode, TOPIC);
       answerRight(10);
-      const childId = await noaId(kv, childCode);
+      const childId = await janeId(kv, childCode);
       fireEvent.click(within(reveal()!).getByRole("button", { name: /להדביק באלבום/ }));
       expect(within(reveal()!).getByRole("heading").textContent).toMatch(heading);
       const start = before >= albumStart(1) ? albumStart(1) : 0;

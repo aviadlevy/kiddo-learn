@@ -20,20 +20,20 @@ describe("Subjects", () => {
   it("opens on the Subject picker, greeting the Playing Child, with a card per Subject", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
-    await callApi(kv)("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊" }) });
+    await callApi(kv)("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "John", emoji: "🦊" }) });
     openDevice(kv, `/join#${childCode}`);
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Noa/ }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Jane/ }));
 
     reopenApp(kv, "/");
-    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Jane 🧒!/))).toBeTruthy();
     expect(subjectCard(/English/)).toBeTruthy();
     expect(subjectCard(/Math/)).toBeTruthy();
     // The picker has no English activities of its own.
     expect(screen.queryByRole("status", { name: "רשימה פעילה" })).toBeNull();
 
     fireEvent.click(await screen.findByRole("button", { name: "לא את/ה?" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /Tom/ }));
-    expect(await screen.findByText(withEmoji(/שלום Tom 🦊!/))).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "מי משחק/ת?" })).getByRole("button", { name: /John/ }));
+    expect(await screen.findByText(withEmoji(/שלום John 🦊!/))).toBeTruthy();
   });
 
   it("the English card opens the English hub, and the logo leads back to the picker", async () => {

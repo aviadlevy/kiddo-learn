@@ -28,35 +28,35 @@ describe("Parent manages Children", () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
 
-    await addChild("Tom", "🦊");
+    await addChild("John", "🦊");
     expect(within(childrenSection()).getAllByRole("group").map(textOf)).toEqual([
-      expect.stringContaining("🧒 Noa"),
-      expect.stringContaining("🦊 Tom"),
+      expect.stringContaining("🧒 Jane"),
+      expect.stringContaining("🦊 John"),
     ]);
 
-    fireEvent.click(within(childRow("Tom")).getByRole("button", { name: "עריכה" }));
-    const form = within(childrenSection()).getByRole("form", { name: "Tom" });
-    fillChild(form, "Tommy", "🐯");
+    fireEvent.click(within(childRow("John")).getByRole("button", { name: "עריכה" }));
+    const form = within(childrenSection()).getByRole("form", { name: "John" });
+    fillChild(form, "Johnny", "🐯");
     fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
-    expect(textOf(await within(childrenSection()).findByRole("group", { name: "Tommy" }))).toContain("🐯 Tommy");
+    expect(textOf(await within(childrenSection()).findByRole("group", { name: "Johnny" }))).toContain("🐯 Johnny");
 
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
-    fireEvent.click(within(childRow("Tommy")).getByRole("button", { name: "הסרה" }));
-    expect(confirm.mock.calls[0][0]).toContain("Tommy");
-    expect(childRow("Tommy")).toBeTruthy();
+    fireEvent.click(within(childRow("Johnny")).getByRole("button", { name: "הסרה" }));
+    expect(confirm.mock.calls[0][0]).toContain("Johnny");
+    expect(childRow("Johnny")).toBeTruthy();
 
     confirm.mockReturnValueOnce(true);
-    fireEvent.click(within(childRow("Tommy")).getByRole("button", { name: "הסרה" }));
-    await waitFor(() => expect(within(childrenSection()).queryByRole("group", { name: "Tommy" })).toBeNull());
+    fireEvent.click(within(childRow("Johnny")).getByRole("button", { name: "הסרה" }));
+    await waitFor(() => expect(within(childrenSection()).queryByRole("group", { name: "Johnny" })).toBeNull());
     const { children } = (await (await callApi(kv)("GET", "/api/family", { code: childCode })).json()) as { children: { child: { nickname: string } }[] };
-    expect(children.map((c) => c.child.nickname)).toEqual(["Noa"]);
+    expect(children.map((c) => c.child.nickname)).toEqual(["Jane"]);
   });
 
   it("adding a Child says a Grade is needed until one is picked", async () => {
     await createFamily(memoryKV());
     fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
     const form = within(childrenSection()).getByRole("form", { name: "ילד/ה חדש/ה" });
-    fillChild(form, "Tom", "🦊");
+    fillChild(form, "John", "🦊");
     expect(within(form).getByText("בחרו כיתה כדי להוסיף")).toBeTruthy();
     expect(within(form).getByRole<HTMLButtonElement>("button", { name: "הוספה" }).disabled).toBe(true);
     fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
@@ -66,57 +66,57 @@ describe("Parent manages Children", () => {
 
   it("refuses a Child with another Child's nickname and emoji, so the two can be told apart", async () => {
     await createFamily(memoryKV());
-    await addChild("Tom", "🦊");
+    await addChild("John", "🦊");
     fireEvent.click(within(childrenSection()).getByRole("button", { name: /הוספת ילד\/ה/ }));
     const form = within(childrenSection()).getByRole("form", { name: "ילד/ה חדש/ה" });
-    fillChild(form, " tom ", "🦊");
+    fillChild(form, " john ", "🦊");
     fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
     expect(within(form).getByRole("alert").textContent).toContain("כבר יש ילד/ה עם הכינוי והאימוג'י האלה");
     expect(within(form).getByRole<HTMLButtonElement>("button", { name: "הוספה" }).disabled).toBe(true);
     // Another emoji tells them apart.
-    fillChild(form, "Tom", "🐼");
+    fillChild(form, "John", "🐼");
     expect(within(form).queryByRole("alert")).toBeNull();
     fireEvent.click(within(form).getByRole("button", { name: "הוספה" }));
-    await waitFor(() => expect(within(childrenSection()).getAllByRole("group", { name: "Tom" })).toHaveLength(2));
+    await waitFor(() => expect(within(childrenSection()).getAllByRole("group", { name: "John" })).toHaveLength(2));
   });
 
   it("changing a Child another Parent Device removed says so and drops them from this device", async () => {
     const kv = memoryKV();
     const { parentCode } = await createFamily(kv);
-    await addChild("Tom", "🦊");
+    await addChild("John", "🦊");
     const api = callApi(kv);
     const { children } = (await (await api("GET", "/api/family", { code: parentCode })).json()) as { children: { child: { id: string; nickname: string } }[] };
-    const tom = children.find((c) => c.child.nickname === "Tom")!.child.id;
-    expect((await api("DELETE", `/api/family/children/${tom}`, { code: parentCode })).status).toBe(200);
+    const john = children.find((c) => c.child.nickname === "John")!.child.id;
+    expect((await api("DELETE", `/api/family/children/${john}`, { code: parentCode })).status).toBe(200);
 
-    fireEvent.click(within(childRow("Tom")).getByRole("button", { name: "עריכה" }));
-    const form = within(childrenSection()).getByRole("form", { name: "Tom" });
-    fillChild(form, "Tommy", "🐯");
+    fireEvent.click(within(childRow("John")).getByRole("button", { name: "עריכה" }));
+    const form = within(childrenSection()).getByRole("form", { name: "John" });
+    fillChild(form, "Johnny", "🐯");
     fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
     expect((await within(childrenSection()).findByRole("alert")).textContent).toBe("לא נמצא, אולי זה נמחק בינתיים");
-    await waitFor(() => expect(within(childrenSection()).queryByRole("form", { name: "Tom" })).toBeNull());
-    expect(within(childrenSection()).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Noa"]);
+    await waitFor(() => expect(within(childrenSection()).queryByRole("form", { name: "John" })).toBeNull());
+    expect(within(childrenSection()).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Jane"]);
   });
 
   it("the last Child can't be removed", async () => {
     await createFamily(memoryKV());
-    expect(within(childRow("Noa")).queryByRole("button", { name: "הסרה" })).toBeNull();
+    expect(within(childRow("Jane")).queryByRole("button", { name: "הסרה" })).toBeNull();
   });
 
   it("creating a Family names its first Child with the emoji the Parent picked", async () => {
     openDevice(memoryKV());
     const form = screen.getByRole("form", { name: "יצירת משפחה" });
-    fillChild(form, "Noa", "🐼");
+    fillChild(form, "Jane", "🐼");
     fireEvent.click(within(form).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
-    expect(textOf(await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Noa" }))).toContain("🐼 Noa");
+    expect(textOf(await within(await screen.findByRole("region", { name: "ילדים" })).findByRole("group", { name: "Jane" }))).toContain("🐼 Jane");
   });
 
   it("a Play Device has no Children section", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     await joinedDevice(kv, childCode, "/settings");
-    await screen.findByText(/המכשיר של Noa/);
+    await screen.findByText(/המכשיר של Jane/);
     expect(screen.queryByRole("region", { name: "ילדים" })).toBeNull();
   });
 });
@@ -143,14 +143,14 @@ describe("Each Child's Active List", () => {
     const { childCode, parentCode } = await createFamily(kv);
     await createList("Test", ["Dog", "Cat"]);
     await createList("Pets", ["Dog", "Cat", "Sun"]);
-    await addChild("Tom", "🦊");
-    expect(activeListOf("Noa").selectedOptions[0].textContent).toBe("🌍 כל המילים");
+    await addChild("John", "🦊");
+    expect(activeListOf("Jane").selectedOptions[0].textContent).toBe("🌍 כל המילים");
 
-    await setActiveList("Noa", "Test");
-    await setActiveList("Tom", "Pets");
-    fireEvent.click(lockOf("Tom"));
-    await waitFor(() => expect(lockOf("Tom").checked).toBe(true));
-    expect(lockOf("Noa").checked).toBe(false);
+    await setActiveList("Jane", "Test");
+    await setActiveList("John", "Pets");
+    fireEvent.click(lockOf("John"));
+    await waitFor(() => expect(lockOf("John").checked).toBe(true));
+    expect(lockOf("Jane").checked).toBe(false);
 
     const { children, lists } = await readChildren(kv, parentCode);
     const idOf = (name: string) => lists.find((l) => l.name === name)!.id;
@@ -168,23 +168,23 @@ describe("Each Child's Active List", () => {
     const kv = memoryKV();
     await createFamily(kv);
     await createList("Short", ["Dog"]);
-    const option = within(activeListOf("Noa")).getByRole<HTMLOptionElement>("option", { name: "Short" });
-    fireEvent.change(activeListOf("Noa"), { target: { value: option.value } });
+    const option = within(activeListOf("Jane")).getByRole<HTMLOptionElement>("option", { name: "Short" });
+    fireEvent.change(activeListOf("Jane"), { target: { value: option.value } });
     expect((await within(childrenSection()).findByRole("alert")).textContent).toMatch(/לפחות 2 מילים/);
-    expect(activeListOf("Noa").selectedOptions[0].textContent).toBe("🌍 כל המילים");
+    expect(activeListOf("Jane").selectedOptions[0].textContent).toBe("🌍 כל המילים");
   });
 
   it("each row shows that Child's latest Mock Test Result on their Active List", async () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     await createList("Test", ["Dog", "Cat"]);
-    await addChild("Tom", "🦊");
-    await setActiveList("Tom", "Test");
+    await addChild("John", "🦊");
+    await setActiveList("John", "Test");
     const { children, lists } = await readChildren(kv, childCode);
     await callApi(kv)("PUT", "/api/family/mock-test", { code: childCode, body: JSON.stringify({ childId: children[1].child.id, listId: lists[0].id, score: 1, total: 2, wrong: ["dog"] }) });
 
     reopenApp(kv, "/settings");
-    await waitFor(() => expect(textOf(within(childRow("Tom")).getByText(withEmoji(/📊/)))).toMatch(/^📊 1\/2 · \d{4}-\d{2}-\d{2} · ❌ Dog$/));
-    expect(within(childRow("Noa")).queryByText(withEmoji(/📊/))).toBeNull();
+    await waitFor(() => expect(textOf(within(childRow("John")).getByText(withEmoji(/📊/)))).toMatch(/^📊 1\/2 · \d{4}-\d{2}-\d{2} · ❌ Dog$/));
+    expect(within(childRow("Jane")).queryByText(withEmoji(/📊/))).toBeNull();
   });
 });

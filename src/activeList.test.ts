@@ -9,7 +9,7 @@ const device = (role: FamilyState["role"], listLocked: boolean, pick?: string | 
   code: "x",
   shareCodes: {},
   playingChildId: role === "child" ? "c" : null,
-  state: { role, children: [{ child: { id: "c", nickname: "Noa", emoji: "🧒", activeListId: "a", listLocked }, progress: {}, mockTests: {} }], lists, wordBank: { added: {}, edits: {} } },
+  state: { role, children: [{ child: { id: "c", nickname: "Jane", emoji: "🧒", activeListId: "a", listLocked }, progress: {}, mockTests: {} }], lists, wordBank: { added: {}, edits: {} } },
   ...(pick !== undefined && { listPicks: { c: pick } }),
 });
 

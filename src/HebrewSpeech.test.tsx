@@ -103,15 +103,15 @@ describe("Hebrew voice in Math", () => {
   it("🔇 stops the automatic reading and כל הכבוד for the Playing Child on this device only; 🔊 still works", async () => {
     speech.voices = [HEBREW];
     const kv = memoryKV();
-    await createFamily(kv, "Noa");
-    // Noa and Tom, both in Grade 1, on the Parent Device.
+    await createFamily(kv, "Jane");
+    // Jane and John, both in Grade 1, on the Parent Device.
     const children = () => screen.getByRole("region", { name: "ילדים" });
     fireEvent.click(within(children()).getByRole("button", { name: /הוספת ילד\/ה/ }));
     const form = within(children()).getByRole("form", { name: "ילד/ה חדש/ה" });
-    fireEvent.change(within(form).getByLabelText(/^כינוי/), { target: { value: "Tom" } });
+    fireEvent.change(within(form).getByLabelText(/^כינוי/), { target: { value: "John" } });
     fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: "א׳" }));
     fireEvent.click(within(form).getByRole("button", { name: "הוספה" }));
-    await within(children()).findByRole("group", { name: "Tom" });
+    await within(children()).findByRole("group", { name: "John" });
 
     const playAs = async (nickname: string) => {
       reopenApp(kv, "/math");
@@ -123,7 +123,7 @@ describe("Hebrew voice in Math", () => {
       fireEvent.click(await screen.findByRole("link", { name: TOPIC }));
     };
 
-    await playAs("Noa");
+    await playAs("Jane");
     expect(speech.texts()).toEqual([spokenNow()]);
     fireEvent.click(mute());
     expect(mute().getAttribute("aria-checked")).toBe("true");
@@ -134,12 +134,12 @@ describe("Hebrew voice in Math", () => {
     expect(speech.texts()).toEqual([expect.any(String), spokenNow()]);
 
     speech.spoken = [];
-    await playAs("Tom");
+    await playAs("John");
     expect(speech.texts()).toEqual([spokenNow()]);
     expect(mute().getAttribute("aria-checked")).toBe("false");
 
     speech.spoken = [];
-    await playAs("Noa");
+    await playAs("Jane");
     expect(speech.spoken).toEqual([]);
     expect(mute().getAttribute("aria-checked")).toBe("true");
   });

@@ -40,7 +40,7 @@ describe("Family sync", () => {
     await joinWithCode(kv, parentCode);
 
     expect(await screen.findByText(/מכשיר הורה/)).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "ילדים" })).getByRole("group", { name: "Noa" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "ילדים" })).getByRole("group", { name: "Jane" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "עריכת המילה Dog" })).toBeTruthy();
   });
 
@@ -49,7 +49,7 @@ describe("Family sync", () => {
     const { childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
 
-    expect(await screen.findByText(/המכשיר של Noa/)).toBeTruthy();
+    expect(await screen.findByText(/המכשיר של Jane/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "עריכת המילה Dog" })).toBeNull();
     expect(screen.queryByText("הוסיפו מילה חדשה")).toBeNull();
     expect(screen.queryByRole("figure", { name: "קוד משחק" })).toBeNull();
@@ -64,7 +64,7 @@ describe("Family sync", () => {
     const { childCode } = await createFamily(kv);
     openDevice(kv, `/join#${childCode}`);
 
-    expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
+    expect(await screen.findByText(/שלום Jane/)).toBeTruthy();
   });
 
   it("a code typed with spaces and capitals is kept and shared in its dashed form", async () => {
@@ -92,7 +92,7 @@ describe("Family sync", () => {
     const { childCode } = await createFamily(kv);
     openDevice(kv, `/join#${encodeURIComponent(` ${childCode.replace(/-/g, " ")} `)}`);
 
-    expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
+    expect(await screen.findByText(/שלום Jane/)).toBeTruthy();
   });
 
   it.each(["/join", "/join#---", "/join#%"])("a Join Link with no code (%s) says so and asks nothing of the server", async (link) => {
@@ -112,7 +112,7 @@ describe("Family sync", () => {
 
     act(() => { window.location.hash = childCode; });
 
-    expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
+    expect(await screen.findByText(/שלום Jane/)).toBeTruthy();
   });
 
   it("a device already in a Family can't join another one, so the Play Code isn't lost", async () => {
@@ -138,22 +138,22 @@ describe("Family sync", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
-    await screen.findByText(/המכשיר של Noa/);
+    await screen.findByText(/המכשיר של Jane/);
 
-    await renameFirstChild(kv, parentCode, "Noush");
+    await renameFirstChild(kv, parentCode, "Janie");
     reopenApp(kv);
-    expect(await screen.findByText(/שלום Noush/)).toBeTruthy();
+    expect(await screen.findByText(/שלום Janie/)).toBeTruthy();
   });
 
   it("picks up a change when the app becomes visible again", async () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
-    await screen.findByText(/המכשיר של Noa/);
+    await screen.findByText(/המכשיר של Jane/);
 
-    await renameFirstChild(kv, parentCode, "Noush");
+    await renameFirstChild(kv, parentCode, "Janie");
     await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
-    expect(await screen.findByText(/המכשיר של Noush/)).toBeTruthy();
+    expect(await screen.findByText(/המכשיר של Janie/)).toBeTruthy();
   });
 
   it("a Parent resets the codes after confirming, and gets new codes", async () => {
@@ -174,7 +174,7 @@ describe("Family sync", () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
-    await screen.findByText(/המכשיר של Noa/);
+    await screen.findByText(/המכשיר של Jane/);
     expect(screen.queryByRole("button", { name: "אפסו את הקודים" })).toBeNull();
   });
 
@@ -182,7 +182,7 @@ describe("Family sync", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
-    await screen.findByText(/המכשיר של Noa/);
+    await screen.findByText(/המכשיר של Jane/);
 
     await callApi(kv)("POST", "/api/family/codes", { code: parentCode });
     reopenApp(kv);
@@ -224,7 +224,7 @@ describe("Family sync", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await createFamily(kv);
     await joinWithCode(kv, childCode);
-    await screen.findByText(/המכשיר של Noa/);
+    await screen.findByText(/המכשיר של Jane/);
 
     vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "צאו מהמשפחה" }));
@@ -375,7 +375,7 @@ describe("Family sync", () => {
     ]));
 
     reopenApp(kv);
-    expect(await screen.findByText(/שלום Noa/)).toBeTruthy();
+    expect(await screen.findByText(/שלום Jane/)).toBeTruthy();
     await waitFor(async () => expect((await read()).children[0]).toMatchObject({
       progress: { dog: 0 },
       activity: { "2026-11-08": { mistakes: { dog: 1 } } },
@@ -388,7 +388,7 @@ describe("Family sync", () => {
     render(<App transport={createDeviceTransport(offline)} />);
 
     expect(screen.getByRole("button", { name: "עריכת המילה Dog" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: "Noa" } });
+    fireEvent.change(screen.getByLabelText("כינוי הילד/ה"), { target: { value: "Jane" } });
     fireEvent.click(within(screen.getByRole("form", { name: "יצירת משפחה" })).getByRole("radio", { name: "א׳" }));
     fireEvent.click(screen.getByRole("button", { name: "צרו משפחה" }));
     expect((await screen.findByRole("alert")).textContent).toContain("אין חיבור");

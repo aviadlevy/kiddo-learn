@@ -359,13 +359,13 @@ describe("Math in Daily Activity", () => {
     (await readFamily<{ children: { activity: Record<string, { math?: { rounds: Record<string, number> } }> }[] }>(kv, parentCode)).children[0].activity;
   const math = () => screen.getByRole("region", { name: "חשבון" });
   const topicRows = () => within(math()).queryAllByRole("listitem").map(textOf);
-  /** On a Parent Device's Settings, sets Noa's Grade. */
+  /** On a Parent Device's Settings, sets Jane's Grade. */
   async function setGrade(letter: string) {
-    fireEvent.click(within(childRow("Noa")).getByRole("button", { name: "עריכה" }));
-    const form = within(screen.getByRole("region", { name: "ילדים" })).getByRole("form", { name: "Noa" });
+    fireEvent.click(within(childRow("Jane")).getByRole("button", { name: "עריכה" }));
+    const form = within(screen.getByRole("region", { name: "ילדים" })).getByRole("form", { name: "Jane" });
     fireEvent.click(within(within(form).getByRole("radiogroup", { name: "כיתה" })).getByRole("radio", { name: letter }));
     fireEvent.click(within(form).getByRole("button", { name: "שמירה" }));
-    await waitFor(() => expect(childRow("Noa").textContent).toContain(`כיתה ${letter}`));
+    await waitFor(() => expect(childRow("Jane").textContent).toContain(`כיתה ${letter}`));
   }
 
   it("a Play Device's Math rounds count per Topic, and the Progress page lists the last 30 days' under Math, apart from English", async () => {
@@ -469,23 +469,23 @@ describe("Several Children", () => {
     const kv = memoryKV();
     const { parentCode, childCode } = await familyWithList(countingFetch(kv), ["Dog", "Cat", "Sun"], "2026-11-12");
     const api = callApi(kv);
-    expect((await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "Tom", emoji: "🦊" }) })).status).toBe(201);
+    expect((await api("POST", "/api/family/children", { code: parentCode, body: JSON.stringify({ nickname: "John", emoji: "🦊" }) })).status).toBe(201);
     const { children, lists } = await (await api("GET", "/api/family", { code: parentCode })).json() as { children: { child: { id: string } }[]; lists: { id: string }[] };
-    const [noa, tom] = children.map((c) => c.child.id);
-    await played(kv, childCode, noa, lists[0].id, "2026-11-07", ["dog"]);
-    await played(kv, childCode, tom, lists[0].id, "2026-11-08", ["cat", "sun"]);
+    const [jane, john] = children.map((c) => c.child.id);
+    await played(kv, childCode, jane, lists[0].id, "2026-11-07", ["dog"]);
+    await played(kv, childCode, john, lists[0].id, "2026-11-08", ["cat", "sun"]);
 
     reopenApp(countingFetch(kv), "/progress");
     await waitFor(() => expect(switcher()).toBeTruthy());
     const choice = (name: string) => within(switcher()!).getByRole("radio", { name });
-    expect(choice("🧒 Noa").getAttribute("aria-checked")).toBe("true");
+    expect(choice("🧒 Jane").getAttribute("aria-checked")).toBe("true");
     await waitFor(() => expect(scores()).toBe("ציוני מבחני תרגול: 2/3"));
     expect(textOf(listRow("Test"))).toMatch(/🔁 1/);
     expect(daysPlayed()).toEqual(["7/11 שיחקו ✅"]);
     expect(problemRows()).toEqual(["Dog · כלב×1🔁"]);
 
-    fireEvent.click(choice("🦊 Tom"));
-    expect(choice("🦊 Tom").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(choice("🦊 John"));
+    expect(choice("🦊 John").getAttribute("aria-checked")).toBe("true");
     expect(scores()).toBe("ציוני מבחני תרגול: 1/3");
     expect(textOf(listRow("Test"))).toMatch(/🔁 2/);
     expect(daysPlayed()).toEqual(["8/11 שיחקו ✅"]);
