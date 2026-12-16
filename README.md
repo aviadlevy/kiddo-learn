@@ -24,7 +24,7 @@
 
 ## Under the hood
 
-React + Vite + Tailwind for the app, Cloudflare Pages Functions + Workers KV for Family sync (see `GLOSSARY.md` and `docs/adr/`). The same handlers also run in a small Node server, published as a Docker image for self-hosting.
+React + Vite + Tailwind for the app. Family sync is written as Cloudflare Pages Functions over a key-value store (see `GLOSSARY.md` and `docs/adr/`); a small Node server runs those same handlers, with one file per key, and ships as a Docker image.
 
 ## Run locally
 
@@ -52,21 +52,9 @@ npm run build
 - `functions/api/`: Pages Functions routes (`/api/family`, `/api/family/children`, ...).
 - `server/`: the sync logic those routes call: roles, codes, validation. `server/node.ts` runs them outside Cloudflare, for self-hosting.
 
-## Deploy
+## Deploy with Docker
 
-Cloudflare Pages builds and deploys every push to `main`, through its GitHub integration. The one-time setup is done in the Cloudflare dashboard; `scripts/deploy-wizard.sh` walks you through it step by step.
-
-1. Create a Cloudflare account (the free plan is enough).
-2. Storage & Databases → Workers KV → create a namespace, e.g. `kiddo-learn-family`.
-3. Workers & Pages → Create → Pages → Connect to Git → this repo. Production branch `main`, framework preset Vite, build command `npm run build`, output directory `dist`. Save and Deploy.
-4. The Pages project → Settings → Bindings → add a KV namespace binding: variable name `FAMILY_KV` (exactly), the namespace from step 2. Then retry the latest deployment, since bindings apply only to new deployments.
-5. Open the `.pages.dev` address on a Parent phone, create a Family, and join from the Child's phone or tablet by scanning the Play Code's QR.
-
-There is no `wrangler.toml` on purpose: the KV binding lives in the Pages project settings, so no account or namespace id sits in the repo. Nothing secret is needed at build time.
-
-## Self-host with Docker
-
-Every push to `main` also publishes `ghcr.io/aviadlevy/kiddo-learn` (`latest` and `sha-<commit>`, amd64 and arm64) through the `image` job of `.github/workflows/test.yml`, once the tests and the build pass. The image is a small Node server (`server/serve.ts`, bundled by `npm run build:server`) that serves `dist` and calls the same Pages Functions handlers, with `FAMILY_KV` kept as one file per key in `/data`.
+Every push to `main` publishes `ghcr.io/aviadlevy/kiddo-learn` (`latest` and `sha-<commit>`, amd64 and arm64) through the `image` job of `.github/workflows/test.yml`, once the tests and the build pass. The image is a small Node server (`server/serve.ts`, bundled by `npm run build:server`) that serves `dist` and calls the same Pages Functions handlers, with `FAMILY_KV` kept as one file per key in `/data`.
 
 ```sh
 docker run -d --name kiddo-learn --restart unless-stopped -p 8788:8788 -v kiddo-learn-data:/data ghcr.io/aviadlevy/kiddo-learn:latest
