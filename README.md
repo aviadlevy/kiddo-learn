@@ -54,7 +54,7 @@ npm run build
 
 ## Deploy with Docker
 
-Every push to `main` publishes `ghcr.io/aviadlevy/kiddo-learn` (`latest` and `sha-<commit>`, amd64 and arm64) through the `image` job of `.github/workflows/test.yml`, once the tests and the build pass. The image is a small Node server (`server/serve.ts`, bundled by `npm run build:server`) that serves `dist` and calls the same Pages Functions handlers, with `FAMILY_KV` kept as one file per key in `/data`.
+Every push to `main` publishes `ghcr.io/aviadlevy/kiddo-learn` (`latest` and `sha-<commit>`, amd64 and arm64), and every release tag `vX.Y.Z` publishes `X.Y.Z` and `X.Y`, through the `image` job of `.github/workflows/test.yml`, once the tests and the build pass. The image is a small Node server (`server/serve.ts`, bundled by `npm run build:server`) that serves `dist` and calls the same Pages Functions handlers, with `FAMILY_KV` kept as one file per key in `/data`.
 
 ```sh
 docker run -d --name kiddo-learn --restart unless-stopped -p 8788:8788 -v kiddo-learn-data:/data ghcr.io/aviadlevy/kiddo-learn:latest
