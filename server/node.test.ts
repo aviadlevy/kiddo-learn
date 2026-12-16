@@ -63,7 +63,7 @@ describe("self-hosted server", () => {
   });
 
   it("keeps a Family on disk, so a restarted server still knows its codes", async () => {
-    const created = await fetch(`${base}/api/family`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nickname: "Noa" }) });
+    const created = await fetch(`${base}/api/family`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nickname: "Jane" }) });
     expect(created.status).toBe(201);
     const { childCode } = await created.json();
 
@@ -71,7 +71,7 @@ describe("self-hosted server", () => {
     const read = await fetch(`http://127.0.0.1:${(restarted.address() as AddressInfo).port}/api/family`, { headers: { Authorization: `Bearer ${childCode}` } });
     await close(restarted);
     expect(read.status).toBe(200);
-    expect((await read.json()).children[0].child.nickname).toBe("Noa");
+    expect((await read.json()).children[0].child.nickname).toBe("Jane");
   });
 
   it("rejects an oversized body before reading it all, with the API's JSON error", async () => {

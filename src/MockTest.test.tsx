@@ -51,14 +51,14 @@ describe("Mock Test", () => {
 
     // The Parent Device shows it in the Child's row, for their Active List.
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(textOf(within(childRow("Noa")).getByText(withEmoji(/📊 2\/3/)))).toMatch(/Dog/);
+    expect(textOf(within(childRow("Jane")).getByText(withEmoji(/📊 2\/3/)))).toMatch(/Dog/);
     // Results are per Child, so a Word List's own row shows none.
     expect(listRow("Test").textContent).not.toMatch(/📊/);
 
     await joinedDevice(serverFetch(kv), childCode, "/english");
     await takeMockTest(kv);
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(textOf(within(childRow("Noa")).getByText(withEmoji(/📊/)))).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
+    expect(textOf(within(childRow("Jane")).getByText(withEmoji(/📊/)))).toMatch(/^📊 3\/3 · \d{4}-\d{2}-\d{2}$/);
   });
 
   it("a result is saved against the list the Child picked, not the Parent's choice", async () => {
@@ -94,6 +94,6 @@ describe("Mock Test", () => {
     await waitFor(() => expect(savedMockTestCount(kv)).toBe(saved + 1));
 
     await joinedDevice(serverFetch(kv), parentCode, "/settings");
-    expect(textOf(within(childRow("Noa")).getByText(withEmoji(/📊/)))).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
+    expect(textOf(within(childRow("Jane")).getByText(withEmoji(/📊/)))).toMatch(/^📊 2\/3 · .* · ❌ Sun$/);
   });
 });

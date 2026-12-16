@@ -18,11 +18,11 @@ async function addChild(kv: KV, parentCode: string, nickname: string, emoji: str
   return children[children.length - 1].child.id;
 }
 
-/** A Family of Noa (🧒) and Tom (🦊); returns its codes and Tom's id. */
+/** A Family of Jane (🧒) and John (🦊); returns its codes and John's id. */
 async function twoChildren(kv: KV) {
   const codes = await createFamily(kv);
-  const tomId = await addChild(kv, codes.parentCode, "Tom", "🦊");
-  return { ...codes, tomId };
+  const johnId = await addChild(kv, codes.parentCode, "John", "🦊");
+  return { ...codes, johnId };
 }
 
 const picker = () => screen.getByRole("dialog", { name: "מי משחק/ת?" });
@@ -79,48 +79,48 @@ describe("Who's playing", () => {
     openDevice(kv, `/join#${childCode}`);
 
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
-    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Noa", "🦊 Tom"]);
-    fireEvent.click(within(asked).getByRole("button", { name: /Tom/ }));
+    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Jane", "🦊 John"]);
+    fireEvent.click(within(asked).getByRole("button", { name: /John/ }));
 
-    expect(await screen.findByText(withEmoji(/שלום Tom 🦊!/))).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום John 🦊!/))).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     reopenApp(kv, "/english");
-    expect(await screen.findByText(withEmoji(/שלום Tom 🦊!/))).toBeTruthy();
-    expect(textOf(playingButton())).toContain("🦊 Tom");
+    expect(await screen.findByText(withEmoji(/שלום John 🦊!/))).toBeTruthy();
+    expect(textOf(playingButton())).toContain("🦊 John");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("switching through the nav bar switches the Tricky Words, the Active List and the Child's own list pick", async () => {
     const kv = memoryKV();
-    const { parentCode, childCode, tomId } = await twoChildren(kv);
-    const noaId = (await readFamily(kv, parentCode)).children[0].child.id;
+    const { parentCode, childCode, johnId } = await twoChildren(kv);
+    const janeId = (await readFamily(kv, parentCode)).children[0].child.id;
     const animals = await createList(kv, parentCode, "Animals", ["dog", "cat"]);
     const sky = await createList(kv, parentCode, "Sky", ["sun", "moon"]);
-    await setActiveList(kv, parentCode, noaId, animals);
-    await setActiveList(kv, parentCode, tomId, sky);
-    // Noa has a Mistake on Dog.
-    await callApi(kv)("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ childId: noaId, word: "dog", correctStreak: 0 }) });
+    await setActiveList(kv, parentCode, janeId, animals);
+    await setActiveList(kv, parentCode, johnId, sky);
+    // Jane has a Mistake on Dog.
+    await callApi(kv)("PUT", "/api/family/progress", { code: childCode, body: JSON.stringify({ childId: janeId, word: "dog", correctStreak: 0 }) });
 
-    await joinAs(kv, childCode, "Noa", "/english");
+    await joinAs(kv, childCode, "Jane", "/english");
     expect(activeListBanner()).toContain("Animals");
     expect(textOf(trickyButton())).toBe("🔁 מילים מאתגרות (1)");
 
-    await switchTo("Tom");
+    await switchTo("John");
     expect(activeListBanner()).toContain("Sky");
     expect(trickyButton()).toBeNull();
-    // Tom picks his own list on this device.
+    // John picks his own list on this device.
     fireEvent.click(within(screen.getByRole("group", { name: "בחירת רשימה" })).getByRole("button", { name: "Animals" }));
     expect(pickedList()).toBe("Animals");
 
-    await switchTo("Noa");
+    await switchTo("Jane");
     expect(pickedList()).toBe("Animals");
     fireEvent.click(within(screen.getByRole("group", { name: "בחירת רשימה" })).getByRole("button", { name: "Sky" }));
-    await switchTo("Tom");
+    await switchTo("John");
     expect(pickedList()).toBe("Animals");
     reopenApp(kv, "/english");
-    expect(await screen.findByText(/שלום Tom/)).toBeTruthy();
+    expect(await screen.findByText(/שלום John/)).toBeTruthy();
     expect(pickedList()).toBe("Animals");
-    await switchTo("Noa");
+    await switchTo("Jane");
     expect(pickedList()).toBe("Sky");
   });
 
@@ -128,21 +128,21 @@ describe("Who's playing", () => {
     const kv = memoryKV();
     const { childCode } = await createFamily(kv);
     openDevice(kv, `/join#${childCode}`);
-    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
+    expect(await screen.findByText(withEmoji(/שלום Jane 🧒!/))).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(playingButton());
-    expect(textOf(playingButton())).toContain("🧒 Noa");
+    expect(textOf(playingButton())).toContain("🧒 Jane");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("answers given offline stay with the Child who gave them across a switch, and Daily Activity is tallied per Child", async () => {
     const kv = memoryKV();
-    const { parentCode, childCode, tomId } = await twoChildren(kv);
-    const noaId = (await readFamily(kv, parentCode)).children[0].child.id;
+    const { parentCode, childCode, johnId } = await twoChildren(kv);
+    const janeId = (await readFamily(kv, parentCode)).children[0].child.id;
     const animals = await createList(kv, parentCode, "Animals", ["dog", "cat", "sun"]);
-    await setActiveList(kv, parentCode, noaId, animals);
-    await setActiveList(kv, parentCode, tomId, animals);
-    await joinAs(kv, childCode, "Noa", "/english");
+    await setActiveList(kv, parentCode, janeId, animals);
+    await setActiveList(kv, parentCode, johnId, animals);
+    await joinAs(kv, childCode, "Jane", "/english");
 
     // The phone loses its internet.
     let online = false;
@@ -151,36 +151,36 @@ describe("Who's playing", () => {
     reopenApp(flaky, "/match");
     await screen.findByRole("status", { name: "אין חיבור" });
     await wrongPair("Dog", "חתול");
-    await switchTo("Tom");
+    await switchTo("John");
     await wrongPair("Cat", "שמש");
 
     online = true;
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(async () => {
-      const [noa, tom] = (await readFamily(kv, parentCode)).children;      expect(noa.progress).toEqual({ dog: 0 });
-      expect(tom.progress).toEqual({ cat: 0 });
-      expect(Object.values(noa.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 1 } })]);
-      expect(Object.values(tom.activity)).toEqual([expect.objectContaining({ mistakes: { cat: 1 } })]);
+      const [jane, john] = (await readFamily(kv, parentCode)).children;      expect(jane.progress).toEqual({ dog: 0 });
+      expect(john.progress).toEqual({ cat: 0 });
+      expect(Object.values(jane.activity)).toEqual([expect.objectContaining({ mistakes: { dog: 1 } })]);
+      expect(Object.values(john.activity)).toEqual([expect.objectContaining({ mistakes: { cat: 1 } })]);
     });
   });
 
   it("removing the Playing Child sends the Play Device to the picker on its next read, or to the only Child left", async () => {
     const kv = memoryKV();
-    const { parentCode, childCode, tomId } = await twoChildren(kv);
+    const { parentCode, childCode, johnId } = await twoChildren(kv);
     const mayaId = await addChild(kv, parentCode, "Maya", "🐼");
-    await joinAs(kv, childCode, "Tom");
+    await joinAs(kv, childCode, "John");
 
-    await callApi(kv)("DELETE", `/api/family/children/${tomId}`, { code: parentCode });
+    await callApi(kv)("DELETE", `/api/family/children/${johnId}`, { code: parentCode });
     reopenApp(kv, "/english");
     const asked = await screen.findByRole("dialog", { name: "מי משחק/ת?" });
-    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Noa", "🐼 Maya"]);
+    expect(within(asked).getAllByRole("button").map(textOf)).toEqual(["🧒 Jane", "🐼 Maya"]);
     fireEvent.click(within(asked).getByRole("button", { name: /Maya/ }));
     expect(await screen.findByText(withEmoji(/שלום Maya 🐼!/))).toBeTruthy();
 
     await callApi(kv)("DELETE", `/api/family/children/${mayaId}`, { code: parentCode });
     reopenApp(kv, "/english");
-    expect(await screen.findByText(withEmoji(/שלום Noa 🧒!/))).toBeTruthy();
-    expect(textOf(playingButton())).toContain("🧒 Noa");
+    expect(await screen.findByText(withEmoji(/שלום Jane 🧒!/))).toBeTruthy();
+    expect(textOf(playingButton())).toContain("🧒 Jane");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
