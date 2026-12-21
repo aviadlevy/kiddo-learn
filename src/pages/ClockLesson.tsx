@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import ClockFace from "@/math/ClockFace";
 import { formatTime, sayTime, type Time } from "@/math/clock";
 import { speakHebrew } from "@/lib/speech";

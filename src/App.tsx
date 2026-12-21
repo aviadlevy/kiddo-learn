@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link } from "react-router";
 import { FamilyProvider, useFamily } from "./family/FamilyStore";
 import { FamilyTransport, deviceTransport } from "./family/transport";
 import { DifficultyProvider } from "./context/DifficultyContext";
@@ -57,7 +57,7 @@ const App =({ transport = deviceTransport, activityEveryMs }: { transport?: Fami
     <DeviceGradeProvider>
       <MuteProvider>
       <DifficultyProvider>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BrowserRouter>
           <div className="min-h-screen bg-background font-body">
             <NavBar />
             <RemovedNotice />

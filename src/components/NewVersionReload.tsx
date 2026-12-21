@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { isHub } from "@/guide/Guide";
 
 /** Least time between two checks, so moving between hubs doesn't fetch index.html each time. */

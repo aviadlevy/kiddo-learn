@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { useFamily } from "@/family/FamilyStore";
 import { LINES, greetingPrefix, screenLineId, type LineId } from "./lines";
 import Pandi from "./Pandi";
