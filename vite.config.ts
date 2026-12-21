@@ -1,8 +1,6 @@
-/// <reference types="vitest" />
-import { defineConfig } from "vite";
+import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
 import { fileURLToPath } from "node:url";
-import { configDefaults } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
@@ -17,7 +15,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
     // Node 25+ has its own global localStorage, which hides jsdom's; turn it off in test workers.
-    poolOptions: { forks: { execArgv: ["--no-experimental-webstorage"] } },
+    execArgv: ["--no-experimental-webstorage"],
     // A family test takes about 1s alone but several times that when the machine is busy; the 5s default made them flaky.
     testTimeout: 30_000,
     // Agent worktrees live under .claude/worktrees; don't run their copies of the tests.
