@@ -29,14 +29,14 @@
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react-swc": "^4.3.3",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.12",
+    "esbuild": "^0.28.2",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.6",
     "sharp": "^0.35.5",
     "tailwindcss": "^3.4.17",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^5.8.3",
-    "vite": "^6.4.6",
+    "vite": "^8.4.5",
     "vitest": "^4.1.12",
     "wrangler": "^4.156.0"
   }
