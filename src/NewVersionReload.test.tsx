@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Link, MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router";
 import NewVersionReload, { newVersionOut } from "./components/NewVersionReload";
 
 const page = (script: string) => `<!doctype html><html><head><script type="module" crossorigin src="${script}"></script></head><body></body></html>`;
@@ -10,7 +10,7 @@ const served = (html: string) => vi.fn(async () => new Response(html));
 function openAt(at: string, check: () => Promise<boolean>) {
   const reload = vi.fn();
   render(
-    <MemoryRouter initialEntries={[at]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={[at]}>
       <Link to="/math">hub</Link>
       <Link to="/english">other hub</Link>
       <Link to="/match">round</Link>

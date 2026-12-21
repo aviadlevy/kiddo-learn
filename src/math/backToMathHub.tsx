@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router";
 import type { Grade } from "@/family/rules";
 
 /** Router state a Math page leaves for the hub: where to continue once a Grade is picked. */

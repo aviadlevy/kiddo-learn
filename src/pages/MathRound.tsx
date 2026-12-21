@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { topicsForGrade } from "@/math/catalogue";
 import { drawRound, isCorrect, type Given, type Random, type Topic } from "@/math/exercise";
 import { useMathGrade } from "@/math/useMathGrade";

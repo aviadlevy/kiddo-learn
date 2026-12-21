@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 import { useFamily } from "@/family/FamilyStore";
 import Emoji from "@/components/Emoji";
 
